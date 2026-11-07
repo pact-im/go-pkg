@@ -1708,6 +1708,9 @@ Consequences to keep in mind:
   directive on a method instead.
 - **Method provider on a constraint interface** (generic or not): rejected. A constraint
   type cannot be the type of a value, so it cannot be a receiver.
+- **A tagged method declaration that Go’s member lookup does not select**: rejected.
+  This includes a duplicate method in an interface. A usable tagged declaration still
+  works when a later, untagged redeclaration is rejected by the type checker.
 - **A provider that references a type that does not type-check** (an undefined name or
   unresolved import), where the reference is one plumb’s output would actually name:
   rejected. Beyond the injector’s own input and output types, this covers a **method

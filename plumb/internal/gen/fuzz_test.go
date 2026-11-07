@@ -111,6 +111,11 @@ var _ int = Pair()`},
 	{a: `func Nothing() {}
 //plumb:build
 var _ int = Nothing()`},
+	{a: `type Source interface {
+Read() int
+//plumb:build
+Read() string
+}`},
 	{a: `//plumb:build
 func Make[T any]() struct{ A []T; B [][][]T } {
 	return struct{ A []T; B [][][]T }{}

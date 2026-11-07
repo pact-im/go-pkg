@@ -758,6 +758,9 @@ func scanInterfaceMethods(pkg *Package, it *ast.InterfaceType, owner types.Type)
 			// sibling scanners rather than silently drop a recognized directive.
 			return nil, diag.Errorf(diag.PosIn(pkg.Fset, ident.Pos()), diag.ErrInvalidType, "declaration of %s did not type-check; cannot wire it", ident.Name)
 		}
+		if method, _, _ := types.LookupFieldOrMethod(owner, false, pkg.Types, obj.Name()); method != obj {
+			return nil, diag.Errorf(pos, diag.ErrInvalidType, "declaration of method %s.%s did not type-check; cannot wire it", gotypes.TypeNameOf(owner).Name(), obj.Name())
+		}
 		for _, name := range names {
 			out = append(out, &Provider{
 				SetName: name,
