@@ -105,6 +105,12 @@ type Box[T any] struct{}
 func box[T any]() Box[T] { return Box[T]{} }
 //plumb:build
 func Use(first Box[int], second Box[string]) bool { return true }`},
+	{a: `func Pair() (int, bool) { return 0, false }
+//plumb:build
+var _ int = Pair()`},
+	{a: `func Nothing() {}
+//plumb:build
+var _ int = Nothing()`},
 	{a: `//plumb:build
 func Make[T any]() struct{ A []T; B [][][]T } {
 	return struct{ A []T; B [][][]T }{}

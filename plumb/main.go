@@ -125,8 +125,9 @@
 // rather than a function call. The value on the right-hand side is only a type hint:
 // (*os.File)(nil) is the idiom for “the source type is *os.File”. Now anything that
 // needs an io.Reader is satisfied by whatever produces a *os.File. The value must name
-// a source type, so the untyped nil (var _ io.Reader = nil) is rejected
-// because it names none; write (*os.File)(nil).
+// a source type, so the untyped nil (var _ io.Reader = nil) is rejected because
+// it names none; write (*os.File)(nil). Calls returning zero or multiple values
+// are also rejected.
 //
 // # Struct field providers
 //

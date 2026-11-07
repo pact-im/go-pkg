@@ -557,7 +557,8 @@ var _ chan<- struct{} = (chan struct{})(nil)
 So the target may be an interface a source implements, a directional channel, a pointer
 with an identical base, a named/underlying pair, and so on. The right-hand side must name a
 determinate **source type**: a bare untyped `nil` (`var _ io.Reader = nil`) names no source
-type and is **rejected**. Write `(*T)(nil)`.
+type and is **rejected**. Write `(*T)(nil)`. A call returning zero or multiple values
+is also rejected: it supplies no single source type.
 
 An **identity conversion**, whose source type is identical to its target, is also
 **rejected**: it consumes and produces the same type, a self-referential no-op. Because a
