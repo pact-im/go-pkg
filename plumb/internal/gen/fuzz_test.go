@@ -71,7 +71,7 @@ func fuzzAssertCompiles(t *testing.T, files map[string]string, opts gen.Options,
 	t.Helper()
 	aug := map[string]string{}
 	maps.Copy(aug, files)
-	aug[opts.ImportPath+"/plumb_generated_fuzz.go"] = src
+	aug[opts.ImportPath+"/"+opts.OutputBase] = src
 	loaded, err := packagestest.Load(aug)
 	if err != nil {
 		// A cycle-forming destination is valid input that plumb does not reject:
@@ -99,6 +99,12 @@ type fuzzSeed struct{ a, b, dest string }
 
 var fuzzSeeds = []fuzzSeed{
 	// --- single-package shapes (b/dest empty): provider kinds and generics ----
+	{a: `//line plumb_gen.go:1
+type Box[T any] struct{}
+//plumb:build
+func box[T any]() Box[T] { return Box[T]{} }
+//plumb:build
+func Use(first Box[int], second Box[string]) bool { return true }`},
 	{a: `//plumb:build
 func Make[T any]() struct{ A []T; B [][][]T } {
 	return struct{ A []T; B [][][]T }{}

@@ -8,7 +8,6 @@ package gen
 
 import (
 	"go/ast"
-	"go/token"
 	"go/types"
 	"maps"
 	"path/filepath"
@@ -59,7 +58,7 @@ func Generate(opts Options, pkgs []*discover.Package) (*emit.Result, error) {
 		return nil, err
 	}
 	if len(providers) == 0 {
-		return nil, diag.Errorf(token.Position{}, diag.ErrNoDirectives, "nothing to generate")
+		return nil, diag.Errorf(diag.Position{}, diag.ErrNoDirectives, "nothing to generate")
 	}
 
 	bySet := map[string][]*discover.Provider{}
@@ -100,7 +99,8 @@ func buildDestInfo(opts Options, pkgs []*discover.Package) (*solve.DestInfo, *di
 		scope := pkg.Types.Scope()
 		for _, name := range scope.Names() {
 			obj := scope.Lookup(name)
-			base := filepath.Base(diag.PosIn(pkg.Fset, obj.Pos()).Filename)
+			// Use the actual file name; //line directives only change diagnostic locations.
+			base := filepath.Base(pkg.Fset.PositionFor(obj.Pos(), false).Filename)
 			if base == opts.OutputBase {
 				// The file plumb is about to overwrite declares only generated
 				// injectors, which no injector body references. Recording their names

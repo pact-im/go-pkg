@@ -48,7 +48,7 @@ func TestRollbackLiftsReleasesNames(t *testing.T) {
 		liftedNames: map[string]bool{},
 		avoid:       map[string]bool{},
 	}
-	prov := &discover.Provider{Pos: token.Position{Filename: "x.go", Line: 1}}
+	prov := &discover.Provider{}
 
 	first := s.liftOne(newParam("T"), prov)
 	if first.Obj().Name() != "T" {

@@ -2,7 +2,6 @@ package solve
 
 import (
 	"cmp"
-	"go/token"
 	"go/types"
 	"slices"
 
@@ -16,7 +15,7 @@ import (
 // hint and position of its earliest consumer (for ordering and naming).
 type injectorInput struct {
 	typ  types.Type
-	pos  token.Position
+	pos  diag.Position
 	name string
 }
 

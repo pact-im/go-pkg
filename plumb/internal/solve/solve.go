@@ -44,7 +44,6 @@ package solve
 
 import (
 	"fmt"
-	"go/token"
 	"go/types"
 	"maps"
 	"slices"
@@ -124,8 +123,8 @@ type Input struct {
 
 // Plan is the fully resolved wiring for one set, ready for emission.
 type Plan struct {
-	Name string         // the set name; the generated injector func is named this
-	pos  token.Position // the set’s source position, for diagnostics
+	Name string        // the set name; the generated injector func is named this
+	pos  diag.Position // the set’s source position, for diagnostics
 
 	Order   []*Instance            // instances to emit, in dependency (topological) order
 	Args    map[*Instance][]ArgRef // each instance’s inputs, one ArgRef per input in order
@@ -198,7 +197,7 @@ type solver struct {
 type liftedParam struct {
 	tp     *types.TypeParam
 	origin *types.TypeParam
-	pos    token.Position // provider position
+	pos    diag.Position // provider position
 }
 
 // Set resolves one set into a plan. destPath is the destination import path
@@ -859,7 +858,7 @@ func bridgeDir(want types.Type) Coerce {
 	return CoerceToVal // want N, have *N
 }
 
-func (s *solver) setPos() token.Position {
+func (s *solver) setPos() diag.Position {
 	return slices.MinFunc(s.provs, func(a, b *discover.Provider) int {
 		return diag.CmpPos(a.Pos, b.Pos)
 	}).Pos

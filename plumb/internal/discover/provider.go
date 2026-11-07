@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+
+	"go.pact.im/x/plumb/internal/diag"
 )
 
 // Package is one loaded, type-checked Go package as the core consumes it. The
@@ -70,7 +72,7 @@ func (k ProviderKind) String() string {
 type Provider struct {
 	SetName string
 	Kind    ProviderKind
-	Pos     token.Position // identifying position, for ordering and diagnostics
+	Pos     diag.Position  // identifying position, for ordering and diagnostics
 	Name    string         // human-readable name for the -v report and diagnostics
 	Pkg     *types.Package // the declaring package
 

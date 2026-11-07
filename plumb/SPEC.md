@@ -713,9 +713,10 @@ dependency graph.
 The order must be **deterministic** and **independent of read order**. Packages and files
 may be presented to plumb in any order (the loader does not guarantee one); plumb must
 produce byte-identical output regardless. Anchor every ordering decision to **source
-position** (file name and offset within the shared position space), and break ties the
-same way every run. Do not let map iteration order, package iteration order, or file
-iteration order influence the output.
+position** (actual file name and offset within the shared position space), and break
+ties the same way every run. A `//line` directive changes the location shown in
+diagnostics, not the position used for ordering. Do not let map iteration order,
+package iteration order, or file iteration order influence the output.
 
 Two notes on ties. First, because each type has exactly one producer, the topological
 order never has to choose between two producers of the same demand. The only freedom is
@@ -1521,6 +1522,8 @@ auto-resolved, unlike case 1, where plumb controls the qualifier.
   prior output: its providers ignored and its declarations dropped from the collision
   safeguards. This is a deliberate trade for path-robust matching; name the outside
   output distinctively (`plumb_gen.go`).
+  A `//line` directive changes diagnostic locations, not the actual file name used
+  to identify the output or reserve the destination’s declarations.
 - When writing to **standard output**, plumb cannot tell which file it would replace, so
   the package-declaration collision check is **skipped**.
 - `init` never appears as a package-level declaration (Go does not enter it into the package

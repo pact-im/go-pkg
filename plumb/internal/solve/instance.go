@@ -2,7 +2,6 @@ package solve
 
 import (
 	"fmt"
-	"go/token"
 	"go/types"
 
 	"go.pact.im/x/plumb/internal/diag"
@@ -53,7 +52,7 @@ type Instance struct {
 	Inputs  []InputSlot        // consumed types, in call order
 	Results []ResultSlot       // classified results, in result order
 
-	pos token.Position
+	pos diag.Position
 }
 
 // typeArgs yields receiver arguments followed by declaration arguments.

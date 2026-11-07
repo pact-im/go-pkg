@@ -258,7 +258,11 @@ func compileCheck(t *testing.T, files map[string]string, opts gen.Options, src s
 	t.Helper()
 	aug := map[string]string{}
 	maps.Copy(aug, files)
-	genFile := opts.ImportPath + "/plumb_generated_check.go"
+	base := opts.OutputBase
+	if base == "" {
+		base = "plumb_generated_check.go"
+	}
+	genFile := opts.ImportPath + "/" + base
 	aug[genFile] = src
 	loaded, err := packagestest.Load(aug)
 	if err != nil {

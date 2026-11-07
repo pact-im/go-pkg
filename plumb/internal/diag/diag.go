@@ -60,8 +60,8 @@ const (
 // source position where the problem occurred. Violations of plumb’s own
 // internal invariants are panics instead, never *Error.
 type Error struct {
-	pos token.Position // the offending source position; zero if none applies
-	err error          // sentinel wrapped with the specific detail
+	pos Position // the offending source position; zero if none applies
+	err error    // sentinel wrapped with the specific detail
 }
 
 func (e *Error) Error() string {
@@ -77,7 +77,7 @@ func (e *Error) Unwrap() error { return e.err }
 // Errorf builds a located *Error wrapping the given sentinel kind. detail is a
 // Printf-style format describing the specifics; it should not repeat the
 // sentinel’s own words.
-func Errorf(pos token.Position, kind ErrorKind, detail string, args ...any) *Error {
+func Errorf(pos Position, kind ErrorKind, detail string, args ...any) *Error {
 	wrapped := fmt.Errorf("%w: "+detail, append([]any{kind}, args...)...)
 	return &Error{pos: pos, err: wrapped}
 }
@@ -91,21 +91,40 @@ func Sentinel(msg string) *Error {
 	return &Error{err: errors.New(msg)}
 }
 
-// PosIn resolves p to a token.Position within fset, returning the zero Position
+// Position records a source location and its diagnostic location after //line
+// directives. Ordering uses the source location; formatting uses the diagnostic.
+type Position struct {
+	source     token.Position
+	diagnostic token.Position
+}
+
+// IsValid reports whether the position is valid.
+func (p Position) IsValid() bool { return p.source.IsValid() }
+
+// String formats the diagnostic location.
+func (p Position) String() string { return p.diagnostic.String() }
+
+// PosIn resolves p to a Position within fset, returning the zero Position
 // when fset is nil or p is invalid.
-func PosIn(fset *token.FileSet, p token.Pos) token.Position {
+func PosIn(fset *token.FileSet, p token.Pos) Position {
 	if fset == nil || !p.IsValid() {
-		return token.Position{}
+		return Position{}
 	}
-	return fset.Position(p)
+	return Position{
+		source:     fset.PositionFor(p, false),
+		diagnostic: fset.PositionFor(p, true),
+	}
 }
 
 // CmpPos orders positions deterministically: by file name, then byte offset.
 // This is the single ordering authority for source-anchored decisions. Read
 // order (of packages, files, or map entries) never participates. It is the
 // int-returning comparator backing slices.SortFunc/SortStableFunc/MinFunc.
-func CmpPos(a, b token.Position) int {
-	return cmp.Or(cmp.Compare(a.Filename, b.Filename), cmp.Compare(a.Offset, b.Offset))
+func CmpPos(a, b Position) int {
+	return cmp.Or(
+		cmp.Compare(a.source.Filename, b.source.Filename),
+		cmp.Compare(a.source.Offset, b.source.Offset),
+	)
 }
 
 // Earlier returns the source-earlier of two diagnostics by CmpPos, treating a nil
