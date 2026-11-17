@@ -99,6 +99,15 @@ type fuzzSeed struct{ a, b, dest string }
 
 var fuzzSeeds = []fuzzSeed{
 	// --- single-package shapes (b/dest empty): provider kinds and generics ----
+	{a: `func Identity[T any](value T) T { return value }
+//plumb:build
+var _ any = Identity`},
+	{a: `type Box[T any] struct{}
+//plumb:build
+var _ any = Box`},
+	{a: `type Alias[T any] = int
+//plumb:build
+var _ any = Alias`},
 	{a: `//line plumb_gen.go:1
 type Box[T any] struct{}
 //plumb:build

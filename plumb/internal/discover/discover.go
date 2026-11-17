@@ -476,11 +476,10 @@ func scanConversion(pkg *Package, s *ast.ValueSpec, ident *ast.Ident, names []st
 	// blank-var assignment type-checks is allowed (Go makes assignability itself a
 	// conversion rule), so the target may be an interface the source implements, a
 	// directional channel, a pointer with an identical base, and so on.
-	srcType := pkg.Info.TypeOf(s.Values[0])
+	// TypeOf may fall back to an identifier’s declaration type when its use did
+	// not type-check. Require the recorded expression type instead.
+	srcType := pkg.Info.Types[s.Values[0]].Type
 	if srcType == nil {
-		// An undefined identifier in value position gets no recorded type at all
-		// (unlike a type position, which records Invalid). The loader already
-		// reports the real cause; the directive must still fail loudly.
 		return nil, diag.Errorf(pos, diag.ErrInvalidType, "conversion source did not type-check; cannot wire it")
 	}
 	// Calls with zero or multiple results have a tuple type, not a value type.
