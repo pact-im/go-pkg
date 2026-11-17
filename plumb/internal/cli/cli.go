@@ -25,19 +25,11 @@ import (
 var (
 	errNoPackages           = errors.New("no packages scanned")
 	errAmbiguousDestination = errors.New("ambiguous destination")
-	errSyntheticImportPath  = errors.New("no real import path")
 	errInvalidImportPath    = errors.New("invalid import path")
 	errPackageNameRequired  = errors.New("package name required")
 	errInvalidPackageName   = errors.New("invalid package name")
 	errPackageNameMismatch  = errors.New("package name does not match destination")
 )
-
-// syntheticImportPath is the placeholder import path the go/packages loader
-// assigns to a package it synthesizes from file arguments (e.g. `plumb a.go`)
-// rather than resolving from an import-path pattern. It is syntactically a valid
-// path, so it passes module.CheckImportPath; plumb must reject it separately
-// because it is not a real, importable destination to qualify against.
-const syntheticImportPath = "command-line-arguments"
 
 const usage = `plumb is a demand-based compile-time dependency injection generator.
 
@@ -131,15 +123,6 @@ func resolveDestination(pkgs []*discover.Package, importPathFlag, packageNameFla
 		default:
 			return "", "", fmt.Errorf("%w: more than one package scanned; -import-path is required", errAmbiguousDestination)
 		}
-	}
-	if importPath == syntheticImportPath {
-		// The synthetic path can arrive two ways: inferred from a file-argument load
-		// (the user gave no -import-path), or passed verbatim. Say which, so the
-		// advice fits: "pass -import-path" is wrong when they already did.
-		if importPathFlag == "" {
-			return "", "", fmt.Errorf("%w: could not infer one from the arguments; pass -import-path", errSyntheticImportPath)
-		}
-		return "", "", fmt.Errorf("%w: %q is not a real, importable package", errSyntheticImportPath, syntheticImportPath)
 	}
 	if err := module.CheckImportPath(importPath); err != nil {
 		return "", "", fmt.Errorf("%w: %q: %v", errInvalidImportPath, importPath, err)

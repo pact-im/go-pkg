@@ -31,9 +31,10 @@
 //     exist, since plumb does not create intermediate directories.
 //   - -v: print a discovery and inference report to stderr: packages scanned,
 //     providers found and where, and each generated signature.
-//   - <packagePattern>...: zero or more go/packages patterns (".", "./service",
-//     "./...", "work", or a full import path). Each may match several packages, and
-//     you may pass several patterns. With none, plumb scans the current directory (".").
+//   - <packagePattern>...: zero or more [go/packages] patterns (".", "./service",
+//     "./...", "work", "file=path/to/file.go", or a full import path). Each may
+//     match several packages, and you may pass several patterns. With none,
+//     plumb scans the current directory (".").
 //
 // plumb finds every set across all the matched packages and writes one file
 // containing one function per set. Commit the generated file, and re-run plumb when
@@ -608,6 +609,7 @@
 // error are the outputs. Call build(cfg) from your app package.
 //
 // [wire]: https://go.dev/blog/wire
+// [go/packages]: https://pkg.go.dev/golang.org/x/tools/go/packages
 package main
 
 import (

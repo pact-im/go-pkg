@@ -23,14 +23,13 @@ func pkgs(specs ...[2]string) []*discover.Package {
 
 func TestResolveDestination(t *testing.T) {
 	tests := []struct {
-		name        string
-		pkgs        []*discover.Package
-		importFlag  string
-		nameFlag    string
-		wantPath    string
-		wantName    string
-		wantErr     error
-		wantErrText string
+		name       string
+		pkgs       []*discover.Package
+		importFlag string
+		nameFlag   string
+		wantPath   string
+		wantName   string
+		wantErr    error
 	}{
 		{
 			name:     "single_package_infers_both",
@@ -76,17 +75,71 @@ func TestResolveDestination(t *testing.T) {
 			wantName:   "wire",
 		},
 		{
-			name:        "command_line_arguments_inferred_rejected",
-			pkgs:        pkgs([2]string{"command-line-arguments", "app"}),
-			wantErr:     errSyntheticImportPath,
-			wantErrText: "no real import path: could not infer one from the arguments; pass -import-path",
+			name:     "file_arguments_infer_destination",
+			pkgs:     pkgs([2]string{"command-line-arguments", "app"}),
+			wantPath: "command-line-arguments",
+			wantName: "app",
 		},
 		{
-			name:        "command_line_arguments_explicit_rejected",
-			pkgs:        pkgs([2]string{"command-line-arguments", "app"}),
-			importFlag:  "command-line-arguments",
-			wantErr:     errSyntheticImportPath,
-			wantErrText: `no real import path: "command-line-arguments" is not a real, importable package`,
+			name:       "file_arguments_explicit_destination",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}),
+			importFlag: "command-line-arguments",
+			wantPath:   "command-line-arguments",
+			wantName:   "app",
+		},
+		{
+			name:       "file_arguments_separate_package_requires_name",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}),
+			importFlag: "example.com/app",
+			wantErr:    errPackageNameRequired,
+		},
+		{
+			name:       "file_arguments_separate_package_with_name",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}),
+			importFlag: "example.com/app",
+			nameFlag:   "app",
+			wantPath:   "example.com/app",
+			wantName:   "app",
+		},
+		{
+			name:       "file_arguments_reject_invalid_import_path",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}),
+			importFlag: "bad path",
+			wantErr:    errInvalidImportPath,
+		},
+		{
+			name:       "file_arguments_reject_mismatched_package_name",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}),
+			importFlag: "command-line-arguments",
+			nameFlag:   "other",
+			wantErr:    errPackageNameMismatch,
+		},
+		{
+			name:    "mixed_packages_require_import_path",
+			pkgs:    pkgs([2]string{"command-line-arguments", "app"}, [2]string{"example.com/dep", "dep"}),
+			wantErr: errAmbiguousDestination,
+		},
+		{
+			name:       "mixed_packages_select_synthetic_destination",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}, [2]string{"example.com/dep", "dep"}),
+			importFlag: "command-line-arguments",
+			wantPath:   "command-line-arguments",
+			wantName:   "app",
+		},
+		{
+			name:       "mixed_packages_select_real_destination",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}, [2]string{"example.com/dep", "dep"}),
+			importFlag: "example.com/dep",
+			wantPath:   "example.com/dep",
+			wantName:   "dep",
+		},
+		{
+			name:       "mixed_packages_separate_destination",
+			pkgs:       pkgs([2]string{"command-line-arguments", "app"}, [2]string{"example.com/dep", "dep"}),
+			importFlag: "example.com/wire",
+			nameFlag:   "wire",
+			wantPath:   "example.com/wire",
+			wantName:   "wire",
 		},
 		{
 			name:     "invalid_package_name",
@@ -113,9 +166,6 @@ func TestResolveDestination(t *testing.T) {
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("want error wrapping %v, got %v", tc.wantErr, err)
-				}
-				if tc.wantErrText != "" && err.Error() != tc.wantErrText {
-					t.Fatalf("error text\n got: %q\nwant: %q", err.Error(), tc.wantErrText)
 				}
 				return
 			}
@@ -171,16 +221,19 @@ func NewServer(c *Config) (*Server, error) { return &Server{}, nil }
 `)
 
 	t.Chdir(appDir)
-	var stdout, stderr bytes.Buffer
-	code := Run([]string{"-output=plumb_gen.go", "."}, &stdout, &stderr, &stderr)
-	if code != 0 {
-		t.Fatalf("Run exit %d, stderr:\n%s", code, stderr.String())
+	for _, pattern := range []string{".", "app.go"} {
+		t.Run(pattern, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := Run([]string{"-output=plumb_gen.go", pattern}, &stdout, &stderr, &stderr); code != 0 {
+				t.Fatalf("Run exit %d, stderr:\n%s", code, stderr.String())
+			}
+			out, err := os.ReadFile(filepath.Join(appDir, "plumb_gen.go"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			golden.Check(t, filepath.Join(pkgDir, "testdata", "endtoend.golden"), string(out))
+		})
 	}
-	out, err := os.ReadFile(filepath.Join(appDir, "plumb_gen.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	golden.Check(t, filepath.Join(pkgDir, "testdata", "endtoend.golden"), string(out))
 }
 
 // TestRunIgnoresTestFileDirectives locks in a documented limitation: the real

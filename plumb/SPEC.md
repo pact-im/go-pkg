@@ -120,6 +120,7 @@ variable names and import aliases are an implementation choice; the **semantics*
 illustrate (ordering, error handling, teardown order, coercion) are required.
 
 [wire]: https://go.dev/blog/wire
+[go/packages]: https://pkg.go.dev/golang.org/x/tools/go/packages
 
 ---
 
@@ -136,10 +137,8 @@ containing one function per set.
 
 ## Package patterns
 
-Zero or more patterns in the style the Go toolchain’s package loader accepts: `.`,
-`./service`, `./...`, or a full import path. A single pattern may match several packages,
-and several patterns may be given. With **no** pattern, plumb scans the current directory
-(`.`).
+plumb passes package arguments to [go/packages]. With no arguments, it scans the
+current directory (`.`).
 
 The scanned packages are loaded with full type information. plumb reads each package’s
 syntax (to find directives in comments) and types (to resolve provider and signature
@@ -184,10 +183,6 @@ Default and rules:
 - A path matching **one** scanned package → same-package generation into that package.
 - A path matching **no** scanned package → a separate package (everything qualified);
   `-package-name` is then also required.
-
-It is an error to infer an import path from file arguments that resolve to no real import
-path (e.g. a synthetic `command-line-arguments` package); require `-import-path` in that
-case.
 
 ### `-output=<file>`
 
@@ -1575,10 +1570,8 @@ graph, which plumb deliberately does not load (it type-checks with a reduced mod
 package reached only through compiler export data reports an incomplete import list). Rather
 than detect cycles approximately (reporting some while silently emitting others), plumb
 emits the file and lets the **Go compiler** report the cycle at build time (“import cycle
-not allowed”). This is the one place where the “valid input produces compilable output”
-expectation is delegated to the compiler rather than enforced by plumb. The fix is to
-choose a destination that none of its providers’ packages import (commonly a separate
-package that imports them all).
+not allowed”). The fix is to choose a destination that none of its providers’ packages
+import (commonly a separate package that imports them all).
 
 ## Regeneration
 
@@ -1790,11 +1783,8 @@ These checks use the existing type names and aliases. plumb does not search for 
 aliases or equivalent type expressions to make an otherwise unusable spelling work.
 
 plumb checks names and type identity, but not whether the destination can actually
-**import** their package, so two cases produce uncompilable output reported by the
-Go compiler rather than by plumb: a provider or type in a `.../internal/...` package whose
-destination is outside that internal subtree (`use of internal package not allowed`), and a
-provider or type in a `package main` (`import "…" is a program, not an importable package`).
-Choose a destination that can import every provider’s package.
+**import** their package. The Go toolchain checks importability when building the
+generated code. Choose a destination that can import every provider’s package.
 
 ## Reserved and colliding names
 
