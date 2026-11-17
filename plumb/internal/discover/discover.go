@@ -541,7 +541,7 @@ func scanConst(pkg *Package, s *ast.ValueSpec, names []string) ([]*Provider, *di
 		}
 		pos := diag.PosIn(pkg.Fset, ident.Pos())
 		if gotypes.IsUntyped(obj.Type()) {
-			return nil, diag.Errorf(pos, diag.ErrUntypedConstant, "constant %s must have an explicit type", obj.Name())
+			return nil, diag.Errorf(pos, diag.ErrUntypedConstant, "constant %s must be typed", obj.Name())
 		}
 		for _, name := range names {
 			out = append(out, &Provider{

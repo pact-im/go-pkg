@@ -102,8 +102,8 @@
 //	//plumb:build
 //	const DefaultPort Port = 8080
 //
-// provides Port. The constant must have an explicit type. An untyped constant
-// (const DefaultPort = 8080) has no determinate provided type, so plumb rejects it.
+// provides Port. An untyped constant (const DefaultPort = 8080) has no determinate
+// provided type, so plumb rejects it.
 //
 // # Conversions
 //

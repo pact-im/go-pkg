@@ -524,7 +524,7 @@ storage.
 
 ## Constant providers
 
-A package-level constant with an **explicit type** is a value provider, like a variable.
+A **typed** package-level constant is a value provider, like a variable.
 
 ```go
 //plumb:build
@@ -532,7 +532,7 @@ const DefaultPort Port = 8080   // provides Port
 ```
 
 An **untyped** constant (`const DefaultPort = 8080`) has no determinate provided type and
-is **rejected**. The constant must carry an explicit type.
+is **rejected**. A constant can get its type from its declaration or a typed expression.
 
 ## Conversions
 
@@ -1681,8 +1681,8 @@ Consequences to keep in mind:
   ignored; see [§2](#malformed-directives).)
 - **`//plumb:` on a non-struct type** (a defined non-struct type, an interface, or a type
   alias whose target is not a struct): rejected. Struct-type providers require a struct.
-- **Untyped constant provider**: a `//plumb:` constant without an explicit type has no
-  determinate provided type; rejected. Ask for an explicit type.
+- **Untyped constant provider**: the constant has no determinate provided type; rejected.
+  Give it a type in the declaration or a typed expression.
 - **Blank provider**: a `//plumb:` directive whose target is named with the blank identifier
   declares nothing that can be wired or referenced, and is rejected the same way for every
   placement: a blank function or method (`func _()`, `func (R) _()`), a blank type
