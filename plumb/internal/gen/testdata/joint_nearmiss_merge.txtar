@@ -1,0 +1,25 @@
+A partial binding that fails its constraint can become viable when another
+demand completes it. A viable merge for the exact result precedes the bridge.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/a.go --
+package app
+
+type Key[T any] struct{}
+type Value[T any] struct{}
+
+//plumb:later
+func MakeLater[E any, S ~[]E]() (Key[S], Value[E]) { return Key[S]{}, Value[E]{} }
+
+//plumb:later
+func UseLater(key Key[[]int], value Value[int]) bool { return false }
+
+//plumb:exact
+func MakeExact[E any, S ~[]E, P any]() (Key[E], Value[S], *Value[P]) {
+	return Key[E]{}, Value[S]{}, nil
+}
+
+//plumb:exact
+func UseExact(key Key[int], value Value[[]int]) bool { return false }

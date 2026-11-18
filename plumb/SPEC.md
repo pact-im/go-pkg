@@ -1236,7 +1236,9 @@ appearing only in inputs is never pinnable.
 
 **Viability.** A binding is *viable* when the template actually instantiates at it: pinned
 parameters at their bound types, every other parameter at a fresh lifted parameter, every
-constraint satisfied. A match whose binding is not viable is a **constraint near-miss**
+constraint satisfied. Compatible committed pins and a viable pinning revision apply
+before this check, as they do before instantiation (see step 5 below).
+A match whose binding is not viable is a **constraint near-miss**
 (see [Constraint near-misses](#constraint-near-misses)): it produces nothing and does not
 compete for the demand. Every covering near-miss, and every near-missing joint cluster,
 is recorded as the template’s reason, reported if the template ends the solve unused,
@@ -1304,7 +1306,7 @@ reaches.
 
 4. **Cross-template check.** If any unsatisfied demand can be produced by two or more
    distinct templates (some value result matches it, covering or not, in a viable
-   binding; when no template’s result matches the demand’s exact form, the same test runs
+   binding; when no template can produce the demand’s exact form, the same test runs
    against its dual), that is the same ambiguous-templates rejection, naming the two
    lowest-positioned producers and the contested type (the demand, or the produced dual
    form when the dual is what matched), for the first such demand in canonical order. A demand another
@@ -1319,17 +1321,20 @@ reaches.
    clustered into instantiations:
 
    - Scanning demands in canonical order, each demand offers one candidate binding per
-     value result it matches, in result order (its exact form first, its value/pointer
-     dual when none of the template’s results match the exact form), counting only
-     bindings that pin at least one parameter. A parameter-free result never drives instantiation; its output
-     arrives (identically) with every instantiation the other results drive, so a second
+     value result it matches, in result order. Exact matches are considered first. The
+     demand joins the first existing cluster (in creation order) whose pins agree with
+     a candidate **and** make the merged binding viable. Otherwise it seeds a new
+     cluster from its first viable candidate. If neither is possible, the same process
+     runs against the demand’s value/pointer dual.
+   - A parameter-free result never starts or extends a cluster. A viable exact match
+     of this kind still takes precedence over the bridge. Its output arrives
+     identically with every instantiation the other results drive, so a second
      instantiation is the duplicate-output rejection above.
-   - A demand joins the first existing cluster (in creation order) it can: the merged
-     binding is the demand’s first candidate, in result order, that agrees with the
-     cluster on every shared parameter **and** keeps the merge viable. Otherwise it seeds
-     a new cluster from its first viable candidate, or, when every candidate is a
-     near-miss, from its first candidate, so the near-miss is recorded; the demand then
-     stays open for a later template or pass, and failing those, the signature.
+   - When neither form yields a viable binding, a new cluster starts from the first
+     candidate that pins a parameter, exact matches before dual matches. A later demand
+     may complete this binding and make it viable; otherwise instantiation records the
+     constraint near-miss. The demand stays open for a later template or pass, and
+     failing those, the signature.
    - Each cluster is instantiated once, unpinned parameters lifted; the same template is
      never instantiated twice for the same pinning. A near-miss cluster records its reason
      and produces nothing.

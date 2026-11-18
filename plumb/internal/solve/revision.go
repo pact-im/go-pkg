@@ -56,6 +56,37 @@ func (s *solver) applyCommitment(p *discover.Provider, bind map[*types.TypeParam
 // result the resolver reaches when no revision applies. Pinnings that conflict
 // on a shared slot are ordinary multi-instantiation and never trigger.
 func (s *solver) reviseOrSplit(p *discover.Provider, bind map[*types.TypeParam]types.Type) *diag.Error {
+	union := s.revisionBinding(p, bind)
+	if union == nil {
+		return nil
+	}
+	// A union extending an existing commitment upgrades it in place:
+	// applyCommitment must find the largest form, or every replay merges
+	// with the smaller one and re-derives the extension forever, a
+	// staircase that runs a convergent program into the restart cap. The
+	// upgrade keeps the template’s commitments pairwise incompatible, so the
+	// first compatible commitment is the only one. A union the replay
+	// re-derives without extending anything is already in force: commit
+	// nothing, do not restart.
+	for i, c := range s.commitments[p] {
+		if !compatibleBind(c, union) {
+			continue
+		}
+		upgraded := maps.Clone(c)
+		maps.Copy(upgraded, union)
+		if len(upgraded) == len(c) {
+			return nil // union ⊆ c: already committed
+		}
+		s.commitments[p][i] = upgraded
+		return errRestart
+	}
+	s.commitments[p] = append(s.commitments[p], union)
+	return errRestart
+}
+
+// revisionBinding returns the first viable extension of an existing pinning, or
+// nil. Candidate selection and instantiation use the same revision rules.
+func (s *solver) revisionBinding(p *discover.Provider, bind map[*types.TypeParam]types.Type) map[*types.TypeParam]types.Type {
 	for _, in := range s.instances {
 		if in.Prov != p {
 			continue
@@ -80,28 +111,7 @@ func (s *solver) reviseOrSplit(p *discover.Provider, bind map[*types.TypeParam]t
 			s.markUnionRefused(p, union)
 			continue
 		}
-		// A union extending an existing commitment upgrades it in place:
-		// applyCommitment must find the largest form, or every replay merges
-		// with the smaller one and re-derives the extension forever, a
-		// staircase that runs a convergent program into the restart cap. The
-		// upgrade keeps a template’s commitments pairwise incompatible, so the
-		// first compatible commitment is the only one. A union the replay
-		// re-derives without extending anything is already in force: commit
-		// nothing, do not restart.
-		for i, c := range s.commitments[p] {
-			if !compatibleBind(c, union) {
-				continue
-			}
-			upgraded := maps.Clone(c)
-			maps.Copy(upgraded, union)
-			if len(upgraded) == len(c) {
-				return nil // union ⊆ c: already committed
-			}
-			s.commitments[p][i] = upgraded
-			return errRestart
-		}
-		s.commitments[p] = append(s.commitments[p], union)
-		return errRestart
+		return union
 	}
 	return nil
 }

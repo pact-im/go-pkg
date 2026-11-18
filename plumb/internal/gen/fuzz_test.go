@@ -104,6 +104,11 @@ var fuzzSeeds = []fuzzSeed{
 func Use[T Comparable](value T) bool { return false }`},
 	{a: `//plumb:build
 func Use[T interface{ Undefined }](value T) bool { return false }`},
+	{a: `type Box[T any] struct{}
+//plumb:build
+func Make[A ~int, B ~string]() (Box[A], *Box[B]) { return Box[A]{}, nil }
+//plumb:build
+func Use(value Box[string]) bool { return false }`},
 	{a: `func Identity[T any](value T) T { return value }
 //plumb:build
 var _ any = Identity`},

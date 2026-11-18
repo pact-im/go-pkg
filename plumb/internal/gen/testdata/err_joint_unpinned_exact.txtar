@@ -1,0 +1,17 @@
+A result that mentions no type parameter does not drive instantiation or
+pin another result through the pointer bridge.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrUnusedTemplate
+-- example.com/app/a.go --
+package app
+
+type Box[T any] struct{}
+type Other[T any] struct{}
+
+//plumb:build
+func Make[T, U any]() (Box[int], *Box[T], Other[U]) { return Box[int]{}, nil, Other[U]{} }
+
+//plumb:build
+func Use(value Box[int]) bool { return false }

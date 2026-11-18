@@ -1,0 +1,27 @@
+A later demand completes an earlier instance’s pins. The resulting exact
+binding takes precedence over a viable pointer bridge.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/a.go --
+package app
+
+type Key[T any] struct{}
+type Value[T any] struct{}
+type Box[T any] struct{}
+type Extra[T any] struct{}
+
+//plumb:build
+func Make[E any, S ~[]E, P any]() (Key[E], Value[S], *Value[P]) {
+	return Key[E]{}, Value[S]{}, nil
+}
+
+//plumb:build
+func UseKey(key Key[int]) int { return 0 }
+
+//plumb:build
+func Later[W, X any](value Value[W]) (Box[W], Extra[X]) { return Box[W]{}, Extra[X]{} }
+
+//plumb:build
+func UseBox(box Box[[]int]) bool { return false }

@@ -290,11 +290,12 @@
 // NewKVPair[int, string]() when the set needs Key[int] and Value[string].
 //
 // A demand can match a template’s result by shape yet pin a type its constraint
-// rejects, so the template cannot build it. plumb treats that the way it treats any
-// type nobody produces: the demand becomes an input to the generated function (see
-// “Rules and gotchas”), while the template still serves the demands it can. It only
-// becomes an error when that leaves the template with no consumer at all. Then the
-// diagnostic names the failed constraint.
+// rejects, so the template cannot build it. Other viable matches, including the
+// value/pointer bridge, can still supply the demand. If none does, it becomes
+// an input to the generated function (see “Rules and gotchas”), while the
+// template still serves the demands it can. It only becomes an error when that
+// leaves the template with no consumer at all. Then the diagnostic names the
+// failed constraint.
 //
 // plumb rejects, with a clear message, a result-generic template that nothing
 // instantiates (unused), one with a bare type-parameter result (func Default[T]() T),

@@ -70,90 +70,60 @@ func (s *solver) tryJoint() (bool, *diag.Error) {
 // already supplies from driving a redundant (and possibly conflicting)
 // instantiation as later demands arrive across fixpoint passes.
 func (s *solver) jointClusters(p *discover.Provider) []map[*types.TypeParam]types.Type {
-	params := paramSet(p)
-	skel := s.skeleton(p)
-	outs := skel.valueOuts()
-
 	var clusters []map[*types.TypeParam]types.Type
-	for _, d := range s.pendingDemands() {
-		cands, matched := clusterCands(outs, d, params)
-		if !matched {
-			// None of the results unifies with d’s exact form: try the dual, so a
-			// pointer demand can pin a template producing the value form: the
-			// instantiation supplies the dual and d rides the bridge.
-			if dt, ok := gotypes.DualType(d); ok {
-				cands, _ = clusterCands(outs, dt, params)
-			}
-		}
-		if len(cands) == 0 {
-			continue
-		}
-
-		// Prefer merging one candidate into an existing cluster, filling a slot that
-		// cluster leaves open. This is joint pinning: different demands pinning
-		// different slots of one instance. Validate that the merged binding actually
-		// instantiates, so a near-miss pin falls into its own cluster to lift around
-		// rather than poisoning this one (compatibleBind alone would merge a disjoint
-		// pin whose near-miss then drops the whole cluster, stranding the valid pin).
-		placed := false
-		for _, c := range clusters {
-			for _, b := range cands {
-				if !compatibleBind(c, b) {
-					continue
-				}
-				trial := maps.Clone(c)
-				maps.Copy(trial, b)
-				if !s.bindInstantiates(p, trial) {
-					continue
-				}
-				maps.Copy(c, b)
-				placed = true
-				break
-			}
-			if placed {
-				break
-			}
-		}
-		if placed {
-			continue
-		}
-
-		// New cluster: seed it from the first candidate that instantiates cleanly,
-		// falling back to the first slot so a demand whose every pin is a near-miss
-		// still forms a cluster that instantiateTemplate records as such, leaving the
-		// demand to become an injector input.
-		seed := cands[0]
-		for _, b := range cands {
-			if s.bindInstantiates(p, b) {
-				seed = b
-				break
-			}
-		}
-		clusters = append(clusters, seed)
+	for _, demand := range s.pendingDemands() {
+		clusters = s.addJointDemand(p, demand, clusters)
 	}
 	return clusters
 }
 
-// clusterCands collects one candidate binding per value result the demand
-// unifies with, in result order, counting only bindings that pin at least one
-// parameter. A demand pins at most one result slot: merging its per-slot
-// bindings into one would, when two slots share an outer generic type (A[T] and
-// A[U] both matched by A[int]), pin both parameters from a single demand and
-// make the template produce that type twice, a spurious self-collision. matched
-// reports whether any result unified at all: a parameter-free result yields no
-// binding but still means the exact form matched, so the caller must not fall
-// through to the dual.
-func clusterCands(outs []types.Type, d types.Type, params map[*types.TypeParam]bool) (cands []map[*types.TypeParam]types.Type, matched bool) {
-	for _, vo := range outs {
-		b := map[*types.TypeParam]types.Type{}
-		if gotypes.Unify(vo, d, params, b) {
-			matched = true
-			if len(b) > 0 {
-				cands = append(cands, b)
+// addJointDemand merges one demand into an existing cluster or starts a new one,
+// considering exact matches before the pointer bridge.
+func (s *solver) addJointDemand(p *discover.Provider, demand types.Type, clusters []map[*types.TypeParam]types.Type) []map[*types.TypeParam]types.Type {
+	targets := []types.Type{demand}
+	if dual, ok := gotypes.DualType(demand); ok {
+		targets = append(targets, dual)
+	}
+	var fallback map[*types.TypeParam]types.Type
+	for _, target := range targets {
+		bindings := s.resultBindings(p, target)
+		// Prefer a viable merge over a new cluster. A binding can fail on
+		// its own when another demand has yet to pin a dependent parameter.
+		for _, cluster := range clusters {
+			for _, bind := range bindings {
+				if len(bind) == 0 || !compatibleBind(cluster, bind) {
+					continue
+				}
+				trial := maps.Clone(cluster)
+				maps.Copy(trial, bind)
+				if !s.viableBinding(p, trial) {
+					continue
+				}
+				maps.Copy(cluster, bind)
+				return clusters
 			}
 		}
+		for _, bind := range bindings {
+			if fallback == nil && len(bind) > 0 {
+				fallback = bind
+			}
+			if !s.viableBinding(p, bind) {
+				continue
+			}
+			// A parameter-free result does not drive instantiation, but a
+			// viable exact match still takes precedence over the bridge.
+			if len(bind) == 0 {
+				return clusters
+			}
+			return append(clusters, bind)
+		}
 	}
-	return cands, matched
+	// Neither form was viable. Leave the first binding for a later demand
+	// to complete, or for instantiateTemplate to report as a near-miss.
+	if fallback == nil {
+		return clusters
+	}
+	return append(clusters, fallback)
 }
 
 // jointClusterDone reports whether p has already been instantiated for a cluster
