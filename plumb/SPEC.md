@@ -980,11 +980,16 @@ avoid a collision. The name must be a valid identifier that does not shadow anyt
 body references unqualified (see “Naming” below and
 [§6](#3-free-injector-type-parameter-rename-on-collision)).
 
-A free parameter whose **constraint** is unexported and from another package cannot appear
-in a separate-package signature; that is an error (see [§7](#cross-package-reachability)). A
-constraint that does not type-check (an undefined name lifted into the header) is likewise
-rejected: a located type-does-not-type-check error, not a crash (see
-[§7](#directive-and-provider-validity)).
+A constraint whose type set contains every type is written as `any`, including one
+expressed through named or embedded interfaces. Other constraints keep their names:
+`comparable`, and a type defined as `type C comparable`, still restrict the generated
+function’s type arguments.
+
+A free parameter whose **constraint** must name an unexported type from another package
+cannot appear in a separate-package signature; that is an error (see
+[§7](#cross-package-reachability)). A constraint that does not type-check (an undefined
+name lifted into the header) is rejected before simplification: a located
+type-does-not-type-check error, not a crash (see [§7](#directive-and-provider-validity)).
 
 ## Joint pinning (multi-result templates)
 

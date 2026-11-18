@@ -1,5 +1,5 @@
-A free type parameter constrained by the predeclared comparable travels to the
-generated function as comparable, not any.
+A free type parameter constrained by comparable, directly or through a defined
+type or alias, carries that constraint into the generated function.
 -- config --
 import-path: example.com/app
 package-name: app
@@ -8,9 +8,24 @@ output: plumb_gen.go
 package app
 
 type Set[T comparable] struct{}
+type Comparable comparable
+type Derived Comparable
+type Alias = Comparable
 
 //plumb:build
+//plumb:defined
+//plumb:derived
+//plumb:alias
 func NewSet[T comparable]() *Set[T] { return &Set[T]{} }
 
 //plumb:build
 func Size[T comparable](s *Set[T]) int { return 0 }
+
+//plumb:defined
+func DefinedSize[T Comparable](s *Set[T]) int { return 0 }
+
+//plumb:derived
+func DerivedSize[T Derived](s *Set[T]) int { return 0 }
+
+//plumb:alias
+func AliasSize[T Alias](s *Set[T]) int { return 0 }

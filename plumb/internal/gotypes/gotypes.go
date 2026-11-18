@@ -68,20 +68,12 @@ func DualType(t types.Type) (types.Type, bool) {
 
 var errorType = types.Universe.Lookup("error").Type()
 
-// comparableType is the predeclared comparable constraint, which must not be
-// collapsed to "any".
-var comparableType = types.Universe.Lookup("comparable").Type()
-
 // ConstraintCollapsesToAny reports whether a type-parameter constraint renders as
-// the bare keyword "any": an interface with no methods and no embeddeds that is
-// not the predeclared comparable. emit renders such a constraint as "any" and
-// names neither it nor its package, so solve’s reachability check must agree.
-// This is the single predicate both consult, so they cannot drift (a collapsed
-// unexported constraint must not be rejected, and a rendered one must be imported).
+// "any": an interface whose type set contains every type. emit names neither
+// the constraint nor its package, so solve’s reachability check must agree.
 func ConstraintCollapsesToAny(c types.Type) bool {
 	iface, ok := c.Underlying().(*types.Interface)
-	return ok && iface.NumMethods() == 0 && iface.NumEmbeddeds() == 0 &&
-		!types.Identical(c, comparableType)
+	return ok && iface.Empty()
 }
 
 // IsErrorType reports whether t is exactly the predeclared error interface.

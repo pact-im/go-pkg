@@ -99,6 +99,11 @@ type fuzzSeed struct{ a, b, dest string }
 
 var fuzzSeeds = []fuzzSeed{
 	// --- single-package shapes (b/dest empty): provider kinds and generics ----
+	{a: `type Comparable comparable
+//plumb:build
+func Use[T Comparable](value T) bool { return false }`},
+	{a: `//plumb:build
+func Use[T interface{ Undefined }](value T) bool { return false }`},
 	{a: `func Identity[T any](value T) T { return value }
 //plumb:build
 var _ any = Identity`},
