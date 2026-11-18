@@ -12,7 +12,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"go.pact.im/x/plumb/internal/diag"
@@ -140,10 +139,6 @@ func buildDestInfo(opts Options, pkgs []*discover.Package) (*solve.DestInfo, *di
 // the first base in sorted order wins, so the result never depends on the loader’s
 // file-iteration order.
 func collectImportQualifiers(pkg *discover.Package, outputBase string, out map[string]string) {
-	pathName := map[string]string{}
-	for _, ip := range pkg.Types.Imports() {
-		pathName[ip.Path()] = ip.Name()
-	}
 	files := slices.SortedFunc(slices.Values(pkg.Syntax), func(a, b *ast.File) int {
 		return strings.Compare(discover.FileBase(pkg, a), discover.FileBase(pkg, b))
 	})
@@ -153,17 +148,12 @@ func collectImportQualifiers(pkg *discover.Package, outputBase string, out map[s
 			continue
 		}
 		for _, imp := range file.Imports {
-			q := ""
-			if imp.Name != nil {
-				if imp.Name.Name == "_" || imp.Name.Name == "." {
-					continue // blank/dot imports introduce no qualifier
-				}
-				q = imp.Name.Name
-			} else {
-				p, _ := strconv.Unquote(imp.Path.Value)
-				q = pathName[p]
+			obj := pkg.Info.PkgNameOf(imp)
+			if obj == nil {
+				continue
 			}
-			if q == "" {
+			q := obj.Name()
+			if q == "" || q == "_" || q == "." {
 				continue
 			}
 			if _, seen := out[q]; !seen {
