@@ -92,15 +92,11 @@ func (s *solver) cycleError(pl *Plan, insts []*Instance, emitted map[*Instance]b
 	dfs = func(in *Instance) bool {
 		color[in] = gray
 		stack = append(stack, in)
-		// deterministic neighbor order
-		var nbrs []*Instance
-		for d := range deps[in] {
-			if !emitted[d] {
-				nbrs = append(nbrs, d)
+		// Use the instance order: instantiations of one provider share a position.
+		for _, d := range remaining {
+			if !deps[in][d] {
+				continue
 			}
-		}
-		slices.SortStableFunc(nbrs, func(a, b *Instance) int { return diag.CmpPos(a.pos, b.pos) })
-		for _, d := range nbrs {
 			switch color[d] {
 			case gray:
 				// found a cycle: slice the stack from d onward

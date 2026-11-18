@@ -728,7 +728,8 @@ deterministic, since instantiations arise in demand order (see
 If the providers cannot be ordered (a **cycle**, where A transitively needs something B
 produces and B needs something A produces), plumb reports the cycle, naming the providers
 on it and the type each needs from the next. A provider that consumes its own output is a
-single-node cycle.
+single-node cycle. Cycle reporting follows the same instance order, including the
+creation order of instances that share a template’s position.
 
 ## Errors
 

@@ -1,0 +1,16 @@
+A cycle involving several instances of one generic provider has a stable
+diagnostic, including its source position and the type named on each edge.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrDependencyCycle
+-- example.com/app/a.go --
+package app
+
+type Box[T any] struct{}
+
+//plumb:build
+func Make[T any](ready bool) Box[T] { return Box[T]{} }
+
+//plumb:build
+func Use(integer Box[int], text Box[string]) bool { return false }
