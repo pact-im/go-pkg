@@ -464,12 +464,49 @@ func (s *solver) resultBindings(p *discover.Provider, d types.Type) []map[*types
 	params := paramSet(p)
 	var bindings []map[*types.TypeParam]types.Type
 	for _, result := range s.skel[p].valueOuts() {
-		bind := map[*types.TypeParam]types.Type{}
-		if gotypes.Unify(result, d, params, bind) {
-			bindings = append(bindings, bind)
+		matches := map[*types.TypeParam][]types.Type{}
+		if !gotypes.Unify(result, d, params, matches) {
+			continue
 		}
+		bind := make(map[*types.TypeParam]types.Type, len(matches))
+		for param, spellings := range matches {
+			bind[param] = s.typeArgument(spellings)
+		}
+		bindings = append(bindings, bind)
 	}
 	return bindings
+}
+
+// typeArgument chooses a reachable spelling from the matched occurrences of a
+// parameter. An inaccessible alias may have a reachable target.
+func (s *solver) typeArgument(spellings []types.Type) types.Type {
+	for _, t := range spellings {
+		for {
+			if findUnreachable(t, s.destPath) == nil {
+				return t
+			}
+			alias, ok := t.(*types.Alias)
+			if !ok {
+				break
+			}
+			t = alias.Rhs()
+		}
+	}
+	return spellings[0] // the reachability check will diagnose this argument if it is written
+}
+
+// mergeBindings combines compatible pins using a reachable spelling for any
+// parameter pinned by both demands.
+func (s *solver) mergeBindings(a, b map[*types.TypeParam]types.Type) map[*types.TypeParam]types.Type {
+	merged := make(map[*types.TypeParam]types.Type, len(a)+len(b))
+	maps.Copy(merged, a)
+	for param, arg := range b {
+		if prev, ok := a[param]; ok {
+			arg = s.typeArgument([]types.Type{prev, arg})
+		}
+		merged[param] = arg
+	}
+	return merged
 }
 
 // compatibleBind reports whether two partial bindings agree on every type

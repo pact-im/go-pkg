@@ -39,9 +39,7 @@ var errRestart = diag.Sentinel("plumb: internal: pinning-revision restart")
 func (s *solver) applyCommitment(p *discover.Provider, bind map[*types.TypeParam]types.Type) map[*types.TypeParam]types.Type {
 	for _, c := range s.commitments[p] {
 		if compatibleBind(c, bind) {
-			merged := maps.Clone(c)
-			maps.Copy(merged, bind)
-			return merged
+			return s.mergeBindings(c, bind)
 		}
 	}
 	return bind
@@ -72,8 +70,7 @@ func (s *solver) reviseOrSplit(p *discover.Provider, bind map[*types.TypeParam]t
 		if !compatibleBind(c, union) {
 			continue
 		}
-		upgraded := maps.Clone(c)
-		maps.Copy(upgraded, union)
+		upgraded := s.mergeBindings(c, union)
 		if len(upgraded) == len(c) {
 			return nil // union ⊆ c: already committed
 		}
@@ -95,8 +92,7 @@ func (s *solver) revisionBinding(p *discover.Provider, bind map[*types.TypeParam
 		if pin == nil || !compatibleBind(pin, bind) {
 			continue
 		}
-		union := maps.Clone(pin)
-		maps.Copy(union, bind)
+		union := s.mergeBindings(pin, bind)
 		if len(union) == len(pin) {
 			continue // no new pins; instance dedup covers a subsumed binding
 		}

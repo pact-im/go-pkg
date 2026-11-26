@@ -3,7 +3,6 @@ package solve
 import (
 	"go/token"
 	"go/types"
-	"maps"
 
 	"golang.org/x/exp/collection/hashed"
 
@@ -191,8 +190,7 @@ func (s *solver) addJointDemand(plan *jointPlan, demand types.Type) {
 				if len(bind) == 0 || !compatibleBind(cluster, bind) {
 					continue
 				}
-				trial := maps.Clone(cluster)
-				maps.Copy(trial, bind)
+				trial := s.mergeBindings(cluster, bind)
 				if in, _, _ := s.previewInstance(p, trial); in == nil {
 					continue
 				}

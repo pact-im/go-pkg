@@ -6,20 +6,22 @@ import (
 
 // Unify matches a pattern type (which may mention the template’s type
 // parameters) against a concrete demand type, recording the type-parameter
-// bindings it discovers. It reports whether the match succeeds. Only the type
-// parameters in params are treated as variables; every other type node must be
-// structurally identical.
-func Unify(pattern, concrete types.Type, params map[*types.TypeParam]bool, bind map[*types.TypeParam]types.Type) bool {
+// bindings it discovers. Repeated occurrences must denote identical types.
+// Each contributes its spelling to the binding. Only the type parameters in
+// params are treated as variables.
+func Unify(pattern, concrete types.Type, params map[*types.TypeParam]bool, bind map[*types.TypeParam][]types.Type) bool {
 	pattern = types.Unalias(pattern)
-	concrete = types.Unalias(concrete)
 
 	if tp, ok := pattern.(*types.TypeParam); ok && params[tp] {
-		if prev, seen := bind[tp]; seen {
-			return types.Identical(prev, concrete)
+		args := bind[tp]
+		if len(args) > 0 && !types.Identical(args[0], concrete) {
+			return false
 		}
-		bind[tp] = concrete
+		bind[tp] = append(args, concrete)
 		return true
 	}
+
+	concrete = types.Unalias(concrete)
 
 	// If the pattern mentions no template parameter, identity is enough.
 	if !MentionsParams(pattern, params) {
@@ -99,7 +101,7 @@ func Unify(pattern, concrete types.Type, params map[*types.TypeParam]bool, bind 
 }
 
 // unifyTuple unifies two tuples element-wise; they must have equal arity.
-func unifyTuple(p, c *types.Tuple, params map[*types.TypeParam]bool, bind map[*types.TypeParam]types.Type) bool {
+func unifyTuple(p, c *types.Tuple, params map[*types.TypeParam]bool, bind map[*types.TypeParam][]types.Type) bool {
 	if p.Len() != c.Len() {
 		return false
 	}

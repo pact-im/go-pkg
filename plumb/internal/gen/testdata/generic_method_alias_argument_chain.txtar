@@ -1,0 +1,20 @@
+Make uses the exported Flag spelling between the private alias localFlag and its
+private target.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type flag bool
+type Flag = flag
+type localFlag = Flag
+type Box[T any] struct{}
+type Factory struct{}
+
+//plumb:method
+func (Factory) Make[T any]() Box[T] { return Box[T]{} }
+
+//plumb:method
+func Use(Box[localFlag]) bool { return true }

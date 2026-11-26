@@ -1,0 +1,19 @@
+Make can name Visible across packages when the consumer uses its private alias
+local.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type Visible string
+type local = Visible
+type Box[T any] struct{}
+type Factory struct{}
+
+//plumb:method
+func (Factory) Make[T any]() Box[T] { return Box[T]{} }
+
+//plumb:method
+func Use(Box[local]) bool { return true }

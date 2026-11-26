@@ -246,16 +246,16 @@ func TestUnify(t *testing.T) {
 	boxInt := param(t, pkg, "concBox", 0)  // Box[int]
 
 	t.Run("binds single parameter", func(t *testing.T) {
-		bind := map[*types.TypeParam]types.Type{}
+		bind := map[*types.TypeParam][]types.Type{}
 		if !gotypes.Unify(patBox, boxInt, map[*types.TypeParam]bool{A: true}, bind) {
 			t.Fatal("Box[A] did not unify with Box[int]")
 		}
-		if got := bind[A]; got == nil || !types.Identical(got, types.Typ[types.Int]) {
+		if got := bind[A]; len(got) != 1 || !types.Identical(got[0], types.Typ[types.Int]) {
 			t.Fatalf("bound A = %v; want int", got)
 		}
 	})
 	t.Run("no match against different shape", func(t *testing.T) {
-		bind := map[*types.TypeParam]types.Type{}
+		bind := map[*types.TypeParam][]types.Type{}
 		sl := param(t, pkg, "shapes", 2) // []int
 		if gotypes.Unify(patBox, sl, map[*types.TypeParam]bool{A: true}, bind) {
 			t.Fatal("Box[A] wrongly unified with []int")
@@ -268,11 +268,12 @@ func TestUnify(t *testing.T) {
 	pairConc := param(t, pkg, "concPair", 0) // *Pair[int, string]
 
 	t.Run("binds multiple parameters", func(t *testing.T) {
-		bind := map[*types.TypeParam]types.Type{}
+		bind := map[*types.TypeParam][]types.Type{}
 		if !gotypes.Unify(patPair, pairConc, map[*types.TypeParam]bool{pA: true, pB: true}, bind) {
 			t.Fatal("*Pair[A,B] did not unify with *Pair[int,string]")
 		}
-		if !types.Identical(bind[pA], types.Typ[types.Int]) || !types.Identical(bind[pB], types.Typ[types.String]) {
+		if !slices.EqualFunc(bind[pA], []types.Type{types.Typ[types.Int]}, types.Identical) ||
+			!slices.EqualFunc(bind[pB], []types.Type{types.Typ[types.String]}, types.Identical) {
 			t.Fatalf("bound A=%v B=%v; want int, string", bind[pA], bind[pB])
 		}
 	})
@@ -282,7 +283,7 @@ func TestUnify(t *testing.T) {
 	patRepeat := repeat.Params().At(0).Type() // Pair[A, A]
 
 	t.Run("rejects conflicting binding", func(t *testing.T) {
-		bind := map[*types.TypeParam]types.Type{}
+		bind := map[*types.TypeParam][]types.Type{}
 		// Pair[A, A] cannot unify with Pair[int, string]: A would be both.
 		if gotypes.Unify(patRepeat, pairConcValue(t, pkg), map[*types.TypeParam]bool{rA: true}, bind) {
 			t.Fatal("Pair[A,A] wrongly unified with Pair[int,string]")

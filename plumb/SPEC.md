@@ -942,10 +942,9 @@ func NewSessionService(c *Cache[Session]) *SessionService { ... }
 `NewCache` is called at both `User` and `Session`. Each concrete instantiation is a distinct
 value of a distinct type; `*Cache[User]` and `*Cache[Session]` never collide.
 
-The generated call **writes the type arguments explicitly** (`NewCache[User]()`). This is
-always valid Go and is required when a type parameter is return-only (not inferable from the
-arguments); plumb writes them in every case rather than deciding case by case whether
-inference would suffice.
+The generated call **writes the type arguments explicitly** (`NewCache[User]()`).
+This works even when a parameter appears only in results and Go cannot infer it
+from the call arguments. Each written type must be reachable from the destination.
 
 ## Free (unpinned) type parameters
 
@@ -1224,7 +1223,7 @@ for the error results.
 **Unification.** A template result *matches* a demand when the two agree structurally,
 treating the template’s own type parameters (and nothing else) as variables:
 
-- aliases are unwrapped on both sides, at every level;
+- aliases compare identically to their targets at every level;
 - a type parameter matches whatever stands opposite it and **binds** to it; a parameter
   that appears twice must bind both times to identical types;
 - a pattern part that mentions no parameter must be identical to its counterpart;
@@ -1235,6 +1234,9 @@ treating the template’s own type parameters (and nothing else) as variables:
   unifying.
 
 The outcome is a **binding**: concrete type arguments for the parameters the demand pins.
+For a bound argument, plumb uses a reachable spelling from the occurrences that
+pinned it. If an alias or its arguments are inaccessible, its target may supply
+that spelling.
 A demand may itself mention a previously lifted injector parameter; it is opaque here,
 matching like any other concrete type, by identity.
 
