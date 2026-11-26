@@ -108,7 +108,7 @@ func instantiate(p *discover.Provider, ctxt *types.Context, args []types.Type) (
 			receiver, sig, e = methodSignature(p, ctxt, rargs, targs)
 			in.Inputs = append(in.Inputs, InputSlot{typ: receiver})
 		} else {
-			sig, e = instSignature(ctxt, p.Fn.Type().(*types.Signature), targs)
+			sig, e = instSignature(ctxt, p.Fn.Signature(), targs)
 		}
 		if e != nil {
 			return nil, nil, e
@@ -170,24 +170,19 @@ func methodSignature(p *discover.Provider, ctxt *types.Context, rargs, targs []t
 			return nil, nil, err
 		}
 	}
-	if iface, ok := owner.Underlying().(*types.Interface); ok {
-		for method := range iface.Methods() {
-			if method.Origin() == p.Fn.Origin() {
-				return owner, method.Type().(*types.Signature), nil
-			}
-		}
-	} else {
-		for method := range owner.(*types.Named).Methods() {
-			if method.Origin() == p.Fn.Origin() {
-				sig, err := instSignature(ctxt, method.Type().(*types.Signature), targs)
-				if err != nil {
-					return nil, nil, err
-				}
-				return sig.Recv().Type(), sig, nil
-			}
-		}
+	obj, _, _ := types.LookupFieldOrMethod(owner, true, p.Fn.Pkg(), p.Fn.Name())
+	method, ok := obj.(*types.Func)
+	if !ok || method.Origin() != p.Fn.Origin() {
+		panic(fmt.Sprintf("plumb: method %s of provider %s vanished after instantiation", p.Fn.Name(), p.Name))
 	}
-	panic(fmt.Sprintf("plumb: method %s of provider %s vanished after instantiation", p.Fn.Name(), p.Name))
+	sig, err := instSignature(ctxt, method.Signature(), targs)
+	if err != nil {
+		return nil, nil, err
+	}
+	if types.IsInterface(owner) {
+		return owner, sig, nil
+	}
+	return sig.Recv().Type(), sig, nil
 }
 
 // fieldTypes returns the field’s type and the (possibly instantiated) receiver
@@ -203,16 +198,12 @@ func fieldTypes(p *discover.Provider, ctxt *types.Context, rargs []types.Type) (
 		}
 		recv = t
 	}
-	st, ok := recv.Underlying().(*types.Struct)
-	if !ok {
-		panic(fmt.Sprintf("plumb: receiver of field provider %s is not a struct after instantiation", p.Name))
+	obj, _, _ := types.LookupFieldOrMethod(recv, false, p.Sym.Pkg(), p.Sym.Name())
+	field, ok := obj.(*types.Var)
+	if !ok || field.Origin() != p.Sym {
+		panic(fmt.Sprintf("plumb: field %s vanished after instantiation", p.Name))
 	}
-	for f := range st.Fields() {
-		if f.Name() == p.Sym.Name() {
-			return f.Type(), recv, nil
-		}
-	}
-	panic(fmt.Sprintf("plumb: field %s of provider %s vanished after instantiation", p.Sym.Name(), p.Name))
+	return field.Type(), recv, nil
 }
 
 // structFields returns the declared type to render (the directive’s named or
