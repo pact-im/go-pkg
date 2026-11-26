@@ -1914,6 +1914,10 @@ you will actually cover the long tail (every provider kind, every coercion direc
 rejection, the generics matrix, the collision cases). Give each fixture a one-line
 description of what it exercises.
 
+Give independent cases separate fixtures so each gets its own generation run.
+An error fixture checks one diagnostic. Put two faults together when testing
+which one is reported first, and cover each fault on its own.
+
 ### Golden files for generated output
 
 Generated source is large and every character matters, so assert it against **golden files**

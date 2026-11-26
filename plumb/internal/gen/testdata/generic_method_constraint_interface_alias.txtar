@@ -1,0 +1,16 @@
+The method’s lifted constraint names an exported alias to a private interface.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/x/x.go --
+package x
+
+type getter[T any] interface{ Get() T }
+type Getter[T any] = getter[T]
+type Factory struct{}
+
+//plumb:build
+func (Factory) Make[T any, G Getter[T]](getter G) bool {
+	return true
+}

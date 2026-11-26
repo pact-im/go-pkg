@@ -1,0 +1,17 @@
+Using the pointer result through the bridge would require B = string, which
+fails the constraint ~bool.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrUnusedTemplate
+-- example.com/app/a.go --
+package app
+
+type Box[T any] struct{}
+type Other[T any] struct{}
+
+//plumb:build
+func Make[A any, B ~bool]() (Other[A], *Box[B]) { return Other[A]{}, nil }
+
+//plumb:build
+func Use(value Box[string]) bool { return false }

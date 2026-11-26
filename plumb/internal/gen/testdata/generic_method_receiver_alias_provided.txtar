@@ -1,0 +1,22 @@
+A provider of the private base pointer supplies the method receiver through its
+exported alias.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/x/x.go --
+package x
+
+type factory struct{}
+type pointer = *factory
+type Factory = pointer
+type Box[T any] struct{}
+
+//plumb:provided
+func (Factory) Make[T any]() Box[T] { return Box[T]{} }
+
+//plumb:provided
+func Use(value Box[string]) bool { return true }
+
+//plumb:provided
+func NewFactory() *factory { return &factory{} }

@@ -38,8 +38,8 @@ var fakeStd = map[string]string{
 	"io":           "package io\n\ntype Reader interface {\n\tRead(p []byte) (n int, err error)\n}\n",
 	"log":          "package log\n\ntype Logger struct{}\n",
 	"net/url":      "package url\n\ntype URL struct{}\n",
-	// os.File carries a Read method so provider_kinds’ assertion that *os.File
-	// satisfies io.Reader type-checks as it does against the real standard library.
+	// os.File carries a Read method so that *os.File satisfies io.Reader
+	// as it does in the standard library.
 	"os": "package os\n\n" +
 		"type File struct{}\n\n" +
 		"func (f *File) Read(p []byte) (n int, err error) { return 0, nil }\n\n" +
