@@ -426,13 +426,9 @@ func TestNamedAliasHelpersPanicOnOtherShapes(t *testing.T) {
 	}
 }
 
-// TestMentionsParamsCoverage pins that the typeContains walk shared by
-// MentionsParams and subster.mentions descends into every composite go/types
-// kind: a type parameter buried under any one of them must be found, and an
-// otherwise-identical shape free of the parameter must not be. The negative twin
-// proves each positive came from descending, not from the kind alone, so
-// dropping a case in the shared walk flips a row and fails here, guarding against
-// a silent coverage narrowing.
+// TestMentionsParamsCoverage checks that MentionsParams descends into every
+// composite go/types kind. The negative twin proves each positive came from
+// descending, rather than from the kind alone.
 func TestMentionsParamsCoverage(t *testing.T) {
 	pkg := load(t)
 	A := sig(t, pkg, "genBox").TypeParams().At(0) // a real *types.TypeParam

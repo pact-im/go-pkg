@@ -2,8 +2,6 @@ package gotypes
 
 import (
 	"go/types"
-
-	"golang.org/x/exp/collection/hashed"
 )
 
 // Unify matches a pattern type (which may mention the template’s type
@@ -113,22 +111,17 @@ func unifyTuple(p, c *types.Tuple, params map[*types.TypeParam]bool, bind map[*t
 	return true
 }
 
-// MentionsParams reports whether t mentions any of the given type parameters.
-// It shares typeContains’s exhaustive type walk (which panics on an unhandled
-// go/types kind rather than silently reporting false), testing membership in
-// params at each type-parameter leaf.
+// MentionsParams reports whether a value type’s identity depends on any of params.
 func MentionsParams(t types.Type, params map[*types.TypeParam]bool) bool {
-	return typeContains(t, hashed.NewSet(types.Hasher{}), func(x types.Type) bool {
+	return byIdentity.contains(t, func(x types.Type) bool {
 		tp, ok := x.(*types.TypeParam)
 		return ok && params[tp]
 	})
 }
 
-// MentionsParam reports whether t mentions the single type parameter tp. It is
-// the singular form of MentionsParams over the same typeContains walk, for
-// callers testing one parameter at a time without building a one-element set.
+// MentionsParam reports whether a value type’s identity depends on tp.
 func MentionsParam(t types.Type, tp *types.TypeParam) bool {
-	return typeContains(t, hashed.NewSet(types.Hasher{}), func(x types.Type) bool {
+	return byIdentity.contains(t, func(x types.Type) bool {
 		p, ok := x.(*types.TypeParam)
 		return ok && p == tp
 	})

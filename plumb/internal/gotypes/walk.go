@@ -3,8 +3,6 @@ package gotypes
 import (
 	"fmt"
 	"go/types"
-
-	"golang.org/x/exp/collection/hashed"
 )
 
 // WalkObjects visits the objects named in t’s source representation: type names,
@@ -89,7 +87,7 @@ func walkTuple(tup *types.Tuple, seen map[types.Type]bool, visit func(types.Obje
 // ContainsInvalid reports whether t mentions the invalid type anywhere, meaning
 // it failed to type-check and plumb must not render it.
 func ContainsInvalid(t types.Type) bool {
-	return typeContains(t, hashed.NewSet(types.Hasher{}), func(x types.Type) bool {
+	return asWritten.contains(t, func(x types.Type) bool {
 		b, ok := x.(*types.Basic)
 		return ok && b.Kind() == types.Invalid
 	})
@@ -99,85 +97,100 @@ func ContainsInvalid(t types.Type) bool {
 // the test for a pinning that cannot survive a resolution restart, since lifted
 // parameters are per-run objects.
 func ContainsTypeParam(t types.Type) bool {
-	return typeContains(t, hashed.NewSet(types.Hasher{}), func(x types.Type) bool {
+	return asWritten.contains(t, func(x types.Type) bool {
 		_, ok := x.(*types.TypeParam)
 		return ok
 	})
 }
 
-// typeContains walks t (guarding against cycles) and reports whether pred holds
-// for any node. The switch is exhaustive over every types.Type kind: leaf kinds
-// terminate explicitly and any unhandled kind panics, never silently reports
-// false. A silent false here is precisely how an unrendered invalid type would
-// slip past ContainsInvalid and reach the emitter.
-func typeContains(t types.Type, seen *hashed.Set[types.Type], pred func(types.Type) bool) bool {
-	t = types.Unalias(t)
-	if !seen.Insert(t) {
-		return false
+// A value interface is identified by its method set. Its spelling can also
+// mention types in embeddings or in arguments that an alias does not use.
+type typeView int
+
+const (
+	asWritten typeView = iota
+	byIdentity
+)
+
+func (view typeView) contains(t types.Type, match func(types.Type) bool) bool {
+	seen := map[types.Type]bool{}
+	var visit func(types.Type) bool
+	visit = func(t types.Type) bool {
+		if seen[t] {
+			return false
+		}
+		seen[t] = true
+		return match(t) || view.anyChild(t, visit)
 	}
-	if pred(t) {
-		return true
-	}
+	return visit(t)
+}
+
+// anyChild reports whether visit finds a match among t’s immediate components.
+func (view typeView) anyChild(t types.Type, visit func(types.Type) bool) bool {
 	switch u := t.(type) {
 	case *types.Basic, *types.TypeParam:
-		// Leaf types: nothing to descend into. A type parameter renders as its
-		// name; its constraint is validated separately (see checks.go).
 		return false
-	case *types.Pointer:
-		return typeContains(u.Elem(), seen, pred)
-	case *types.Slice:
-		return typeContains(u.Elem(), seen, pred)
-	case *types.Array:
-		return typeContains(u.Elem(), seen, pred)
-	case *types.Chan:
-		return typeContains(u.Elem(), seen, pred)
-	case *types.Map:
-		return typeContains(u.Key(), seen, pred) || typeContains(u.Elem(), seen, pred)
+	case *types.Alias:
+		if view == asWritten && anyTypeArg(u.TypeArgs(), visit) {
+			return true
+		}
+		return visit(types.Unalias(u))
 	case *types.Named:
-		if args := u.TypeArgs(); args != nil {
-			for t := range args.Types() {
-				if typeContains(t, seen, pred) {
+		return anyTypeArg(u.TypeArgs(), visit)
+	case *types.Pointer:
+		return visit(u.Elem())
+	case *types.Slice:
+		return visit(u.Elem())
+	case *types.Array:
+		return visit(u.Elem())
+	case *types.Chan:
+		return visit(u.Elem())
+	case *types.Map:
+		return visit(u.Key()) || visit(u.Elem())
+	case *types.Signature:
+		return visit(u.Params()) || visit(u.Results())
+	case *types.Tuple:
+		for v := range u.Variables() {
+			if visit(v.Type()) {
+				return true
+			}
+		}
+	case *types.Struct:
+		for field := range u.Fields() {
+			if visit(field.Type()) {
+				return true
+			}
+		}
+	case *types.Interface:
+		methods := u.Methods()
+		if view == asWritten || !u.IsMethodSet() {
+			for embed := range u.EmbeddedTypes() {
+				if visit(embed) {
 					return true
 				}
 			}
+			methods = u.ExplicitMethods()
 		}
-		return false
-	case *types.Signature:
-		return tupleContains(u.Params(), seen, pred) || tupleContains(u.Results(), seen, pred)
-	case *types.Struct:
-		for field := range u.Fields() {
-			if typeContains(field.Type(), seen, pred) {
+		for method := range methods {
+			if visit(method.Signature()) {
 				return true
 			}
 		}
-		return false
-	case *types.Interface:
-		for etyp := range u.EmbeddedTypes() {
-			if typeContains(etyp, seen, pred) {
-				return true
-			}
-		}
-		for method := range u.ExplicitMethods() {
-			if typeContains(method.Type(), seen, pred) {
-				return true
-			}
-		}
-		return false
 	case *types.Union:
 		for term := range u.Terms() {
-			if typeContains(term.Type(), seen, pred) {
+			if visit(term.Type()) {
 				return true
 			}
 		}
-		return false
 	default:
-		panic(fmt.Sprintf("plumb: typeContains: unhandled type kind %T", t))
+		panic(fmt.Sprintf("plumb: unhandled type kind %T", t))
 	}
+	return false
 }
 
-func tupleContains(tup *types.Tuple, seen *hashed.Set[types.Type], pred func(types.Type) bool) bool {
-	for v := range tup.Variables() {
-		if typeContains(v.Type(), seen, pred) {
+func anyTypeArg(args *types.TypeList, visit func(types.Type) bool) bool {
+	for t := range args.Types() {
+		if visit(t) {
 			return true
 		}
 	}

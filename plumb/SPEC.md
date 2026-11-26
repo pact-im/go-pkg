@@ -905,15 +905,14 @@ shows both. Give one a producer, or a conversion between them, to collapse them.
 
 # 5. Generic providers
 
-A generic provider is a **template**: plumb instantiates it as the wiring demands, rather
-than once. Whether instantiation is demand-driven depends on where the type parameters
-appear:
+A generic provider is a **template**. Its value results determine when plumb
+instantiates it.
 
 - A template whose **result is generic** is instantiated **on demand**, once for each
   concrete type some consumer in the set pins its result to. A result-generic template that
   no consumer ever pins is never instantiated, which is an **error** (see “Rejections”).
-- A template whose type parameters appear **only in its inputs**, producing a fully concrete
-  result, is determinate and is **always** instantiated. It anchors the set: its result
+- A template whose value result types are independent of its type parameters is
+  **always** instantiated. It anchors the set: its result
   becomes an output (or is consumed), and any type parameter nothing pins is lifted to the
   injector (see “Free (unpinned) type parameters”). Such a template is never subject to the
   “unused” error, even if nothing consumes its result.
@@ -1203,11 +1202,14 @@ same validity and reachability checks as any other signature type
 **Provider classes.** Every provider in the set is one of:
 
 - **concrete**: not generic; instantiated unconditionally;
-- **anchor**: generic, but no value result mentions its own type parameters; instantiated
+- **anchor**: generic, with no value result depending on its type parameters; instantiated
   unconditionally, exactly once, every parameter lifted;
-- **template**: generic, with a value result mentioning at least one of its type
+- **template**: generic, with a value result depending on at least one of its type
   parameters; instantiated on demand, possibly several times, possibly never (then
   rejected as unused).
+
+For example, if `Marker[T]` is a defined empty interface, its type identity depends on `T`.
+The anonymous interface `interface{ Marker[T] }` has an empty method set for every `T`.
 
 Classification examines providers in source-position order and validates each result
 shape as it goes: a provider with more than one error result is rejected there
@@ -1235,9 +1237,8 @@ The outcome is a **binding**: concrete type arguments for the parameters the dem
 A demand may itself mention a previously lifted injector parameter; it is opaque here,
 matching like any other concrete type, by identity.
 
-**Pinnable cover.** A template’s *pinnable* parameters are those appearing in any of its
-value results. A binding **covers** when it pins every pinnable parameter. A parameter
-appearing only in inputs is never pinnable.
+**Pinnable cover.** A parameter is *pinnable* if the type of a value result depends
+on it. A binding **covers** when it pins every pinnable parameter.
 
 **Viability.** A binding is *viable* when the template actually instantiates at it: pinned
 parameters at their bound types, every other parameter at a fresh lifted parameter, every

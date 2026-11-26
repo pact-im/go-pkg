@@ -104,6 +104,11 @@ var fuzzSeeds = []fuzzSeed{
 func Make[E any, S []E | ~[]int](values S) Box[E] { return Box[E]{} }
 //plumb:build
 func Use(Box[int]) bool { return true }`},
+	{a: `type Marker[T any] interface{}
+//plumb:build
+func Make[T any]() interface{ Marker[T] } { return nil }
+//plumb:build
+func Use(any) bool { return true }`},
 	{a: `type Comparable comparable
 //plumb:build
 func Use[T Comparable](value T) bool { return false }`},
