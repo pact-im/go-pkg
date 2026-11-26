@@ -1372,11 +1372,12 @@ reaches.
    split, never a rejection. Two instances whose pinnings conflict on a shared slot are
    the ordinary multi-instantiation case and never merge.
 
-6. **Unused templates.** A template that produced no instance is rejected
-   ([§7](#generics)): with the first near-miss reason recorded for it, if any; otherwise,
-   scanning demands in canonical order, at the first demand it could serve (by covering
-   match, dual included) that another provider actually supplies, as shadowed by that
-   producer; otherwise as pinned by no consumer.
+6. **Unused templates.** Reject a template that produced no instance
+   ([§7](#generics)). Report its first recorded constraint failure, if any. Otherwise,
+   scan already supplied demands in canonical order. Report the first that the unused
+   template could serve with a viable covering binding, including through the bridge.
+   If none qualifies, report the first constraint failure from this scan, or that no
+   consumer pins the template.
 
 Instances are deduplicated by template and full type-argument list, so re-deriving the
 same instantiation from different demands is a no-op, not a duplicate output.

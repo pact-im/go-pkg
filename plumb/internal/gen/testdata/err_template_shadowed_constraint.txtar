@@ -1,0 +1,19 @@
+Direct supplies Box[string]. Make’s constraint would still rule it out if
+Direct were removed, so the diagnostic names the failed constraint.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrUnusedTemplate
+-- example.com/app/a.go --
+package app
+
+type Box[T any] struct{}
+
+//plumb:build
+func Make[T ~int]() Box[T] { return Box[T]{} }
+
+//plumb:build
+func Direct() Box[string] { return Box[string]{} }
+
+//plumb:build
+func Use(Box[string]) bool { return true }

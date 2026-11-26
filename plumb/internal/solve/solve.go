@@ -307,6 +307,7 @@ func (s *solver) classify() *diag.Error {
 			}
 		}
 		if resultGeneric {
+			s.skel[p] = skel
 			s.resGen = append(s.resGen, p)
 		} else {
 			s.anchors = append(s.anchors, p)
@@ -378,26 +379,12 @@ func (s *solver) solveDemands() *diag.Error {
 func (s *solver) pendingDemands() []types.Type {
 	var out []types.Type
 	for t := range s.demand.All() {
-		if !s.satisfied(t) {
+		if source, _ := s.inputSource(t); source == nil {
 			out = append(out, t)
 		}
 	}
 	slices.SortStableFunc(out, gotypes.CmpType)
 	return out
-}
-
-// satisfied reports whether demand t is met by an exact or value/pointer-dual
-// supply.
-func (s *solver) satisfied(t types.Type) bool {
-	if s.supply.Contains(t) {
-		return true
-	}
-	if d, ok := gotypes.DualType(t); ok {
-		if s.supply.Contains(d) {
-			return true
-		}
-	}
-	return false
 }
 
 // tryWorklist attempts to satisfy demand d by instantiating a simple or
@@ -476,26 +463,13 @@ func (s *solver) coveringBinding(p *discover.Provider, d types.Type) (map[*types
 func (s *solver) resultBindings(p *discover.Provider, d types.Type) []map[*types.TypeParam]types.Type {
 	params := paramSet(p)
 	var bindings []map[*types.TypeParam]types.Type
-	for _, result := range s.skeleton(p).valueOuts() {
+	for _, result := range s.skel[p].valueOuts() {
 		bind := map[*types.TypeParam]types.Type{}
 		if gotypes.Unify(result, d, params, bind) {
 			bindings = append(bindings, bind)
 		}
 	}
 	return bindings
-}
-
-// skeleton returns p instantiated at its own type parameters, computed once per
-// provider and reused across the fixpoint. The skeleton is a pure function of the
-// provider, and classify already proved it instantiates (panicking otherwise), so
-// no error or near-miss can occur here; callers only read it (valueOuts).
-func (s *solver) skeleton(p *discover.Provider) *Instance {
-	if in, ok := s.skel[p]; ok {
-		return in
-	}
-	in, _, _ := instantiate(p, s.ctxt, ownParams(p))
-	s.skel[p] = in
-	return in
 }
 
 // compatibleBind reports whether two partial bindings agree on every type
@@ -654,79 +628,54 @@ func (s *solver) addInstance(in *Instance) *diag.Error {
 	return nil
 }
 
-// checkUnusedTemplates rejects result-generic templates that nothing pinned.
+// checkUnusedTemplates rejects the first result-generic template that nothing pinned.
 func (s *solver) checkUnusedTemplates() *diag.Error {
 	for _, p := range s.resGen {
 		if s.resGenUsed[p] {
 			continue
 		}
+		if s.nearMiss[p] == nil {
+			if err := s.checkShadowed(p); err != nil {
+				return err
+			}
+		}
 		if reason := s.nearMiss[p]; reason != nil {
 			return diag.Errorf(p.Pos, diag.ErrUnusedTemplate, "provider %s in set %q is never instantiated: %w", p.Name, s.name, reason)
-		}
-		if d, in, dual := s.shadowedDemand(p); in != nil {
-			// A direct producer supplies d itself; a bridge producer supplies d’s
-			// dual and only the value/pointer bridge yields d, so name the dual, or
-			// the message would claim the producer makes a type it does not.
-			by := "produced by " + in.Prov.Name
-			if dual != nil {
-				by = fmt.Sprintf("covered via the value/pointer bridge by %s (which produces %s)", in.Prov.Name, gotypes.TypeName(dual))
-			}
-			return diag.Errorf(p.Pos, diag.ErrUnusedTemplate, "provider %s in set %q: %s is already %s, so no demand is left for it: remove the template or the other provider", p.Name, s.name, gotypes.TypeName(d), by)
 		}
 		return diag.Errorf(p.Pos, diag.ErrUnusedTemplate, "provider %s in set %q: no consumer pins its result type: add a consumer or remove it", p.Name, s.name)
 	}
 	return nil
 }
 
-// shadowedDemand explains the common reason a template goes unused: a consumer
-// does pin its result, but another provider already supplies that type, so the
-// demand was met before the template could run. It returns the shadowed demand,
-// its producer, and the dual type that producer supplies when the value/pointer
-// bridge (not an exact producer) is what preempted the demand, and nil when the
-// producer supplies the demand directly. in is nil when no such producer exists
-// (the result is genuinely unconsumed). Demands are scanned in CmpType order so
-// the named producer is deterministic.
-func (s *solver) shadowedDemand(p *discover.Provider) (types.Type, *Instance, types.Type) {
-	params := paramSet(p)
-	skel := s.skeleton(p)
-	demands := slices.SortedStableFunc(s.demand.All(), gotypes.CmpType)
-	for _, d := range demands {
-		if !s.templateServes(p, skel, params, d) {
+// checkShadowed looks for a demand the unused template could have supplied.
+// Demands satisfied before the worklist ran have yet to be checked against its
+// constraints. coveringBinding records those failures too.
+func (s *solver) checkShadowed(p *discover.Provider) *diag.Error {
+	for _, d := range slices.SortedStableFunc(s.demand.All(), gotypes.CmpType) {
+		source, coerce := s.inputSource(d)
+		if source == nil {
 			continue
 		}
-		// The template would have served d; find the producer that already does:
-		// directly, or through the value/pointer bridge over a producer of d’s dual
-		// (a *Node[int] demand covered by a Node[int] producer, or vice versa).
-		if in, ok := s.supply.Lookup(d); ok && in.Prov != p {
-			return d, in, nil
-		}
-		if dt, ok := gotypes.DualType(d); ok {
-			if in, ok := s.supply.Lookup(dt); ok && in.Prov != p {
-				return d, in, dt
+		bind, err := s.coveringBinding(p, d)
+		if bind == nil && err == nil {
+			if dual, ok := gotypes.DualType(d); ok {
+				bind, err = s.coveringBinding(p, dual)
 			}
 		}
-	}
-	return nil, nil, nil
-}
-
-// templateServes reports whether template p could produce demand d, directly or
-// through the value/pointer bridge by producing d’s dual, mirroring tryWorklist’s
-// dual retry. It is the same unify+coversPinnable test viableSingle uses, so a hit
-// means the template really would have been a candidate for d.
-func (s *solver) templateServes(p *discover.Provider, skel *Instance, params map[*types.TypeParam]bool, d types.Type) bool {
-	cands := []types.Type{d}
-	if dt, ok := gotypes.DualType(d); ok {
-		cands = append(cands, dt)
-	}
-	for _, cand := range cands {
-		for _, vo := range skel.valueOuts() {
-			b := map[*types.TypeParam]types.Type{}
-			if gotypes.Unify(vo, cand, params, b) && s.coversPinnable(p, b) {
-				return true
-			}
+		if err != nil {
+			return err
 		}
+		if bind == nil {
+			continue
+		}
+		producer := s.supply.Get(source).Prov.Name
+		by := "produced by " + producer
+		if coerce != CoerceNone {
+			by = fmt.Sprintf("covered via the value/pointer bridge by %s (which produces %s)", producer, gotypes.TypeName(source))
+		}
+		return diag.Errorf(p.Pos, diag.ErrUnusedTemplate, "provider %s in set %q: %s is already %s, so no demand is left for it: remove the template or the other provider", p.Name, s.name, gotypes.TypeName(d), by)
 	}
-	return false
+	return nil
 }
 
 // resolveFlexReceivers fixes each struct-field provider’s receiver to value or
@@ -819,7 +768,7 @@ func paramSet(p *discover.Provider) map[*types.TypeParam]bool {
 // coversPinnable reports whether bind pins every parameter that appears in a
 // value result.
 func (s *solver) coversPinnable(p *discover.Provider, bind map[*types.TypeParam]types.Type) bool {
-	outs := s.skeleton(p).valueOuts()
+	outs := s.skel[p].valueOuts()
 	for tp := range paramSet(p) {
 		if _, pinned := bind[tp]; pinned {
 			continue

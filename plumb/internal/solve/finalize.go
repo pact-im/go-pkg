@@ -118,15 +118,22 @@ func (s *solver) resolveInput(in *Instance, inp InputSlot) (ArgRef, *diag.Error)
 	if err := s.checkInputType(in, d); err != nil {
 		return ArgRef{}, err
 	}
-	if s.supply.Contains(d) {
-		return ArgRef{SrcType: d, Coerce: CoerceNone}, nil
-	}
-	if dt, ok := gotypes.DualType(d); ok {
-		if s.supply.Contains(dt) {
-			return ArgRef{SrcType: dt, Coerce: bridgeDir(d)}, nil
-		}
+	if source, coerce := s.inputSource(d); source != nil {
+		return ArgRef{SrcType: source, Coerce: coerce}, nil
 	}
 	return ArgRef{isParam: true, SrcType: d}, nil
+}
+
+// inputSource returns the supplied type for a demand, preferring an exact
+// match, or nil if the injector must take it as an input.
+func (s *solver) inputSource(d types.Type) (types.Type, Coerce) {
+	if s.supply.Contains(d) {
+		return d, CoerceNone
+	}
+	if dual, ok := gotypes.DualType(d); ok && s.supply.Contains(dual) {
+		return dual, bridgeDir(d)
+	}
+	return nil, CoerceNone
 }
 
 func sortTypesByProducer(ts []types.Type, supply *hashed.Map[types.Type, *Instance]) {
