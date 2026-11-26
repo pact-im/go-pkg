@@ -986,6 +986,10 @@ expressed through named or embedded interfaces. Other constraints keep their nam
 `comparable`, and a type defined as `type C comparable`, still restrict the generated
 function’s type arguments.
 
+If substitution makes terms of a constraint union overlap, the generated constraint
+combines them. Pinning `E = int` in `[]E | ~[]int`, for example, gives `~[]int`.
+Named interface terms keep their names, and any required methods still apply.
+
 A free parameter whose **constraint** must name an unexported type from another package
 cannot appear in a separate-package signature; that is an error (see
 [§7](#cross-package-reachability)). A constraint that does not type-check (an undefined

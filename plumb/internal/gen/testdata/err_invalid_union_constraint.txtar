@@ -1,0 +1,16 @@
+Pinning E makes two union terms overlap. The undefined third term still
+invalidates the lifted constraint.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrInvalidType
+-- example.com/app/a.go --
+package app
+
+type Box[T any] struct{}
+
+//plumb:build
+func Make[E any, S []E | ~[]int | Missing](values S) Box[E] { return Box[E]{} }
+
+//plumb:build
+func Use(Box[int]) bool { return true }

@@ -1,0 +1,18 @@
+Combining overlapping slice terms leaves the exported Words interface in the
+union.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type Box[E any] struct{}
+type word string
+type Words interface{ word }
+
+//plumb:wider
+func Wider[E any, S []E | Words | ~[]int](values S) Box[E] { return Box[E]{} }
+
+//plumb:wider
+func Use(Box[int]) bool { return true }

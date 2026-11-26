@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"go/types"
 	"slices"
+
+	"golang.org/x/exp/typeparams"
 )
 
 // Subst returns t with every type parameter in m replaced by its mapped type.
@@ -112,7 +114,30 @@ func (s *subster) substUnion(u *types.Union) *types.Union {
 		return u
 	}
 
-	return types.NewUnion(terms)
+	return disjointUnion(terms)
+}
+
+// disjointUnion combines non-interface terms that overlap after substitution.
+// Interface terms may overlap in Go source. Keep their names, since expanding
+// an exported interface can expose an unexported type.
+func disjointUnion(terms []*types.Term) *types.Union {
+	u := types.NewUnion(terms)
+	var concrete, interfaces []*types.Term
+	for _, term := range terms {
+		if types.IsInterface(term.Type()) {
+			interfaces = append(interfaces, term)
+		} else {
+			concrete = append(concrete, term)
+		}
+	}
+	if len(concrete) < 2 || ContainsInvalid(u) {
+		return u
+	}
+	normal, err := typeparams.NormalTerms(types.NewUnion(concrete))
+	if err != nil || len(normal) == len(concrete) {
+		return u
+	}
+	return types.NewUnion(append(normal, interfaces...))
 }
 
 func (s *subster) substInterface(u *types.Interface) *types.Interface {

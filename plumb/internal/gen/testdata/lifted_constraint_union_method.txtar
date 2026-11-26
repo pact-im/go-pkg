@@ -1,0 +1,20 @@
+The lifted interface still requires Len after its two slice terms are combined.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type Box[E any] struct{}
+
+//plumb:wider
+func Wider[E any, S interface {
+	[]E | ~[]int
+	Len() int
+}](values S) Box[E] {
+	return Box[E]{}
+}
+
+//plumb:wider
+func Use(Box[int]) bool { return true }
