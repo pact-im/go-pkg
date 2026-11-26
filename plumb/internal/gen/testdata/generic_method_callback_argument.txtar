@@ -1,0 +1,20 @@
+Use pins Make’s T through Box[error]. The package variable can then supply
+the method’s func() T argument.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/app.go --
+package app
+
+type Factory struct{}
+type Box[T any] struct{ Value T }
+
+//plumb:build
+var Next = func() error { return nil }
+
+//plumb:build
+func (Factory) Make[T any](next func() T) Box[T] { return Box[T]{Value: next()} }
+
+//plumb:build
+func Use(box Box[error]) bool { return box.Value == nil }

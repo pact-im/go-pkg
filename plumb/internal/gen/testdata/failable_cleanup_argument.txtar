@@ -1,0 +1,17 @@
+Run takes a func() error argument from the caller. Open’s result of the same
+type supplies the cleanup for the session.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/app.go --
+package app
+
+type Registry struct{ Close func() error }
+type Session struct{}
+
+//plumb:build
+func (r Registry) Open() (Session, func() error) { return Session{}, r.Close }
+
+//plumb:build
+func (Session) Run(check func() error) error { return check() }

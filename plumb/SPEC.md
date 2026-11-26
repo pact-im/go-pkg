@@ -442,8 +442,9 @@ whole injector fallible (see [§4](#errors)). A result of the bare type `func()`
 **cleanup**, and an `error` result is the error channel; both are special (see
 [§4](#cleanup)) and are not ordinary values.
 
-**Variadic** parameters are supported: a variadic parameter is a dependency of its slice
-type (`[]T`), and the generated call forwards that slice with `...`.
+**Variadic** parameters consume their slice type (`[]T`). For example,
+`checks ...func() error` consumes `[]func() error`, and the generated call
+forwards the slice as `checks...`.
 
 ### Side-effect providers
 
@@ -872,10 +873,10 @@ in both directions, where `T` is a named type, a type parameter, or a predeclare
   out statically.
 
 This bridge applies where `T` is a named type, a type parameter, or a predeclared basic
-type: `int`⇄`*int` bridges just like `MyInt`⇄`*MyInt`; an inline composite (a slice, map,
-struct literal, etc.) has no dual. It is **one level**: plumb bridges `T`⇄`*T`, never
-`T`⇄`**T` or a chain of them. It is not interface satisfaction and not conversion between
-unrelated types.
+type. Both `int` and `MyInt` bridge to their pointer types. Given `type Hook func() error`,
+`Hook` bridges to `*Hook`. An inline slice, map, struct literal, or function type has no
+dual. It is **one level**: plumb bridges `T`⇄`*T`, never `T`⇄`**T` or a chain of
+them. It is not interface satisfaction and not conversion between unrelated types.
 
 The bridge is **producer-driven**: it fires only when a producer of one form covers a
 demand for the other. When *neither* `T` nor `*T` is produced but both are demanded, the
@@ -959,6 +960,9 @@ from the call arguments. Each written type must be reachable from the destinatio
 
 A type parameter that **nothing pins** is carried up to the generated function, which
 becomes generic over it. Its constraint travels with it.
+
+For `func Use[T any](next func() T) bool`, `T` occurs only in an input and is
+lifted even if a variable in the set supplies a concrete `func() error`.
 
 ```go
 //plumb:build
@@ -1121,8 +1125,8 @@ own type error: invalid input is outside the compilable-output guarantee.
   Every explicit method argument must be reachable from the generated package, even if
   it is used only inside the generated body. A receiver argument carried only by local
   values need not be named and remains exempt from that check.
-- **Fields on generic structs** are templates, equivalent to `func(Foo[T]) Baz[T]`, with the
-  struct as input (taken by value or pointer like any field provider):
+- **Fields on generic structs** are templates. Here the field consumes `Foo[T]` by
+  value or pointer and supplies a value of type `Baz[T]`.
 
   ```go
   type Foo[T any] struct {
@@ -1130,6 +1134,9 @@ own type error: invalid input is outside the compilable-output guarantee.
   	Bar Baz[T]
   }
   ```
+
+  A field declared as `func() T` can supply a callback. A field declared as `T`
+  itself is subject to the [bare type-parameter result rule](#rejections-specific-to-generics).
 
 - **Methods on generic *basic* interfaces** are templates. A *basic* interface is one whose
   type set is exactly its methods (no embedded constraints like `comparable` or unions). It

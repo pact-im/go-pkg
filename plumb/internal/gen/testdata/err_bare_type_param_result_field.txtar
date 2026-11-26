@@ -1,0 +1,19 @@
+A tagged field declared as T has a bare type-parameter result even when a
+provider supplies Source[func() error].
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrBareTypeParamResult
+-- example.com/app/app.go --
+package app
+
+type Source[T any] struct {
+	//plumb:build
+	Next T
+}
+
+//plumb:build
+var Default Source[func() error]
+
+//plumb:build
+func Use(next func() error) bool { return next != nil }
