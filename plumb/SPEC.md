@@ -1508,6 +1508,9 @@ cannot coexist with any package-level name). For simplicity and safety plumb als
 shadow a package-level name the body never references; the only cost is an occasional
 numeric suffix, and the rule is uniform.
 
+A package named `init` always needs an import alias. Go reserves `init` for
+initialization functions in the package and file blocks.
+
 ### 2. Generated function name: reject on collision
 
 A generated function is named after its set and **cannot be aliased**. If the set name is

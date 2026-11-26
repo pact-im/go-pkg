@@ -99,6 +99,7 @@ func liftedNamesOf(plans []*solve.Plan) map[string]bool {
 // parameters, set names, and other imports. pkgs is ordered by import path.
 func assignAliases(pkgs []*types.Package, lifted, setNames map[string]bool, dest *solve.DestInfo) (map[string]string, []string) {
 	taken := reservedIdents(dest, lifted)
+	taken["init"] = true // Go reserves init in the file block.
 	for name := range setNames {
 		taken[name] = true
 	}
