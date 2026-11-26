@@ -1,0 +1,16 @@
+Expanding Stream’s methods reaches the same anonymous interface through Next.
+The compiler rejects the cycle even though go/types accepts the declaration.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrInvalidType
+-- example.com/app/a.go --
+package app
+
+type Stream[T any] interface {
+	Next() interface{ Stream[T] }
+	Value() T
+}
+
+//plumb:build
+func New[T any]() interface{ Stream[T] } { return nil }

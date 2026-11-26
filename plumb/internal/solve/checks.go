@@ -9,6 +9,38 @@ import (
 	"go.pact.im/x/plumb/internal/gotypes"
 )
 
+// hasInterfaceCycle checks the types the solver will instantiate or match.
+// An unrelated declaration in the same package need not be usable.
+func hasInterfaceCycle(p *discover.Provider) bool {
+	if p.Owner != nil && gotypes.HasInterfaceCycle(p.Owner) {
+		return true
+	}
+	for param := range p.TypeParams {
+		if gotypes.HasInterfaceCycle(param.Constraint()) {
+			return true
+		}
+	}
+	switch p.Kind {
+	case discover.KindFunc, discover.KindMethod:
+		return gotypes.HasInterfaceCycle(p.Fn.Signature())
+	case discover.KindField, discover.KindSymbol:
+		return gotypes.HasInterfaceCycle(p.Sym.Type())
+	case discover.KindConvert:
+		return gotypes.HasInterfaceCycle(p.ConvertFrom) || gotypes.HasInterfaceCycle(p.ConvertTo)
+	case discover.KindStruct:
+		if gotypes.HasInterfaceCycle(p.Declared) {
+			return true
+		}
+		for field := range p.Declared.Underlying().(*types.Struct).Fields() {
+			if field.Exported() && gotypes.HasInterfaceCycle(field.Type()) {
+				return true
+			}
+		}
+		return false
+	}
+	panic(fmt.Sprintf("plumb: unhandled provider kind %d", p.Kind))
+}
+
 // checkReachability checks the names written in generated signatures and
 // expressions. They must be accessible without changing the type’s identities.
 func (s *solver) checkReachability(pl *Plan) *diag.Error {

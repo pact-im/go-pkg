@@ -268,6 +268,9 @@ func (s *solver) run() (*Plan, *diag.Error) {
 // bare type-parameter results.
 func (s *solver) classify() *diag.Error {
 	for _, p := range s.provs {
+		if hasInterfaceCycle(p) {
+			return diag.Errorf(p.Pos, diag.ErrInvalidType, "provider %s uses a recursive anonymous interface", p.Name)
+		}
 		if !p.Generic() {
 			in, err, miss := instantiate(p, s.ctxt, nil)
 			if err != nil {

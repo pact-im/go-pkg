@@ -125,6 +125,42 @@ func (view typeView) contains(t types.Type, match func(types.Type) bool) bool {
 	return visit(t)
 }
 
+// HasInterfaceCycle reports whether expanding anonymous interface method sets
+// leads back to the same type. The compiler checks for these cycles after type
+// checking (go.dev/issue/56103). go/types can panic on them during instantiation.
+func HasInterfaceCycle(t types.Type) bool {
+	cyclic := map[*types.Interface]bool{}
+	var visit func(types.Type) bool
+	visit = func(t types.Type) bool {
+		switch u := types.Unalias(t).(type) {
+		case *types.Named:
+			return false
+		case *types.Interface:
+			if cycle, ok := cyclic[u]; ok {
+				return cycle
+			}
+			cyclic[u] = true
+			for method := range u.Methods() {
+				if visit(method.Signature()) {
+					return true
+				}
+			}
+			cyclic[u] = false
+			return false
+		default:
+			return byIdentity.anyChild(u, visit)
+		}
+	}
+	// A named type ends the current path. Its arguments can still contain
+	// anonymous interfaces that need checking in their own right.
+	return asWritten.contains(t, func(t types.Type) bool {
+		if iface, ok := t.(*types.Interface); ok {
+			return visit(iface)
+		}
+		return false
+	})
+}
+
 // anyChild reports whether visit finds a match among t’s immediate components.
 func (view typeView) anyChild(t types.Type, visit func(types.Type) bool) bool {
 	switch u := t.(type) {
