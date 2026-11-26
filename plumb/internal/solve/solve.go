@@ -439,20 +439,36 @@ func (s *solver) tryWorklist(d types.Type) (bool, *diag.Error) {
 func (s *solver) viableSingle(d types.Type) ([]matchCand, *diag.Error) {
 	var out []matchCand
 	for _, p := range s.resGen {
-		for _, b := range s.resultBindings(p, d) {
-			if !s.coversPinnable(p, b) {
-				continue
-			}
-			if s.viableBinding(p, b) {
-				out = append(out, matchCand{prov: p, bind: b})
-				break
-			}
-			if _, err := s.instantiateTemplate(p, b); err != nil { // records the near-miss
-				return nil, err
-			}
+		bind, err := s.coveringBinding(p, d)
+		if err != nil {
+			return nil, err
+		}
+		if bind != nil {
+			out = append(out, matchCand{prov: p, bind: bind})
 		}
 	}
 	return out, nil
+}
+
+// coveringBinding returns the first viable result that pins all pinnable
+// parameters. A failed constraint can explain why the template went unused.
+func (s *solver) coveringBinding(p *discover.Provider, d types.Type) (map[*types.TypeParam]types.Type, *diag.Error) {
+	for _, bind := range s.resultBindings(p, d) {
+		if !s.coversPinnable(p, bind) {
+			continue
+		}
+		in, err, miss := s.previewInstance(p, bind)
+		if err != nil {
+			return nil, err
+		}
+		if in != nil {
+			return bind, nil
+		}
+		if s.nearMiss[p] == nil {
+			s.nearMiss[p] = miss
+		}
+	}
+	return nil, nil
 }
 
 // resultBindings returns one binding per result that unifies with d, in result
@@ -493,23 +509,23 @@ func compatibleBind(a, b map[*types.TypeParam]types.Type) bool {
 	return true
 }
 
-// viableBinding checks the binding with the commitments and pinning revision
-// that instantiateTemplate applies before instantiation.
-func (s *solver) viableBinding(p *discover.Provider, bind map[*types.TypeParam]types.Type) bool {
+// previewInstance applies the same committed pins and revisions as
+// instantiateTemplate, without registering the instance.
+func (s *solver) previewInstance(p *discover.Provider, bind map[*types.TypeParam]types.Type) (*Instance, *diag.Error, error) {
 	bind = s.applyCommitment(p, bind)
-	return s.bindInstantiates(p, bind) || s.revisionBinding(p, bind) != nil
+	if _, in := s.revisionBinding(p, bind); in != nil {
+		return in, nil, nil
+	}
+	return s.tryBinding(p, bind)
 }
 
-// bindInstantiates reports whether p cleanly instantiates at the given partial
-// binding, lifting the unpinned parameters to test, then rolling those lifts back
-// so the probe leaves no trace. Both a constraint near-miss and a hard
-// instantiation error count as “does not cleanly instantiate”.
-func (s *solver) bindInstantiates(p *discover.Provider, bind map[*types.TypeParam]types.Type) bool {
+// tryBinding instantiates a binding and releases any names it lifted.
+func (s *solver) tryBinding(p *discover.Provider, bind map[*types.TypeParam]types.Type) (*Instance, *diag.Error, error) {
 	mark := len(s.liftedMeta)
 	targs := s.liftTypeParams(p, bind)
-	_, err, miss := instantiate(p, s.ctxt, targs)
+	in, err, miss := instantiate(p, s.ctxt, targs)
 	s.rollbackLifts(mark)
-	return err == nil && miss == nil
+	return in, err, miss
 }
 
 // instantiateTemplate instantiates p at the given partial binding, lifting any
@@ -762,47 +778,6 @@ func ambiguousTemplates(cs []matchCand) *diag.Error {
 	slices.SortFunc(cs, func(a, b matchCand) int { return diag.CmpPos(a.prov.Pos, b.prov.Pos) })
 	return diag.Errorf(cs[0].prov.Pos, diag.ErrAmbiguousTemplates, "templates %s and %s both match one demand",
 		cs[0].prov.Name, cs[1].prov.Name)
-}
-
-// checkTemplateAmbiguity reports an error if a still-unsatisfied demand can be
-// produced (cleanly, under each one’s constraint) by two or more distinct
-// templates. Such a demand has no single producer, and picking one by source
-// order would be arbitrary. When no template can produce the demand’s exact
-// form, the same test runs against its dual, and the rejection names the
-// produced dual form. A template that merely lifts around a demand another
-// provider already supplies is not in tension here: a supplied demand is no longer
-// pending, so it never reaches this check. This is the joint-path analog of the
-// worklist’s single-result ambiguity test.
-func (s *solver) checkTemplateAmbiguity() *diag.Error {
-	for _, d := range s.pendingDemands() {
-		producers := s.viableProducers(d)
-		if len(producers) == 0 {
-			if dt, ok := gotypes.DualType(d); ok {
-				producers = s.viableProducers(dt)
-				d = dt
-			}
-		}
-		if len(producers) >= 2 {
-			return ambiguousTemplatesFor(producers, d)
-		}
-	}
-	return nil
-}
-
-// viableProducers returns the distinct templates with some value result that
-// unifies with d in a viable binding.
-func (s *solver) viableProducers(d types.Type) []*discover.Provider {
-	var ps []*discover.Provider
-	for _, p := range s.resGen {
-		for _, bind := range s.resultBindings(p, d) {
-			if !s.viableBinding(p, bind) {
-				continue
-			}
-			ps = append(ps, p)
-			break
-		}
-	}
-	return ps
 }
 
 func ambiguousTemplatesFor(ps []*discover.Provider, d types.Type) *diag.Error {

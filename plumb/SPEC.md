@@ -1037,7 +1037,8 @@ type**: neither demand leaves a parameter free to lift around the duplicate. Tha
 ordinary ambiguous-producer rejection (two producers of one type; see
 [§7](#set-resolution)), not a separate joint-specific error.
 
-Two *distinct* templates that could each build the **same still-open demand** are ambiguous:
+Two *distinct* templates that could each build the **same still-open demand** in its
+preferred form are ambiguous:
 the demand has no single producer, so source order must not pick one: plumb rejects it,
 naming both. This is decided **after the constraint check**: a template whose constraint
 rejects the pin cannot build the demand and does not compete, so a family of templates over
@@ -1310,21 +1311,8 @@ reaches.
 
    When a full scan instantiates nothing, resolution proceeds to step 4.
 
-4. **Cross-template check.** If any unsatisfied demand can be produced by two or more
-   distinct templates (some value result matches it, covering or not, in a viable
-   binding; when no template can produce the demand’s exact form, the same test runs
-   against its dual), that is the same ambiguous-templates rejection, naming the two
-   lowest-positioned producers and the contested type (the demand, or the produced dual
-   form when the dual is what matched), for the first such demand in canonical order. A demand another
-   provider already supplies is satisfied, so it is not scanned here: that is what keeps
-   lift-around (see [Joint pinning](#joint-pinning-multi-result-templates)) out of the
-   ambiguity, and it includes a demand a covering template won in step 3. Full pinning
-   preempts joint production deterministically, so the covering template serves the
-   demand and a rival that could produce it only jointly is not ambiguous with it; the
-   rival lifts around the now-supplied demand like any other.
-
-5. **Joint step.** For each template in position order, the unsatisfied demands are
-   clustered into instantiations:
+4. **Joint bindings.** Group the same unsatisfied demands into clusters for each
+   template. A demand supplied in step 3 no longer contributes any pins.
 
    - Scanning demands in canonical order, each demand offers one candidate binding per
      value result it matches, in result order. Exact matches are considered first. The
@@ -1341,10 +1329,22 @@ reaches.
      may complete this binding and make it viable; otherwise instantiation records the
      constraint near-miss. The demand stays open for a later template or pass, and
      failing those, the signature.
-   - Each cluster is instantiated once, unpinned parameters lifted; the same template is
-     never instantiated twice for the same pinning. A near-miss cluster records its reason
-     and produces nothing.
 
+   A template offers the ordinary value outputs of its viable clusters. This includes
+   a result whose constraint is satisfied only because another demand supplied a pin.
+
+5. **Resolve joint bindings.** For each pending demand in canonical order, compare
+   the templates that offer its exact type. If none does, compare those that offer
+   its dual. Two distinct templates offering the chosen type are ambiguous. Report
+   the two earliest by position and the type they both produce.
+
+   When an exact producer competes with a bridged one, instantiate the exact producer
+   first. If several templates win exact matches this way, instantiate them in the
+   same pass. Each uses only its own and uncontested demands when those pins suffice
+   for its exact results. Otherwise it needs its original binding.
+
+   With no competing forms, try the templates in position order. Instantiate each new
+   cluster once, lifting unpinned parameters and recording any constraint failure.
    The first template whose clusters produce an instance sends resolution back to step 3.
    When neither step 3 nor step 5 produces an instance, the fixpoint is complete: every
    remaining unsatisfied demand becomes an injector input.
@@ -1361,7 +1361,7 @@ reaches.
    merged into it, so the replay produces the one instance carrying the union (slots
    outside it lift as usual) and every demand that mentioned an abandoned lifted
    parameter of the union’s slots now dispatches at its concrete form, so the ambiguity
-   checks of steps 3 and 4 judge types the user can name. A union extending an existing
+   checks of steps 3 and 5 judge types the user can name. A union extending an existing
    commitment upgrades it **in place**, keeping a template’s commitments pairwise
    incompatible (so the compatible commitment is unique) and letting chained late pins
    converge instead of re-deriving the extension on every replay; a union the replay
@@ -1421,11 +1421,12 @@ loop:
     if V empty: V ← the same matching against d’s dual
     if |V| ≥ 2: reject ambiguous templates
     if |V| = 1: instantiate it; continue loop             # else d stays open
-  for d in unsatisfied demands, canonical order:          # step 4
-    if two templates produce d (or its dual) viably: reject ambiguous templates
-  for p in templates, position order:                     # step 5
-    cluster unsatisfied demands over p’s results          # exact form, else dual
-    instantiate p once per new cluster (unpinned lifted)  # agree + stay viable
+  cluster the same pending demands for every template     # step 4
+  compare viable value outputs for each demand            # step 5
+  if two templates offer the preferred form: reject ambiguous templates
+  if exact and bridged producers compete: instantiate the exact winners; continue loop
+  for p in templates, position order:
+    instantiate p once per new cluster (unpinned lifted)
     if anything instantiated: continue loop
   break                                       # leftovers become injector inputs
 

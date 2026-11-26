@@ -56,7 +56,7 @@ func (s *solver) applyCommitment(p *discover.Provider, bind map[*types.TypeParam
 // result the resolver reaches when no revision applies. Pinnings that conflict
 // on a shared slot are ordinary multi-instantiation and never trigger.
 func (s *solver) reviseOrSplit(p *discover.Provider, bind map[*types.TypeParam]types.Type) *diag.Error {
-	union := s.revisionBinding(p, bind)
+	union, _ := s.revisionBinding(p, bind)
 	if union == nil {
 		return nil
 	}
@@ -84,9 +84,9 @@ func (s *solver) reviseOrSplit(p *discover.Provider, bind map[*types.TypeParam]t
 	return errRestart
 }
 
-// revisionBinding returns the first viable extension of an existing pinning, or
-// nil. Candidate selection and instantiation use the same revision rules.
-func (s *solver) revisionBinding(p *discover.Provider, bind map[*types.TypeParam]types.Type) map[*types.TypeParam]types.Type {
+// revisionBinding returns the first viable extension of an existing pinning
+// and the instance it would produce.
+func (s *solver) revisionBinding(p *discover.Provider, bind map[*types.TypeParam]types.Type) (map[*types.TypeParam]types.Type, *Instance) {
 	for _, in := range s.instances {
 		if in.Prov != p {
 			continue
@@ -104,16 +104,14 @@ func (s *solver) revisionBinding(p *discover.Provider, bind map[*types.TypeParam
 			continue
 		}
 		entangled := slices.ContainsFunc(slices.Collect(maps.Values(union)), gotypes.ContainsTypeParam)
-		if entangled || !s.bindInstantiates(p, union) {
-			// A lifted-parameter pin cannot survive the restart, and a
-			// constraint-violating union cannot instantiate; either way the
-			// fallback is the split, never a rejection.
-			s.markUnionRefused(p, union)
-			continue
+		if !entangled {
+			if in, _, _ := s.tryBinding(p, union); in != nil {
+				return union, in
+			}
 		}
-		return union
+		s.markUnionRefused(p, union)
 	}
-	return nil
+	return nil, nil
 }
 
 func (s *solver) unionRefused(p *discover.Provider, union map[*types.TypeParam]types.Type) bool {

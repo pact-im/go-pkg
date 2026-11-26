@@ -1,0 +1,28 @@
+A fixed exact result has no demand to pin its template. The two viable pointer
+results are ambiguous.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrAmbiguousTemplates
+-- example.com/app/a.go --
+package app
+
+type Box[T any] struct{}
+type One[T any] struct{}
+type Two[T any] struct{}
+
+//plumb:build
+func First[A, B any]() (*Box[A], One[B]) { return nil, One[B]{} }
+
+//plumb:build
+func Second[A, B any]() (*Box[A], Two[B]) { return nil, Two[B]{} }
+
+//plumb:build
+func Use(text Box[string], one One[bool], two Two[int]) bool {
+	return false
+}
+
+type Spare[T any] struct{}
+
+//plumb:build
+func Fixed[T any]() (Box[string], Spare[T]) { return Box[string]{}, Spare[T]{} }

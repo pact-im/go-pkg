@@ -1,0 +1,21 @@
+Right is declared before Left. Both have viable joint bindings for Value[[]int],
+so the demand is still ambiguous.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrAmbiguousTemplates
+-- example.com/app/a.go --
+package app
+
+type A[T any] struct{}
+type B[T any] struct{}
+type Value[T any] struct{}
+
+//plumb:build
+func Right[E any, S ~[]E]() (B[E], Value[S]) { return B[E]{}, Value[S]{} }
+
+//plumb:build
+func Left[E any, S ~[]E]() (A[E], Value[S]) { return A[E]{}, Value[S]{} }
+
+//plumb:build
+func Use(A[int], B[int], Value[[]int]) bool { return true }

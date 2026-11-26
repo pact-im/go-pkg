@@ -1,0 +1,21 @@
+Exact supplies Value[[]int] even though a template declared earlier could supply
+it by dereferencing a pointer.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/a.go --
+package app
+
+type Key[T any] struct{}
+type Value[T any] struct{}
+type Extra[T any] struct{}
+
+//plumb:single
+func Pointer[E any, S ~[]E]() (Extra[E], *Value[S]) { return Extra[E]{}, nil }
+
+//plumb:single
+func Exact[E any, S ~[]E]() (Key[E], Value[S]) { return Key[E]{}, Value[S]{} }
+
+//plumb:single
+func Use(Key[int], Extra[int], Value[[]int]) bool { return true }

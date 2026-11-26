@@ -1,0 +1,20 @@
+Slices needs the element pin from Value[int] to build Key[[]int]. Both exact
+results reach the consumer.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/a.go --
+package app
+
+type Key[T any] struct{}
+type Value[T any] struct{}
+
+//plumb:dependent
+func Slices[E any, S ~[]E]() (Key[S], *Value[E]) { return Key[S]{}, nil }
+
+//plumb:dependent
+func Elements[K, V any]() (*Key[K], Value[V]) { return nil, Value[V]{} }
+
+//plumb:dependent
+func UseSlices(Key[[]int], Value[int]) bool { return true }

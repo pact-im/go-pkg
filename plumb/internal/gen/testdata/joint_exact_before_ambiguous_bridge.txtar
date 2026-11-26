@@ -1,0 +1,27 @@
+The viable exact producer supplies Box[int]. The two pointer alternatives do not
+make that demand ambiguous.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/a.go --
+package app
+
+type Box[T any] struct{}
+type One[T any] struct{}
+type Two[T any] struct{}
+type Extra[T any] struct{}
+
+//plumb:build
+func Exact[A ~int, B any]() (Box[A], Extra[B]) { return Box[A]{}, Extra[B]{} }
+
+//plumb:build
+func First[A, B any]() (*Box[A], One[B]) { return nil, One[B]{} }
+
+//plumb:build
+func Second[A, B any]() (*Box[A], Two[B]) { return nil, Two[B]{} }
+
+//plumb:build
+func Use(integer Box[int], one One[bool], two Two[int]) bool {
+	return false
+}

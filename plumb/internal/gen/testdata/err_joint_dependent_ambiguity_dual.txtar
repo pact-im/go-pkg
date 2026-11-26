@@ -1,0 +1,21 @@
+After the other demands pin the element type, both templates can supply the
+pointer form of Value[[]int].
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrAmbiguousTemplates
+-- example.com/app/a.go --
+package app
+
+type A[T any] struct{}
+type B[T any] struct{}
+type Value[T any] struct{}
+
+//plumb:build
+func Right[E any, S ~[]E]() (B[E], *Value[S]) { return B[E]{}, nil }
+
+//plumb:build
+func Left[E any, S ~[]E]() (A[E], *Value[S]) { return A[E]{}, nil }
+
+//plumb:build
+func Use(A[int], B[int], Value[[]int]) bool { return true }
