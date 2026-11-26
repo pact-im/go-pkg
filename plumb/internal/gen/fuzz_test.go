@@ -99,6 +99,11 @@ type fuzzSeed struct{ a, b, dest string }
 
 var fuzzSeeds = []fuzzSeed{
 	// --- single-package shapes (b/dest empty): provider kinds and generics ----
+	{a: `type Box[T any] struct{}
+//plumb:build
+func Open[T any]() (Box[T], func() T, func() error) { return Box[T]{}, nil, nil }
+//plumb:build
+func Use(Box[error]) bool { return true }`},
 	{a: `type Box[E any] struct{}
 //plumb:build
 func Make[E any, S []E | ~[]int](values S) Box[E] { return Box[E]{} }

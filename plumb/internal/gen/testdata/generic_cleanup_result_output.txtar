@@ -1,0 +1,21 @@
+The injector returns Open’s unused callback and its cleanup as separate results,
+even though both have type func() error.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/a.go --
+package app
+
+type Callback[T any] = func() T
+type Cleanup = Callback[error]
+type Factory struct{ Close Cleanup }
+type Box[T any] struct{}
+
+//plumb:output
+func (f Factory) Open[T any](value T) (Box[T], Callback[T], Cleanup) {
+	return Box[T]{}, func() T { return value }, f.Close
+}
+
+//plumb:output
+func UseValue(Box[error]) {}

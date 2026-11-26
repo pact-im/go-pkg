@@ -82,10 +82,9 @@
 //
 // # Variable providers
 //
-// A package-level variable is a value provider, equivalent to a function that returns
-// it. The generated code references the variable directly. If a consumer needs a
-// pointer to its type, plumb takes the address of a fresh copy, so the pointer points
-// at that copy rather than the variable’s own storage (see “Value and pointer”, below).
+// A package-level variable is a value provider. The generated code reads the
+// variable directly. When bridging from T to *T, plumb takes the address of a
+// local copy (see “Value and pointer”, below).
 //
 //	//plumb:build
 //	var stdin = os.Stdin
@@ -317,8 +316,8 @@
 //
 // # Errors
 //
-// If any provider returns a predeclared error, the generated function returns a
-// trailing error. Each fallible call is checked and the error returned immediately.
+// If a function or method provider has a result of the predeclared error type,
+// the generated function returns a trailing error. A non-nil error stops the build.
 // Every output is held in a local and copied to its named result only on the success
 // path, so an error never returns a partially built value; the other results stay
 // zero:
@@ -337,10 +336,16 @@
 // # Cleanup functions
 //
 // A provider can return a func() to release whatever it just acquired, the same
-// (T, func(), error) convention as wire. plumb recognizes the bare func() (no
-// parameters, no results) as a teardown hook rather than a value, so it never enters
-// the bag. Instead the generated function returns a single aggregated func(), placed
-// after the outputs and before any error.
+// (T, func(), error) convention as wire. plumb recognizes the declared result
+// types func() and func() error as teardown hooks. The generated function
+// returns a single aggregated cleanup, placed after the value outputs and
+// before any error.
+//
+// plumb wires func() and func() error parameters like any other inputs. A
+// variable, field, or conversion can supply the callback. To return a func()
+// as an ordinary value, declare type Handler func() and use Handler as the
+// result type. A generic result func() T is an ordinary value even when T is
+// pinned to error.
 //
 // A resource worth tearing down can usually also fail to open, so cleanup providers
 // typically return (T, func(), error). Each error check unwinds whatever was acquired
@@ -393,19 +398,16 @@
 //	}
 //	defer cleanup()
 //
-// Two things to note. First, cleanups run last-acquired-first, both in the aggregated
-// cleanup and on a mid-build error: above, OpenPool failing runs openConnCleanup
-// before returning, and OpenServer failing runs openPoolCleanup then openConnCleanup.
-// A provider that itself fails is assumed to have cleaned up after itself, so its own
-// returned cleanup is not run. Second, the reservation is only of a bare func() result:
-// a function or method returning func() yields a teardown hook, not a value, so to return
-// a func() as an ordinary value give the type a name (type Handler func()). A func()-typed
-// variable, field, or conversion is already an ordinary value.
+// Both the returned cleanup and the error path run cleanups in reverse acquisition
+// order. If OpenPool fails, the generated code calls openConnCleanup. If OpenServer
+// fails, it calls openPoolCleanup and then openConnCleanup. When a provider returns
+// an error, plumb assumes it has already cleaned up after itself and skips any
+// cleanup it returned.
 //
-// A cleanup may also report its own failure by returning an error: func() error, like
-// (*sql.DB).Close. plumb recognizes that too. When any cleanup in a set is failable, the
-// aggregated cleanup becomes func() error. A single failable cleanup with nothing to
-// combine returns its error directly:
+// A cleanup may also report its own failure by returning an error: func() error,
+// like db.Close in the example below. When any cleanup in a set is failable, the
+// aggregated cleanup becomes func() error. A single failable cleanup with nothing
+// to combine returns its error directly:
 //
 //	//plumb:setup
 //	func OpenDB(dsn string) (*sql.DB, func() error, error) {

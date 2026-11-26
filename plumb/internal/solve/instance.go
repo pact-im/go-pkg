@@ -114,7 +114,7 @@ func instantiate(p *discover.Provider, ctxt *types.Context, args []types.Type) (
 			return nil, nil, e
 		}
 		classifyParams(in, sig)
-		if err := classifyResults(p, in, sig); err != nil {
+		if err := classifyResults(in, sig.Results()); err != nil {
 			return nil, err, nil
 		}
 	case discover.KindSymbol:
@@ -241,26 +241,27 @@ func classifyParams(in *Instance, sig *types.Signature) {
 	}
 }
 
-// classifyResults classifies the signature results into value/cleanup/error
-// slots, enforcing the at-most-one-error rule.
-func classifyResults(p *discover.Provider, in *Instance, sig *types.Signature) *diag.Error {
-	res := sig.Results()
-	errCount := 0
-	for v := range res.Variables() {
-		t := v.Type()
+// classifyResults takes each result’s role from the declaration and each
+// ordinary value’s type from the instantiated signature.
+func classifyResults(in *Instance, instantiated *types.Tuple) *diag.Error {
+	p := in.Prov
+	declared := p.Fn.Signature().Results()
+	hasError := false
+	for i := range declared.Len() {
+		t := declared.At(i).Type()
 		switch {
 		case gotypes.IsErrorType(t):
-			errCount++
-			if errCount > 1 {
+			if hasError {
 				return diag.Errorf(p.Pos, diag.ErrMultipleErrors, "provider %s returns more than one error result; at most one is supported", p.Name)
 			}
+			hasError = true
 			in.Results = append(in.Results, ResultSlot{Kind: ResultKindError})
 		case gotypes.IsBareCleanup(t):
-			in.Results = append(in.Results, ResultSlot{Kind: ResultKindCleanup, Failable: false})
+			in.Results = append(in.Results, ResultSlot{Kind: ResultKindCleanup})
 		case gotypes.IsFailableCleanup(t):
 			in.Results = append(in.Results, ResultSlot{Kind: ResultKindCleanup, Failable: true})
 		default:
-			in.Results = append(in.Results, ResultSlot{Kind: ResultKindValue, Typ: t})
+			in.Results = append(in.Results, ResultSlot{Kind: ResultKindValue, Typ: instantiated.At(i).Type()})
 		}
 	}
 	return nil

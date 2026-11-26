@@ -1,0 +1,16 @@
+UseError pins the callback to func() error. Make’s other type parameter stays
+free.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/app.go --
+package app
+
+//plumb:pinned
+func Make[T, U any](values []U) (func() T, int) {
+	return func() (zero T) { return zero }, len(values)
+}
+
+//plumb:pinned
+func UseError(next func() error) bool { return next() == nil }

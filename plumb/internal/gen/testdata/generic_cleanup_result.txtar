@@ -1,0 +1,21 @@
+UseBox receives Open’s callback. If UseBox fails, the injector runs the
+separately declared cleanup.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/app/a.go --
+package app
+
+type Callback[T any] = func() T
+type Cleanup = Callback[error]
+type Factory struct{ Close Cleanup }
+type Box[T any] struct{}
+
+//plumb:method
+func (f Factory) Open[T any](value T) (Box[T], Callback[T], Cleanup) {
+	return Box[T]{}, func() T { return value }, f.Close
+}
+
+//plumb:method
+func UseBox(box Box[error], next func() error) error { return next() }

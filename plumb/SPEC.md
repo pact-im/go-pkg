@@ -502,15 +502,14 @@ Methods may use a **generic receiver**, declare their **own type parameters**, o
 
 ## Variable providers
 
-A package-level variable is a value provider, equivalent to a function returning it. The
-generated code references the variable directly. The func()/error result special-casing
-(see [§4](#cleanup)) applies only to function and method results, so a variable of type
-func() is an ordinary value, not a cleanup, as is a field or conversion of that type.
+A package-level variable supplies its current value at its declared or inferred type.
+For example, given `func Zero[T any]() T`, a tagged `var Next = Zero[error]` supplies
+a `func() error` callback. The generated code reads `Next` directly.
 
 ```go
 //plumb:build
 var Stdin = os.Stdin
-// equivalent to: func stdin() *os.File { return os.Stdin }
+// provides the *os.File stored in Stdin
 ```
 
 If a consumer needs a pointer to the variable’s type, plumb converts the value (see
@@ -621,19 +620,29 @@ supported on struct types.
 
 ## Cleanup and error results
 
-Three function/method result shapes are special and are **not** ordinary value outputs:
+Three declared result types have special roles for function and method providers.
 
-- a result of the **bare** type `func()` (no params, no results), a cleanup hook;
-- a result of type `func() error`, a failable cleanup hook;
-- a result of the predeclared `error` type, the provider’s failure channel.
+- `func()` provides a cleanup hook.
+- `func() error` provides a cleanup hook that can fail.
+- The predeclared `error` type is the provider’s failure channel.
 
-Their semantics (aggregation, teardown order, error propagation) are in
-[§4](#cleanup). Only the *bare* `func()`/`func() error` shapes are special: a **named**
-function type (`type Handler func()`) is an ordinary value, so to wire a `func()` into the
-bag as a value, give it a defined name.
+These rules use the identity of the whole declared result type, including aliases.
+A result of type `func() Failure` is a cleanup when `Failure` aliases `error`, and an
+ordinary callback when `Failure` is a defined type implementing `error`. A defined
+function type such as `type Handler func()` is an ordinary value, as is a factory
+of type `func() func() error`.
 
-A provider that returns **two values of the same type**, or **more than one `error`**, is
-rejected (see [§7](#set-resolution)).
+Ordinary values are wired at their instantiated types. If `T` is a type parameter,
+a demand for `func() error` can pin a declared `func() T` result at `T = error`.
+
+A callback parameter takes an ordinary value, as does an exported callback field
+of a struct provider. A variable, tagged field, or conversion to the callback type
+can supply the function itself, including nil. For `func Register(h func()) func()`,
+the caller supplies `h` if it has no value provider. The returned function joins
+the aggregated cleanup (see [§4](#cleanup)).
+
+A provider that produces **two ordinary values of the same type** or declares
+**more than one error result** is rejected (see [§7](#set-resolution)).
 
 ---
 
@@ -655,8 +664,8 @@ Two rules follow, and both are load-bearing:
   underlying type, the user introduces distinct defined types, or uses a slice/array; see
   “Not supported” at the end.)
 - **One producer per type.** If two providers in a set both produce the same type, that is
-  an **ambiguity error**, including a single provider that returns two values of the same
-  type. plumb never picks a winner.
+  an **ambiguity error**, including a single provider that returns two ordinary values
+  of the same type. plumb never picks a winner.
 
 Type identity is Go’s type identity (what `go/types` calls *identical*), including type
 arguments of generic instantiations and the way a type alias resolves to the type it
@@ -733,9 +742,9 @@ creation order of instances that share a template’s position.
 
 ## Errors
 
-If **any** provider in the set returns a predeclared `error`, the injector gains a trailing
-`error` result and becomes fallible. Each fallible call is checked immediately, and on
-failure the injector returns at once.
+If a function or method provider declares a result of the predeclared `error` type,
+the injector gains a trailing `error` result and becomes fallible. Each fallible call
+is checked immediately, and on failure the injector returns at once.
 
 Crucially, **a partially built value is never returned**. Every value output is held in a
 local during the body and copied to its named result only on the **success path** at the
@@ -1218,7 +1227,7 @@ bare type parameter or a pointer to one (see
 [Rejections](#rejections-specific-to-generics)), so the first invalid provider by
 position is the one reported. Within one provider, the error-result count is checked
 before the bare-type-parameter test: a template returning `(T, error, error)` is rejected
-for the error results.
+for the error results. A bare `T` is rejected even if another result could pin it.
 
 **Unification.** A template result *matches* a demand when the two agree structurally,
 treating the template’s own type parameters (and nothing else) as variables:
@@ -1745,8 +1754,8 @@ Consequences to keep in mind:
 ## Set resolution
 
 - **Ambiguous producer**: two providers in a set produce the same type; name both, with
-  their positions. A single provider returning **two values of the same type** is the same
-  error, as is a multi-name `var`/`const` declaring two names of one type.
+  their positions. A single provider returning **two ordinary values of the same type** is
+  the same error, as is a multi-name `var`/`const` declaring two names of one type.
 - **Duplicate directive**: the same set directive naming a declaration twice (whether
   repeated in one comment group, or named by both an enclosing group directive and a spec
   inside the block) is rejected, naming the set and the redundant directive to remove.
