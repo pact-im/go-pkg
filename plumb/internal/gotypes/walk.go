@@ -151,9 +151,12 @@ func HasInterfaceCycle(t types.Type) bool {
 			return byIdentity.anyChild(u, visit)
 		}
 	}
-	// A named type ends the current path. Its arguments can still contain
-	// anonymous interfaces that need checking in their own right.
+	// A named type ends the current path. Its definition can still contain
+	// an anonymous cycle in a method or field that instantiation will visit.
 	return asWritten.contains(t, func(t types.Type) bool {
+		if named, ok := t.(*types.Named); ok {
+			return visit(named.Origin().Underlying())
+		}
 		if iface, ok := t.(*types.Interface); ok {
 			return visit(iface)
 		}

@@ -1,0 +1,22 @@
+Selecting Values instantiates the receiver’s struct type. Another field in
+that struct contains a recursive anonymous interface.
+-- config --
+import-path: example.com/app
+package-name: app
+error-is: ErrInvalidType
+-- example.com/app/app.go --
+package app
+
+type Stream[T any] interface {
+	Next() interface{ Stream[T] }
+}
+
+type Source[T any] struct {
+	stream interface{ Stream[T] }
+
+	//plumb:build
+	Values []T
+}
+
+//plumb:build
+func Use([]int) {}

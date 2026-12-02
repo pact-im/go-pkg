@@ -1741,11 +1741,13 @@ Consequences to keep in mind:
 - **Method provider on a constraint interface** (generic or not): rejected. A constraint
   type cannot be the type of a value, so it cannot be a receiver.
 - **Recursive anonymous interface in a provider type.** The Go compiler rejects an anonymous
-  interface whose method set refers back to it through anonymous types. A method
+  interface whose method set refers back to it through anonymous types. This includes
+  cycles in other fields or methods of a receiver that plumb instantiates. A method
   may return its named interface type.
-- **A tagged method declaration that Go’s member lookup does not select**: rejected.
-  This includes a duplicate method in an interface. A usable tagged declaration still
-  works when a later, untagged redeclaration is rejected by the type checker.
+- **A tagged member that Go’s selector cannot resolve to its declaration** is rejected.
+  This includes a field that conflicts with a method and a duplicate method in an
+  interface. A usable tagged declaration still works when a later, untagged
+  redeclaration is rejected by the type checker.
 - **A provider that references a type that does not type-check** (an undefined name or
   unresolved import), where the reference is one plumb’s output would actually name:
   rejected. Beyond the injector’s own input and output types, this covers a **method
