@@ -47,6 +47,7 @@ import (
 	"go/types"
 	"maps"
 	"slices"
+	"strings"
 
 	"golang.org/x/exp/collection/hashed"
 
@@ -643,12 +644,7 @@ func (s *solver) addInstance(in *Instance) *diag.Error {
 				return diag.Errorf(in.pos, diag.ErrAmbiguousProducer, "provider %s produces multiple values of type %s", in.Prov.Name, gotypes.TypeName(vo))
 			}
 			if prev.Prov == in.Prov {
-				// Two instantiations of one template: a result whose type does not
-				// depend on the type parameter is produced identically by each, so it
-				// collides across instances. Reporting it through ambiguousProducers
-				// would name the same provider and position twice ("Make and Make"),
-				// which reads as colliding with itself; explain the real cause instead.
-				return diag.Errorf(in.pos, diag.ErrAmbiguousProducer, "provider %s produces %s at more than one instantiation; this result does not depend on the type parameter: give it a type-parameter-dependent type or split the provider", in.Prov.Name, gotypes.TypeName(vo))
+				return ambiguousInstantiations(prev, in, vo)
 			}
 			return ambiguousProducers(prev, in, vo)
 		}
@@ -779,6 +775,19 @@ func ambiguousProducers(a, b *Instance, t types.Type) *diag.Error {
 	}
 	return diag.Errorf(first.pos, diag.ErrAmbiguousProducer, "type %s is produced by both %s (%s) and %s (%s); plumb never picks a winner",
 		gotypes.TypeName(t), first.Prov.Name, first.pos, second.Prov.Name, second.pos)
+}
+
+func ambiguousInstantiations(first, second *Instance, t types.Type) *diag.Error {
+	return diag.Errorf(second.pos, diag.ErrAmbiguousProducer, "instantiations of %s with type arguments %s and %s both produce %s",
+		first.Prov.Name, formatTypeArguments(first), formatTypeArguments(second), gotypes.TypeName(t))
+}
+
+func formatTypeArguments(in *Instance) string {
+	var names []string
+	for arg := range in.typeArgs {
+		names = append(names, gotypes.TypeName(arg))
+	}
+	return "[" + strings.Join(names, ", ") + "]"
 }
 
 // ownParams returns the provider’s own type parameters as type arguments (used

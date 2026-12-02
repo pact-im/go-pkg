@@ -1765,6 +1765,8 @@ Consequences to keep in mind:
 - **Ambiguous producer**: two providers in a set produce the same type; name both, with
   their positions. A single provider returning **two ordinary values of the same type** is
   the same error, as is a multi-name `var`/`const` declaring two names of one type.
+  When two instantiations of one provider produce the same type, the diagnostic
+  gives both type argument lists and the shared result type.
 - **Duplicate directive**: the same set directive naming a declaration twice (whether
   repeated in one comment group, or named by both an enclosing group directive and a spec
   inside the block) is rejected, naming the set and the redundant directive to remove.
