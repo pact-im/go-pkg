@@ -708,10 +708,9 @@ func scanStructFields(pkg *Package, st *ast.StructType, owner types.Type) ([]*Pr
 				continue
 			}
 			obj, _ := pkg.Info.Defs[ident].(*types.Var)
-			if obj == nil {
-				// Redeclared fields lose their Defs entry; fail loudly, as scanFuncDecl
-				// does, rather than silently drop the directive on the losing field.
-				return nil, diag.Errorf(diag.PosIn(pkg.Fset, ident.Pos()), diag.ErrInvalidType, "declaration of %s did not type-check; cannot wire it", ident.Name)
+			selected, _, _ := types.LookupFieldOrMethod(owner, false, pkg.Types, ident.Name)
+			if obj == nil || selected != obj {
+				return nil, diag.Errorf(diag.PosIn(pkg.Fset, ident.Pos()), diag.ErrInvalidType, "declaration of field %s.%s did not type-check; cannot wire it", gotypes.TypeNameOf(owner).Name(), ident.Name)
 			}
 			for _, name := range names {
 				out = append(out, &Provider{
