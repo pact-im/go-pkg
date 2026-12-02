@@ -89,7 +89,7 @@ func liftedNamesOf(plans []*solve.Plan) map[string]bool {
 	names := map[string]bool{}
 	for _, pl := range plans {
 		for _, tp := range pl.Lifted {
-			names[tp.Obj().Name()] = true
+			names[tp.Type.Obj().Name()] = true
 		}
 	}
 	return names
@@ -391,17 +391,17 @@ func coerceExpr(local string, c solve.Coerce) string {
 // constraint. An empty list renders nothing. Both the generated header (via
 // q.typeString) and the -v report (via its fallback qualifier) route through
 // here so the two spellings cannot drift.
-func renderLiftedHeader(lifted []*types.TypeParam, qual func(types.Type) string) string {
+func renderLiftedHeader(lifted []solve.TypeParameter, qual func(types.Type) string) string {
 	if len(lifted) == 0 {
 		return ""
 	}
 	var parts []string
 	for _, tp := range lifted {
 		c := "any"
-		if !gotypes.ConstraintCollapsesToAny(tp.Constraint()) {
-			c = qual(tp.Constraint())
+		if !gotypes.ConstraintCollapsesToAny(tp.Constraint) {
+			c = qual(tp.Constraint)
 		}
-		parts = append(parts, tp.Obj().Name()+" "+c)
+		parts = append(parts, tp.Type.Obj().Name()+" "+c)
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
 }

@@ -589,7 +589,8 @@ plumb consumes the struct as a **value or a pointer**, whichever the set already
 elsewhere: it prefers `*Config` if some other provider produces or consumes `*Config`,
 otherwise it takes `Config` by value. Field access reads identically for both forms. The
 field need not be exported when the generated code is in the same package; cross-package,
-it must be exported.
+it must be exported. A field on an alias to an anonymous struct accepts either
+receiver form too.
 
 A field on a **generic** struct is a template (see [§5](#generic-methods-fields-and-interfaces)).
 An **embedded** field cannot carry a provider directive; give the field a name.
@@ -686,6 +687,10 @@ input type takes the source position of its *earliest* consuming provider, and t
 parameters are sorted by that position, ties broken by comparing the types. So when one
 provider is the earliest consumer of several inputs, those parameters are ordered by type,
 not by that provider’s own argument order.
+
+Consumers that use different spellings of the same input share one parameter.
+If the first spelling is inaccessible, the signature can use another consumer’s
+spelling of that type.
 
 A type that is both produced and consumed internally is neither an input nor an output: it
 is wired and disappears from the signature. Consequently, adding a provider that consumes
@@ -1204,11 +1209,12 @@ implementation memoizes or represents any of it is its own business.
 ### Definitions
 
 **Supply and demand.** Resolution tracks a *supply* (each produced type, mapped to the
-instance producing it) and a *demand set*, every input type of every instance made so
-far. (A struct-field provider’s implicit receiver demands the struct’s value form; whether
-the emitted access goes through the value or the pointer is settled after resolution, per
-[§3](#struct-field-providers).) A demand is **satisfied** when the supply holds it exactly
-or holds its value/pointer dual ([§4](#value-and-pointer)). Registering an output whose
+instance producing it) and a *demand set*, every input of every instance made so far.
+A demand is **satisfied** by an exact match or an accepted alternative. For an
+ordinary input the alternative is its [value/pointer dual](#value-and-pointer),
+if it has one. For a field receiver the alternative is a pointer to the struct,
+including an anonymous struct. An ordinary input of that anonymous struct type
+still requires the value. Registering an output whose
 exact type the supply already holds is the ambiguous-producer rejection
 ([§7](#set-resolution)); a demand that ends the solve unsatisfied is not itself a
 rejection: it becomes an injector input ([§4](#signature-inference)), subject to the
@@ -1250,9 +1256,9 @@ treating the template’s own type parameters (and nothing else) as variables:
   unifying.
 
 The outcome is a **binding**: concrete type arguments for the parameters the demand pins.
-For a bound argument, plumb uses a reachable spelling from the occurrences that
-pinned it. If an alias or its arguments are inaccessible, its target may supply
-that spelling.
+For a bound argument, plumb uses a reachable spelling from the matching
+occurrences across consumers, including consumers instantiated later. If an alias
+or its arguments are inaccessible, its target may supply that spelling.
 A demand may itself mention a previously lifted injector parameter; it is opaque here,
 matching like any other concrete type, by identity.
 
@@ -1315,9 +1321,8 @@ reaches.
    demand *d*, the *candidates* are the templates with a value result that matches *d* in
    a covering, **viable** binding: each template offers its first such result in result
    order, and every covering result whose binding fails viability is recorded as a
-   near-miss along the way. If no template offers one, the same matching runs once
-   against *d*’s dual (an instance made this way supplies the dual, satisfying *d*
-   through the bridge). Then, by the number of candidates:
+   near-miss along the way. If no template offers one, the same matching runs
+   against the demand’s alternative, if any. Then, by the number of candidates:
 
    - **two or more**: rejected as ambiguous templates, naming the first two in position
      order. A near-miss does not compete: a family of same-shaped templates over disjoint
@@ -1337,7 +1342,7 @@ reaches.
      demand joins the first existing cluster (in creation order) whose pins agree with
      a candidate **and** make the merged binding viable. Otherwise it seeds a new
      cluster from its first viable candidate. If neither is possible, the same process
-     runs against the demand’s value/pointer dual.
+     runs against the demand’s alternative.
    - A parameter-free result never starts or extends a cluster. A viable exact match
      of this kind still takes precedence over the bridge. Its output arrives
      identically with every instantiation the other results drive, so a second
@@ -1353,7 +1358,7 @@ reaches.
 
 5. **Resolve joint bindings.** For each pending demand in canonical order, compare
    the templates that offer its exact type. If none does, compare those that offer
-   its dual. Two distinct templates offering the chosen type are ambiguous. Report
+   its alternative. Two distinct templates offering the chosen type are ambiguous. Report
    the two earliest by position and the type they both produce.
 
    When an exact producer competes with a bridged one, instantiate the exact producer
@@ -1437,7 +1442,7 @@ loop:
   for d in unsatisfied demands, canonical order:          # step 3
     V ← templates with a covering, viable binding for d
         (covering near-misses recorded along the way)
-    if V empty: V ← the same matching against d’s dual
+    if V empty: V ← the same matching against d’s alternative, if any
     if |V| ≥ 2: reject ambiguous templates
     if |V| = 1: instantiate it; continue loop             # else d stays open
   cluster the same pending demands for every template     # step 4

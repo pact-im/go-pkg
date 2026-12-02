@@ -105,14 +105,14 @@ func (s *solver) checkReachability(pl *Plan) *diag.Error {
 		// A constraint that did not type-check (a typo’d or undefined name in
 		// tolerated-invalid input) would render as "invalid type" in the header and
 		// fail to format; catch it here, as inputs and outputs are checked above.
-		if gotypes.ContainsInvalid(tp.Constraint()) {
-			return diag.Errorf(pl.pos, diag.ErrInvalidType, "lifted type parameter %s has a constraint that does not type-check", tp.Obj().Name())
+		if gotypes.ContainsInvalid(tp.Constraint) {
+			return diag.Errorf(pl.pos, diag.ErrInvalidType, "lifted type parameter %s has a constraint that does not type-check", tp.Type.Obj().Name())
 		}
-		if gotypes.ConstraintCollapsesToAny(tp.Constraint()) {
+		if gotypes.ConstraintCollapsesToAny(tp.Constraint) {
 			continue
 		}
-		if obj := findUnreachable(tp.Constraint(), s.destPath); obj != nil {
-			return diag.Errorf(pl.pos, diag.ErrUnreachableType, "lifted type parameter %s has a constraint from package %q (%s is unexported)", tp.Obj().Name(), obj.Pkg().Path(), obj.Name())
+		if obj := findUnreachable(tp.Constraint, s.destPath); obj != nil {
+			return diag.Errorf(pl.pos, diag.ErrUnreachableType, "lifted type parameter %s has a constraint from package %q (%s is unexported)", tp.Type.Obj().Name(), obj.Pkg().Path(), obj.Name())
 		}
 	}
 	return nil

@@ -1,0 +1,22 @@
+Later supplies an exported spelling for T. The lifted slice constraint uses
+that spelling in the generated signature.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type hidden int
+type Public = hidden
+type Box[T any] struct{}
+type Tail[T any] struct{}
+
+//plumb:build
+func New[T any, S ~[]T](values S) Box[T] { return Box[T]{} }
+
+//plumb:build
+func Later[T any](Box[Public]) Tail[T] { return Tail[T]{} }
+
+//plumb:build
+func Use(Box[hidden], Tail[int]) {}

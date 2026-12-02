@@ -16,26 +16,36 @@ import (
 // liftTypeParams uses supplied bindings and lifts the remaining parameters.
 // Constraints are rewritten after all bindings are known.
 func (s *solver) liftTypeParams(p *discover.Provider, bind map[*types.TypeParam]types.Type) []types.Type {
-	count := p.Rparams.Len() + p.Tparams.Len()
-	targs := make([]types.Type, 0, count)
-	resolved := make(map[*types.TypeParam]types.Type, count)
-	var fresh []*types.TypeParam
+	args := make([]types.Type, p.Rparams.Len()+p.Tparams.Len())
+	for _, free := range s.bindTypeArgs(p, bind, args) {
+		free.Type.SetConstraint(free.Constraint)
+	}
+	return args
+}
+
+// bindTypeArgs fills args and returns the declarations of the free parameters.
+// An existing argument in a free slot keeps its identity.
+func (s *solver) bindTypeArgs(p *discover.Provider, bind map[*types.TypeParam]types.Type, args []types.Type) []TypeParameter {
+	resolved := make(map[*types.TypeParam]types.Type, len(args))
+	var free []TypeParameter
+	i := 0
 	for param := range p.TypeParams {
 		arg, bound := bind[param]
 		if !bound {
-			arg = s.liftOne(param, p)
-			fresh = append(fresh, param)
+			arg = args[i]
+			if arg == nil {
+				arg = s.liftOne(param, p)
+			}
+			free = append(free, TypeParameter{Type: arg.(*types.TypeParam), Constraint: param.Constraint()})
 		}
 		resolved[param] = arg
-		targs = append(targs, arg)
+		args[i] = arg
+		i++
 	}
-	for _, param := range fresh {
-		lifted := resolved[param].(*types.TypeParam)
-		if c := param.Constraint(); c != nil {
-			lifted.SetConstraint(gotypes.Subst(s.ctxt, c, resolved))
-		}
+	for i, param := range free {
+		free[i].Constraint = gotypes.Subst(s.ctxt, param.Constraint, resolved)
 	}
-	return targs
+	return free
 }
 
 // liftOne creates a fresh injector type parameter standing in for an unpinned
@@ -89,16 +99,16 @@ func (s *solver) freshLiftedName(base string) string {
 
 // orderedLifted returns the lifted parameters in deterministic header order:
 // by provider position, then parameter declaration position.
-func (s *solver) orderedLifted() []*types.TypeParam {
+func (s *solver) orderedLifted(constraints map[*types.TypeParam]types.Type) []TypeParameter {
 	meta := slices.SortedStableFunc(slices.Values(s.liftedMeta), func(a, b liftedParam) int {
 		return cmp.Or(
 			diag.CmpPos(a.pos, b.pos),
 			cmp.Compare(a.origin.Obj().Pos(), b.origin.Obj().Pos()),
 		)
 	})
-	out := make([]*types.TypeParam, len(meta))
+	out := make([]TypeParameter, len(meta))
 	for i, m := range meta {
-		out[i] = m.tp
+		out[i] = TypeParameter{Type: m.tp, Constraint: cmp.Or(constraints[m.tp], m.tp.Constraint())}
 	}
 	return out
 }

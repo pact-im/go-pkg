@@ -38,7 +38,6 @@ type InputSlot struct {
 	// flexRecv marks the implicit receiver of a struct-field provider, whose
 	// value-vs-pointer form is chosen during solving from the rest of the set.
 	flexRecv bool
-	flexBase types.Type // the struct type (value form) for a flexible receiver: a *Named, or a *Alias when the field is on an alias to an anonymous struct
 }
 
 // Instance is a concrete (fully instantiated) provider ready for wiring: pure
@@ -127,7 +126,7 @@ func instantiate(p *discover.Provider, ctxt *types.Context, args []types.Type) (
 		if e != nil {
 			return nil, nil, e
 		}
-		in.Inputs = []InputSlot{{flexRecv: true, flexBase: recvBase, typ: recvBase}}
+		in.Inputs = []InputSlot{{flexRecv: true, typ: recvBase}}
 		in.Results = []ResultSlot{{Kind: ResultKindValue, Typ: fieldType}}
 	case discover.KindStruct:
 		declared, fields, e := structFields(p, ctxt, targs)

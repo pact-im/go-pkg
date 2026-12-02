@@ -22,6 +22,11 @@ type injectorInput struct {
 // finalize resolves every input, classifies the signature, runs reachability
 // and reserved-name checks, orders the instances, and builds the plan.
 func (s *solver) finalize() (*Plan, *diag.Error) {
+	constraints := map[*types.TypeParam]types.Type{}
+	if err := s.resolveTypeSpellings(constraints); err != nil {
+		return nil, err
+	}
+	s.resolveFlexReceivers()
 	pl := &Plan{
 		Name:          s.name,
 		pos:           s.setPos(),
@@ -75,7 +80,7 @@ func (s *solver) finalize() (*Plan, *diag.Error) {
 		return cmp.Or(diag.CmpPos(a.pos, b.pos), gotypes.CmpType(a.typ, b.typ))
 	})
 	for _, in := range inputs {
-		pl.Inputs = append(pl.Inputs, Input{Type: in.typ, Name: in.name})
+		pl.Inputs = append(pl.Inputs, Input{Type: s.inputSpelling(in.typ), Name: in.name})
 	}
 
 	// Cleanup / error aggregation.
@@ -94,7 +99,7 @@ func (s *solver) finalize() (*Plan, *diag.Error) {
 	}
 
 	// Lifted parameters, in deterministic header order.
-	pl.Lifted = s.orderedLifted()
+	pl.Lifted = s.orderedLifted(constraints)
 
 	if err := s.checkReachability(pl); err != nil {
 		return nil, err
@@ -109,6 +114,19 @@ func (s *solver) finalize() (*Plan, *diag.Error) {
 	}
 	pl.Order = order
 	return pl, nil
+}
+
+// inputSpelling prefers the original input type when it is accessible.
+func (s *solver) inputSpelling(t types.Type) types.Type {
+	if findUnreachable(t, s.destPath) == nil {
+		return t
+	}
+	for _, spelling := range s.demandTypes.Get(t).spellings {
+		if findUnreachable(spelling, s.destPath) == nil {
+			return spelling
+		}
+	}
+	return t
 }
 
 // resolveInput maps one provider input to its source: an exact producer, a

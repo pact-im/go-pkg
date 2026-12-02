@@ -1,0 +1,21 @@
+Two consumers pin Box to the same type. The generated call can use Public even
+when the later consumer spells the argument as hidden.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type hidden int
+type Public = hidden
+type Box[T any] struct{}
+
+//plumb:build
+func New[T any]() Box[T] { return Box[T]{} }
+
+//plumb:build
+func First(Box[Public]) {}
+
+//plumb:build
+func Second(Box[hidden]) {}

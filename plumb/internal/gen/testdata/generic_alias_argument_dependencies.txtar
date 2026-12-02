@@ -1,0 +1,26 @@
+Later supplies the exported spelling to NewTree. Its Leaf input passes the
+same spelling on to NewLeaf.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type hidden int
+type Public = hidden
+type Leaf[T any] struct{}
+type Tree[T any] struct{}
+type View[T any] struct{}
+
+//plumb:build
+func NewLeaf[T any](value T) Leaf[T] { return Leaf[T]{} }
+
+//plumb:build
+func NewTree[T any](Leaf[T]) Tree[T] { return Tree[T]{} }
+
+//plumb:build
+func Later[T any](Tree[Public]) View[T] { return View[T]{} }
+
+//plumb:build
+func Use(Leaf[hidden], Tree[hidden], View[int]) {}

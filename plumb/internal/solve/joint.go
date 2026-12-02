@@ -30,14 +30,7 @@ func (plan jointPlan) suppliesAll(demands []types.Type) bool {
 
 // tryJoint considers all templates against the same pending demands before
 // registering any instances.
-func (s *solver) tryJoint() (bool, *diag.Error) {
-	if len(s.resGen) == 0 {
-		return false, nil
-	}
-	demands := s.pendingDemands()
-	if len(demands) == 0 {
-		return false, nil
-	}
+func (s *solver) tryJoint(demands []demand) (bool, *diag.Error) {
 	var plans []jointPlan
 	for _, p := range s.resGen {
 		plans = append(plans, s.planJoint(p, demands))
@@ -86,42 +79,42 @@ func (s *solver) applyJointPlan(plan jointPlan) (bool, *diag.Error) {
 
 // preferredJointPlans checks competing offers for the same demand. An exact
 // producer precedes every template that would supply the demand by a bridge.
-func (s *solver) preferredJointPlans(plans []jointPlan, demands []types.Type) ([]jointPlan, *diag.Error) {
-	preferred := hashed.NewMap[types.Type, *discover.Provider](types.Hasher{})
+func (s *solver) preferredJointPlans(plans []jointPlan, demands []demand) ([]jointPlan, *diag.Error) {
+	preferred := map[*demandType]*discover.Provider{}
 	for _, d := range demands {
-		exact := jointProducers(plans, d)
+		exact := jointProducers(plans, d.exact.typ)
 		if len(exact) > 1 {
-			return nil, ambiguousTemplatesFor(exact, d)
+			return nil, ambiguousTemplatesFor(exact, d.exact.typ)
 		}
-		dual, ok := gotypes.DualType(d)
-		if !ok {
+		if d.alternate == nil {
 			continue
 		}
-		bridged := jointProducers(plans, dual)
+		bridged := jointProducers(plans, d.alternate.typ)
 		if len(exact) == 0 {
 			if len(bridged) > 1 {
-				return nil, ambiguousTemplatesFor(bridged, dual)
+				return nil, ambiguousTemplatesFor(bridged, d.alternate.typ)
 			}
 			continue
 		}
 		for _, p := range bridged {
 			if p != exact[0] {
-				preferred.Set(d, exact[0])
+				preferred[d.exact] = exact[0]
 				break
 			}
 		}
 	}
-	if preferred.Len() == 0 {
+	if len(preferred) == 0 {
 		return nil, nil
 	}
 
 	var winners []jointPlan
 	for _, plan := range plans {
-		var open, won []types.Type
+		var open []demand
+		var won []types.Type
 		for _, d := range demands {
-			owner := preferred.Get(d)
+			owner := preferred[d.exact]
 			if owner == plan.provider {
-				won = append(won, d)
+				won = append(won, d.exact.typ)
 			}
 			if owner == nil || owner == plan.provider {
 				open = append(open, d)
@@ -153,7 +146,7 @@ func jointProducers(plans []jointPlan, d types.Type) []*discover.Provider {
 	return producers
 }
 
-func (s *solver) planJoint(p *discover.Provider, demands []types.Type) jointPlan {
+func (s *solver) planJoint(p *discover.Provider, demands []demand) jointPlan {
 	plan := jointPlan{provider: p, outputs: hashed.NewSet(types.Hasher{})}
 	for _, d := range demands {
 		s.addJointDemand(&plan, d)
@@ -174,14 +167,10 @@ func (s *solver) planJoint(p *discover.Provider, demands []types.Type) jointPlan
 
 // addJointDemand merges one demand into an existing cluster or starts a new one,
 // considering exact matches before the pointer bridge.
-func (s *solver) addJointDemand(plan *jointPlan, demand types.Type) {
+func (s *solver) addJointDemand(plan *jointPlan, d demand) {
 	p := plan.provider
-	targets := []types.Type{demand}
-	if dual, ok := gotypes.DualType(demand); ok {
-		targets = append(targets, dual)
-	}
 	var fallback map[*types.TypeParam]types.Type
-	for _, target := range targets {
+	for target := range d.forms {
 		bindings := s.resultBindings(p, target)
 		// Prefer a viable merge over a new cluster. A binding can fail on
 		// its own when another demand has yet to pin a dependent parameter.

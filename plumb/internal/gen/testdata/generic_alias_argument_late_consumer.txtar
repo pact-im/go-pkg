@@ -1,0 +1,22 @@
+A consumer instantiated later uses Public for the same box as First. New can
+name Public in both its call and its input.
+-- config --
+import-path: example.com/app
+package-name: app
+output: plumb_gen.go
+-- example.com/core/core.go --
+package core
+
+type hidden int
+type Public = hidden
+type Box[T any] struct{}
+type Tail[T any] struct{}
+
+//plumb:build
+func New[T any](value T) Box[T] { return Box[T]{} }
+
+//plumb:build
+func Later[T any](Box[Public]) Tail[T] { return Tail[T]{} }
+
+//plumb:build
+func First(Box[hidden], Tail[int]) {}

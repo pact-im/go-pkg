@@ -122,6 +122,13 @@ type Input struct {
 	Name string
 }
 
+// TypeParameter pairs a lifted parameter with the spelling of its constraint
+// in the generated signature.
+type TypeParameter struct {
+	Type       *types.TypeParam
+	Constraint types.Type
+}
+
 // Plan is the fully resolved wiring for one set, ready for emission.
 type Plan struct {
 	Name string        // the set name; the generated injector func is named this
@@ -136,8 +143,8 @@ type Plan struct {
 	CleanupFailable bool // some cleanup can itself fail, so the aggregated cleanup returns an error
 	Fallible        bool // some provider returns an error, so the injector returns a trailing error
 
-	Lifted        []*types.TypeParam // free type parameters carried onto the generic injector header
-	ProviderCount int                // source providers in the set, for the -v report; not len(Order), the instantiation count
+	Lifted        []TypeParameter // free type parameters carried onto the generic injector header
+	ProviderCount int             // source providers in the set, for the -v report; not len(Order), the instantiation count
 }
 
 // InputTypes returns the injector parameter types in signature order.
@@ -165,7 +172,7 @@ type solver struct {
 	instances []*Instance
 	supply    *hashed.Map[types.Type, *Instance] // type → producing instance (exact), by type identity
 
-	demand       *hashed.Set[types.Type]                        // demanded types, by type identity
+	demandTypes  *hashed.Map[types.Type, *demandType]
 	done         map[*discover.Provider]*hashed.Set[types.Type] // provider → set of instantiated type-arg lists (keyed by ListKey)
 	jointDone    map[*discover.Provider]*hashed.Set[types.Type] // provider → set of joint-cluster pinnings (keyed by jointBindKey)
 	nearMissDone map[*discover.Provider]*hashed.Set[types.Type] // provider → set of bindings that failed to instantiate (constraint near-miss)
@@ -224,7 +231,7 @@ func Set(name string, provs []*discover.Provider, destPath, outputBase string, d
 			dest:          dest,
 			ctxt:          ctxt,
 			supply:        hashed.NewMap[types.Type, *Instance](types.Hasher{}),
-			demand:        hashed.NewSet(types.Hasher{}),
+			demandTypes:   hashed.NewMap[types.Type, *demandType](types.Hasher{}),
 			done:          map[*discover.Provider]*hashed.Set[types.Type]{},
 			jointDone:     map[*discover.Provider]*hashed.Set[types.Type]{},
 			nearMissDone:  map[*discover.Provider]*hashed.Set[types.Type]{},
@@ -259,7 +266,6 @@ func (s *solver) run() (*Plan, *diag.Error) {
 	if err := s.checkUnusedTemplates(); err != nil {
 		return nil, err
 	}
-	s.resolveFlexReceivers()
 	return s.finalize()
 }
 
@@ -349,9 +355,16 @@ func (s *solver) seed() *diag.Error {
 // maxInstantiations and sub-millisecond for real sets (tens of instances), as with
 // topoOrder; a rewrite to incremental tracking would be premature.
 func (s *solver) solveDemands() *diag.Error {
+	if len(s.resGen) == 0 {
+		return nil
+	}
 	for {
+		pending := s.pendingDemands()
+		if len(pending) == 0 {
+			return nil
+		}
 		progress := false
-		for _, d := range s.pendingDemands() {
+		for _, d := range pending {
 			made, err := s.tryWorklist(d)
 			if err != nil {
 				return err
@@ -364,7 +377,7 @@ func (s *solver) solveDemands() *diag.Error {
 		if progress {
 			continue
 		}
-		made, err := s.tryJoint()
+		made, err := s.tryJoint(pending)
 		if err != nil {
 			return err
 		}
@@ -376,43 +389,21 @@ func (s *solver) solveDemands() *diag.Error {
 	return nil
 }
 
-// pendingDemands returns the still-unsatisfied demanded types, sorted.
-func (s *solver) pendingDemands() []types.Type {
-	var out []types.Type
-	for t := range s.demand.All() {
-		if source, _ := s.inputSource(t); source == nil {
-			out = append(out, t)
-		}
-	}
-	slices.SortStableFunc(out, gotypes.CmpType)
-	return out
-}
-
 // tryWorklist attempts to satisfy demand d by instantiating a simple or
 // monadic result-generic template fully pinned by a single demand.
-func (s *solver) tryWorklist(d types.Type) (bool, *diag.Error) {
-	candidates, err := s.viableSingle(d)
-	if err != nil {
-		return false, err
-	}
-	if len(candidates) == 0 {
-		// Try the value/pointer dual: instantiate to the dual and coerce. The
-		// retry runs whenever d’s exact form yields no viable candidate: a
-		// structural match whose constraint rejects the pin cannot build d, so it
-		// must not block a dual producer that can.
-		if dt, ok := gotypes.DualType(d); ok {
-			candidates, err = s.viableSingle(dt)
-			if err != nil {
-				return false, err
-			}
+func (s *solver) tryWorklist(d demand) (bool, *diag.Error) {
+	for form := range d.forms {
+		candidates, err := s.viableSingle(form)
+		if err != nil {
+			return false, err
 		}
-	}
-	if len(candidates) > 1 {
-		return false, ambiguousTemplates(candidates)
-	}
-	if len(candidates) == 1 {
-		c := candidates[0]
-		return s.instantiateTemplate(c.prov, c.bind)
+		if len(candidates) > 1 {
+			return false, ambiguousTemplates(candidates)
+		}
+		if len(candidates) == 1 {
+			c := candidates[0]
+			return s.instantiateTemplate(c.prov, c.bind)
+		}
 	}
 	return false, nil // d stays open, for the joint step or the signature
 }
@@ -424,7 +415,7 @@ func (s *solver) tryWorklist(d types.Type) (bool, *diag.Error) {
 // near-miss before the scan moves on: if the template ends the solve unused, the
 // actionable reason is its constraint rejecting the pin, not the rival that
 // served the demand.
-func (s *solver) viableSingle(d types.Type) ([]matchCand, *diag.Error) {
+func (s *solver) viableSingle(d *demandType) ([]matchCand, *diag.Error) {
 	var out []matchCand
 	for _, p := range s.resGen {
 		bind, err := s.coveringBinding(p, d)
@@ -440,7 +431,7 @@ func (s *solver) viableSingle(d types.Type) ([]matchCand, *diag.Error) {
 
 // coveringBinding returns the first viable result that pins all pinnable
 // parameters. A failed constraint can explain why the template went unused.
-func (s *solver) coveringBinding(p *discover.Provider, d types.Type) (map[*types.TypeParam]types.Type, *diag.Error) {
+func (s *solver) coveringBinding(p *discover.Provider, d *demandType) (map[*types.TypeParam]types.Type, *diag.Error) {
 	for _, bind := range s.resultBindings(p, d) {
 		if !s.coversPinnable(p, bind) {
 			continue
@@ -461,12 +452,12 @@ func (s *solver) coveringBinding(p *discover.Provider, d types.Type) (map[*types
 
 // resultBindings returns one binding per result that unifies with d, in result
 // order. A result that mentions no parameter contributes an empty binding.
-func (s *solver) resultBindings(p *discover.Provider, d types.Type) []map[*types.TypeParam]types.Type {
+func (s *solver) resultBindings(p *discover.Provider, d *demandType) []map[*types.TypeParam]types.Type {
 	params := paramSet(p)
 	var bindings []map[*types.TypeParam]types.Type
 	for _, result := range s.skel[p].valueOuts() {
-		matches := map[*types.TypeParam][]types.Type{}
-		if !gotypes.Unify(result, d, params, matches) {
+		matches := d.match(result, params)
+		if matches == nil {
 			continue
 		}
 		bind := make(map[*types.TypeParam]types.Type, len(matches))
@@ -481,6 +472,13 @@ func (s *solver) resultBindings(p *discover.Provider, d types.Type) []map[*types
 // typeArgument chooses a reachable spelling from the matched occurrences of a
 // parameter. An inaccessible alias may have a reachable target.
 func (s *solver) typeArgument(spellings []types.Type) types.Type {
+	if t := s.reachableTypeArgument(spellings); t != nil {
+		return t
+	}
+	return spellings[0] // the reachability check will diagnose this argument if it is written
+}
+
+func (s *solver) reachableTypeArgument(spellings []types.Type) types.Type {
 	for _, t := range spellings {
 		for {
 			if findUnreachable(t, s.destPath) == nil {
@@ -493,7 +491,7 @@ func (s *solver) typeArgument(spellings []types.Type) types.Type {
 			t = alias.Rhs()
 		}
 	}
-	return spellings[0] // the reachability check will diagnose this argument if it is written
+	return nil
 }
 
 // mergeBindings combines compatible pins using a reachable spelling for any
@@ -651,11 +649,7 @@ func (s *solver) addInstance(in *Instance) *diag.Error {
 		s.supply.Set(vo, in)
 	}
 	for _, inp := range in.Inputs {
-		t := inp.typ
-		if inp.flexRecv {
-			t = inp.flexBase // demand the value form; the dual bridge covers *S
-		}
-		s.demand.Insert(t)
+		s.addDemand(inp)
 	}
 	s.instances = append(s.instances, in)
 	return nil
@@ -684,29 +678,30 @@ func (s *solver) checkUnusedTemplates() *diag.Error {
 // Demands satisfied before the worklist ran have yet to be checked against its
 // constraints. coveringBinding records those failures too.
 func (s *solver) checkShadowed(p *discover.Provider) *diag.Error {
-	for _, d := range slices.SortedStableFunc(s.demand.All(), gotypes.CmpType) {
-		source, coerce := s.inputSource(d)
+	for _, d := range s.orderedDemands() {
+		source := s.suppliedForm(d)
 		if source == nil {
 			continue
 		}
-		bind, err := s.coveringBinding(p, d)
-		if bind == nil && err == nil {
-			if dual, ok := gotypes.DualType(d); ok {
-				bind, err = s.coveringBinding(p, dual)
+		for form := range d.forms {
+			bind, err := s.coveringBinding(p, form)
+			if err != nil {
+				return err
 			}
+			if bind == nil {
+				continue
+			}
+			producer := s.supply.Get(source.typ).Prov.Name
+			by := "produced by " + producer
+			if source != d.exact {
+				if _, ok := gotypes.DualType(d.exact.typ); ok {
+					by = fmt.Sprintf("covered via the value/pointer bridge by %s (which produces %s)", producer, gotypes.TypeName(source.typ))
+				} else {
+					by = fmt.Sprintf("supplied as a pointer receiver by %s (which produces %s)", producer, gotypes.TypeName(source.typ))
+				}
+			}
+			return diag.Errorf(p.Pos, diag.ErrUnusedTemplate, "provider %s in set %q: %s is already %s, so no demand is left for it: remove the template or the other provider", p.Name, s.name, gotypes.TypeName(d.exact.typ), by)
 		}
-		if err != nil {
-			return err
-		}
-		if bind == nil {
-			continue
-		}
-		producer := s.supply.Get(source).Prov.Name
-		by := "produced by " + producer
-		if coerce != CoerceNone {
-			by = fmt.Sprintf("covered via the value/pointer bridge by %s (which produces %s)", producer, gotypes.TypeName(source))
-		}
-		return diag.Errorf(p.Pos, diag.ErrUnusedTemplate, "provider %s in set %q: %s is already %s, so no demand is left for it: remove the template or the other provider", p.Name, s.name, gotypes.TypeName(d), by)
 	}
 	return nil
 }
@@ -732,11 +727,9 @@ func (s *solver) resolveFlexReceivers() {
 			if !in.Inputs[i].flexRecv {
 				continue
 			}
-			ptr := types.NewPointer(in.Inputs[i].flexBase)
+			ptr := types.NewPointer(in.Inputs[i].typ)
 			if used.Contains(ptr) {
 				in.Inputs[i].typ = ptr
-			} else {
-				in.Inputs[i].typ = in.Inputs[i].flexBase
 			}
 		}
 	}
