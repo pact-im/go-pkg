@@ -478,12 +478,14 @@ func scanConversion(pkg *Package, s *ast.ValueSpec, ident *ast.Ident, names []st
 	// directional channel, a pointer with an identical base, and so on.
 	// TypeOf may fall back to an identifier’s declaration type when its use did
 	// not type-check. Require the recorded expression type instead.
-	srcType := pkg.Info.Types[s.Values[0]].Type
+	source := pkg.Info.Types[s.Values[0]]
+	srcType := source.Type
 	if srcType == nil {
 		return nil, diag.Errorf(pos, diag.ErrInvalidType, "conversion source did not type-check; cannot wire it")
 	}
-	// Calls with zero or multiple results have a tuple type, not a value type.
-	if _, ok := srcType.(*types.Tuple); ok {
+	// A type expression has a recorded type too. A call with multiple results
+	// has a tuple type even though go/types classifies it as a value.
+	if _, tuple := srcType.(*types.Tuple); tuple || !source.IsValue() {
 		return nil, diag.Errorf(pos, diag.ErrInvalidConversion, "source must produce exactly one value")
 	}
 	if gotypes.IsUntypedNil(srcType) {
@@ -497,7 +499,7 @@ func scanConversion(pkg *Package, s *ast.ValueSpec, ident *ast.Ident, names []st
 		// MyInt = 5) already carries the target’s type (go/types converts the
 		// literal implicitly), so "both MyInt" would baffle someone who wrote 5.
 		// Name the real problem instead.
-		if tv := pkg.Info.Types[s.Values[0]]; tv.Value != nil && !isConversionExpr(pkg, s.Values[0]) {
+		if source.Value != nil && !isConversionExpr(pkg, s.Values[0]) {
 			return nil, diag.Errorf(pos, diag.ErrInvalidConversion, "the source must name a type, e.g. (*T)(nil); a constant takes the target's own type")
 		}
 		return nil, diag.Errorf(pos, diag.ErrInvalidConversion, "identity conversion: source and target are both %s", gotypes.TypeName(targetType))
