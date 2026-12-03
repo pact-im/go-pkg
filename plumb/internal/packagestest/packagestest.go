@@ -19,6 +19,7 @@ import (
 	"go/token"
 	"go/types"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -99,13 +100,14 @@ func LoadShuffled(files map[string]string, shuffle ShuffleFunc) (*Loaded, error)
 		applyShuffle(ip, shuffle)
 	}
 
-	// Parse every file.
+	// Parse every file using OS-native paths so go/scanner resolves relative
+	// //line directives consistently with file names on every platform.
 	parsed := map[string][]*ast.File{} // import path → files
 	names := map[string]string{}
 	for _, ip := range pkgPaths {
 		for _, fp := range byPkg[ip] {
 			const mode = parser.ParseComments | parser.SkipObjectResolution
-			f, err := parser.ParseFile(fset, fp, files[fp], mode)
+			f, err := parser.ParseFile(fset, filepath.FromSlash(fp), files[fp], mode)
 			if err != nil {
 				return nil, fmt.Errorf("parse %s: %w", fp, err)
 			}
@@ -123,7 +125,7 @@ func LoadShuffled(files map[string]string, shuffle ShuffleFunc) (*Loaded, error)
 		if _, ok := parsed[ip]; ok {
 			continue
 		}
-		f, err := parser.ParseFile(fset, ip+"/std.go", src, parser.SkipObjectResolution)
+		f, err := parser.ParseFile(fset, filepath.FromSlash(ip+"/std.go"), src, parser.SkipObjectResolution)
 		if err != nil {
 			panic(fmt.Sprintf("packagestest: fakeStd[%q] does not parse: %v", ip, err))
 		}

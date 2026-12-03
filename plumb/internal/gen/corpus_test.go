@@ -1,11 +1,14 @@
 package gen_test
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"math/rand/v2"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -231,7 +234,7 @@ func checkErrorFixture(t *testing.T, fx fixture, goldenPath string, gerr error) 
 		t.Errorf("error %q does not wrap sentinel %s", gerr.Error(), fx.errIs)
 	}
 
-	got := gerr.Error() + "\n"
+	got := normalizeFixturePaths(fx.files, gerr.Error()+"\n")
 	golden.Check(t, goldenPath, got)
 
 	// Determinism: the diagnostic (its position and the provider it selects on
@@ -245,10 +248,41 @@ func checkErrorFixture(t *testing.T, fx fixture, goldenPath string, gerr error) 
 		if e2 == nil {
 			t.Fatalf("seed %d: expected generation to fail", seed)
 		}
-		if e2.Error()+"\n" != got {
+		if normalizeFixturePaths(fx.files, e2.Error()+"\n") != got {
 			t.Fatalf("non-deterministic error under shuffle (seed %d):\n got: %s\nwant: %s", seed, e2.Error(), got)
 		}
 	}
+}
+
+// normalizeFixturePaths rewrites OS-native virtual package directory prefixes
+// in diagnostic output back to slash-separated form for platform-independent
+// golden comparison. On platforms where filepath.Separator is '/', it is a
+// no-op.
+func normalizeFixturePaths(files map[string]string, s string) string {
+	if filepath.Separator == '/' {
+		return s
+	}
+	dirs := make([]string, 0, len(files))
+	seen := make(map[string]struct{}, len(files))
+	for p := range files {
+		dir := path.Dir(p)
+		if dir == "." {
+			continue
+		}
+		if _, ok := seen[dir]; ok {
+			continue
+		}
+		seen[dir] = struct{}{}
+		dirs = append(dirs, dir)
+	}
+	slices.SortFunc(dirs, func(a, b string) int {
+		return cmp.Or(cmp.Compare(len(b), len(a)), cmp.Compare(a, b))
+	})
+	pairs := make([]string, 0, len(dirs)*2)
+	for _, dir := range dirs {
+		pairs = append(pairs, filepath.FromSlash(dir)+string(filepath.Separator), dir+"/")
+	}
+	return strings.NewReplacer(pairs...).Replace(s)
 }
 
 // compileCheck overlays the generated source onto the fixture under the
