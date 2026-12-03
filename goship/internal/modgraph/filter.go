@@ -33,6 +33,13 @@ func Filter(modules []*Module, opts FilterOptions) (kept []*Module, skipped []Sk
 		normalizedTargets[i] = normalizeTarget(t)
 	}
 
+	// Detect ambiguous bare directory targets across multiple repositories.
+	for _, target := range normalizedTargets {
+		if err := CheckAmbiguousTarget(modules, target); err != nil {
+			return nil, nil, err
+		}
+	}
+
 	for _, m := range modules {
 		if reason := matchExcludeVersion(m, opts.ExcludeVersions); reason != "" {
 			skipped = append(skipped, SkippedModule{Module: m, Reason: reason})
@@ -66,12 +73,39 @@ func Filter(modules []*Module, opts FilterOptions) (kept []*Module, skipped []Sk
 	}
 
 	for _, target := range normalizedTargets {
-		if !slices.ContainsFunc(kept, func(m *Module) bool { return matchesTarget(m, target) }) {
+		if !slices.ContainsFunc(kept, func(m *Module) bool { return MatchesTarget(m, target) }) {
 			return nil, nil, fmt.Errorf("target %q did not match any eligible module", target)
 		}
 	}
 
 	return kept, skipped, nil
+}
+
+// CheckAmbiguousTarget returns an error if target is an unqualified directory
+// name (not a module path, repo name, or repo:dir) that matches modules in
+// multiple repositories.
+func CheckAmbiguousTarget(modules []*Module, target string) error {
+	target = normalizeTarget(target)
+	if strings.Contains(target, ":") {
+		return nil
+	}
+	var dirRepos []string
+	for _, m := range modules {
+		if m.Path == target || (m.Repo != "" && m.Repo == target) {
+			return nil
+		}
+		if m.Dir == target && !slices.Contains(dirRepos, m.Repo) {
+			dirRepos = append(dirRepos, m.Repo)
+		}
+	}
+	if len(dirRepos) > 1 {
+		slices.Sort(dirRepos)
+		return fmt.Errorf(
+			"ambiguous target %q matches modules in multiple repos (%s); qualify as repo:dir",
+			target, strings.Join(dirRepos, ", "),
+		)
+	}
+	return nil
 }
 
 func matchExcludeVersion(m *Module, excludeVers []string) string {
@@ -87,6 +121,14 @@ func matchExcludeVersion(m *Module, excludeVers []string) string {
 }
 
 func normalizeTarget(t string) string {
+	t = strings.TrimSpace(t)
+	if repo, dir, ok := strings.Cut(t, ":"); ok {
+		return strings.TrimSpace(repo) + ":" + normalizeDir(dir)
+	}
+	return normalizeDir(t)
+}
+
+func normalizeDir(t string) string {
 	t = strings.TrimSpace(filepath.ToSlash(t))
 	if t == "." || t == "./" {
 		return "."
@@ -95,16 +137,41 @@ func normalizeTarget(t string) string {
 }
 
 func matchesTargets(m *Module, targets []string) bool {
-	return slices.ContainsFunc(targets, func(t string) bool { return matchesTarget(m, t) })
+	return slices.ContainsFunc(targets, func(t string) bool { return MatchesTarget(m, t) })
 }
 
-func matchesTarget(m *Module, target string) bool {
-	return m.Path == target || m.Dir == target
+// MatchesTarget reports whether m matches a target selector (module path,
+// repo:dir, repo name, or bare dir).
+func MatchesTarget(m *Module, target string) bool {
+	target = normalizeTarget(target)
+	if repo, dir, ok := strings.Cut(target, ":"); ok {
+		return m.Repo == repo && m.Dir == dir
+	}
+	if m.Path == target {
+		return true
+	}
+	if m.Repo != "" && m.Repo == target {
+		return true
+	}
+	return m.Dir == target
 }
 
 func matchAny(patterns []string, m *Module) (bool, error) {
 	for _, p := range patterns {
 		if p == "" {
+			continue
+		}
+		if repo, dirPat, ok := strings.Cut(p, ":"); ok {
+			if m.Repo != repo {
+				continue
+			}
+			okDir, err := matchGlob(dirPat, m.Dir)
+			if err != nil {
+				return false, fmt.Errorf("invalid glob pattern %q: %w", p, err)
+			}
+			if okDir {
+				return true, nil
+			}
 			continue
 		}
 		okPath, err := matchGlob(p, m.Path)

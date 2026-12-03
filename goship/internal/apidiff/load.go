@@ -25,12 +25,265 @@ const loadMode = packages.NeedName |
 	packages.NeedTypes |
 	packages.NeedModule
 
+// RepoSource identifies a VCS repository and its target revision for apidiff.
+type RepoSource struct {
+	VCS    vcs.VCS
+	NewRev string
+}
+
 // ModuleRequest specifies a module to compare between OldRev and a batch’s
 // target revision.
 type ModuleRequest struct {
+	Repo   string
 	Path   string
 	Dir    string
 	OldRev string
+}
+
+// CompareRepos compares modules across one or more repositories against their
+// respective OldRevs. Cross-repository workspace dependencies are materialized
+// into the temporary go.work so packages.Load resolves them locally.
+func CompareRepos(
+	ctx context.Context,
+	repos map[string]RepoSource,
+	reqs []ModuleRequest,
+	workspaceByRepo map[string][]string,
+) (map[string]ModuleDiff, error) {
+	if len(reqs) == 0 {
+		return nil, nil
+	}
+	if len(repos) == 1 {
+		for repoName, src := range repos {
+			return CompareBatch(ctx, src.VCS, src.NewRev, reqs, workspaceByRepo[repoName])
+		}
+	}
+
+	// Group requests by owning repository.
+	byRepo := make(map[string][]ModuleRequest)
+	for _, req := range reqs {
+		byRepo[req.Repo] = append(byRepo[req.Repo], req)
+	}
+
+	results := make(map[string]ModuleDiff, len(reqs))
+	for repoName, repoReqs := range byRepo {
+		src, ok := repos[repoName]
+		if !ok {
+			return nil, fmt.Errorf("unknown repository %q in apidiff request", repoName)
+		}
+		diffs, err := compareRepoWithPeers(ctx, repoName, src, repoReqs, repos, workspaceByRepo)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(results, diffs)
+	}
+	return results, nil
+}
+
+func compareRepoWithPeers(
+	ctx context.Context,
+	repoName string,
+	src RepoSource,
+	reqs []ModuleRequest,
+	allRepos map[string]RepoSource,
+	workspaceByRepo map[string][]string,
+) (map[string]ModuleDiff, error) {
+	resolvedNew, err := src.VCS.ResolveRev(ctx, src.NewRev)
+	if err != nil {
+		return nil, fmt.Errorf("resolve %s in %s: %w", src.NewRev, repoName, err)
+	}
+	newID := resolvedNew.ID
+
+	oldIDByRev := make(map[string]string)
+	dirsByCommit := make(map[string]map[string]bool)
+	addDir := func(commitID, dir string) {
+		clean := vcs.CleanRelPath(dir)
+		if dirsByCommit[commitID] == nil {
+			dirsByCommit[commitID] = make(map[string]bool)
+		}
+		dirsByCommit[commitID][clean] = true
+	}
+
+	for _, req := range reqs {
+		oldID, ok := oldIDByRev[req.OldRev]
+		if !ok {
+			res, err := src.VCS.ResolveRev(ctx, req.OldRev)
+			if err != nil {
+				return nil, fmt.Errorf("resolve %s in %s: %w", req.OldRev, repoName, err)
+			}
+			oldID = res.ID
+			oldIDByRev[req.OldRev] = oldID
+		}
+		if oldID == newID {
+			continue
+		}
+		addDir(oldID, req.Dir)
+		addDir(newID, req.Dir)
+	}
+
+	type commitResult struct {
+		pkgsByDir map[string][]*packages.Package
+		err       error
+	}
+	loaded := make(map[string]commitResult, len(dirsByCommit))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, min(max(runtime.GOMAXPROCS(0), 1), 4))
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	for commitID, dirSet := range dirsByCommit {
+		modDirs := slices.Sorted(maps.Keys(dirSet))
+		wg.Go(func() {
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			pkgsByDir, err := loadCommitModulesWithPeers(
+				ctx, repoName, src.VCS, commitID, modDirs, allRepos, workspaceByRepo,
+			)
+			mu.Lock()
+			loaded[commitID] = commitResult{pkgsByDir: pkgsByDir, err: err}
+			mu.Unlock()
+			if err != nil {
+				cancel()
+			}
+		})
+	}
+	wg.Wait()
+
+	for commitID, res := range loaded {
+		if res.err != nil {
+			return nil, fmt.Errorf("load packages for %s at %s: %w", repoName, commitID, res.err)
+		}
+	}
+
+	results := make(map[string]ModuleDiff, len(reqs))
+	for _, req := range reqs {
+		cleanDir := vcs.CleanRelPath(req.Dir)
+		oldID := oldIDByRev[req.OldRev]
+		if oldID == newID {
+			results[req.Path] = ModuleDiff{}
+			continue
+		}
+		results[req.Path] = DiffPackages(loaded[oldID].pkgsByDir[cleanDir], loaded[newID].pkgsByDir[cleanDir])
+	}
+	return results, nil
+}
+
+func loadCommitModulesWithPeers(
+	ctx context.Context,
+	repoName string,
+	v vcs.VCS,
+	rev string,
+	modDirs []string,
+	allRepos map[string]RepoSource,
+	workspaceByRepo map[string][]string,
+) (map[string][]*packages.Package, error) {
+	tmpRoot, err := os.MkdirTemp("", "goship-apidiff-*")
+	if err != nil {
+		return nil, fmt.Errorf("create temp dir: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(tmpRoot) }()
+
+	if realRoot, err := filepath.EvalSymlinks(tmpRoot); err == nil {
+		tmpRoot = realRoot
+	}
+
+	selfRoot := filepath.Join(tmpRoot, "self")
+	if err := os.MkdirAll(selfRoot, 0o755); err != nil {
+		return nil, err
+	}
+	if err := materializeCommit(ctx, v, rev, selfRoot, modDirs, workspaceByRepo[repoName]); err != nil {
+		return nil, err
+	}
+
+	var presentDirs []string
+	addPresent := func(subRoot, relPrefix string, dirs []string) {
+		seen := make(map[string]bool)
+		for _, d := range dirs {
+			clean := vcs.CleanRelPath(d)
+			if seen[clean] {
+				continue
+			}
+			seen[clean] = true
+			goModPath := filepath.Join(subRoot, filepath.FromSlash(clean), "go.mod")
+			if clean == "." {
+				goModPath = filepath.Join(subRoot, "go.mod")
+			}
+			if _, err := os.Stat(goModPath); err == nil {
+				if clean == "." {
+					presentDirs = append(presentDirs, relPrefix)
+				} else {
+					presentDirs = append(presentDirs, relPrefix+"/"+clean)
+				}
+			}
+		}
+	}
+	addPresent(selfRoot, "self", append(slices.Clone(modDirs), workspaceByRepo[repoName]...))
+
+	for peerName, peerSrc := range allRepos {
+		if peerName == repoName || len(workspaceByRepo[peerName]) == 0 {
+			continue
+		}
+		peerRoot := filepath.Join(tmpRoot, "peers", peerName)
+		if err := os.MkdirAll(peerRoot, 0o755); err != nil {
+			return nil, err
+		}
+		if err := materializeCommit(ctx, peerSrc.VCS, peerSrc.NewRev, peerRoot, nil, workspaceByRepo[peerName]); err != nil {
+			return nil, err
+		}
+		addPresent(peerRoot, "peers/"+peerName, workspaceByRepo[peerName])
+	}
+	slices.Sort(presentDirs)
+
+	env := append(os.Environ(), "GOWORK=off")
+	if len(presentDirs) > 0 {
+		workPath := filepath.Join(tmpRoot, "go.work")
+		var buf bytes.Buffer
+		if goVer := maxWorkspaceGoVersion(tmpRoot, presentDirs); goVer != "" {
+			fmt.Fprintf(&buf, "go %s\n\n", goVer)
+		}
+		buf.WriteString("use (\n")
+		for _, d := range presentDirs {
+			fmt.Fprintf(&buf, "\t./%s\n", d)
+		}
+		buf.WriteString(")\n")
+		if err := os.WriteFile(workPath, buf.Bytes(), 0o644); err == nil {
+			env = append(os.Environ(), "GOWORK="+workPath)
+		}
+	}
+
+	out := make(map[string][]*packages.Package, len(modDirs))
+	for _, modDir := range modDirs {
+		targetDir := selfRoot
+		if modDir != "." {
+			targetDir = filepath.Join(selfRoot, filepath.FromSlash(modDir))
+		}
+		if _, err := os.Stat(filepath.Join(targetDir, "go.mod")); err != nil {
+			out[modDir] = nil
+			continue
+		}
+		cfg := &packages.Config{
+			Context: ctx,
+			Mode:    loadMode,
+			Dir:     targetDir,
+			Env:     env,
+		}
+		pkgs, err := packages.Load(cfg, "./...")
+		if err != nil {
+			return nil, fmt.Errorf("load %s at %s: %w", modDir, rev, err)
+		}
+		for _, pkg := range pkgs {
+			if len(pkg.Errors) > 0 {
+				return nil, fmt.Errorf("load %s (%s) at %s: %v", modDir, pkg.PkgPath, rev, pkg.Errors[0])
+			}
+		}
+		out[modDir] = pkgs
+	}
+	return out, nil
 }
 
 // Compare loads exported packages for modDir at oldRev and newRev via v and

@@ -5,11 +5,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.pact.im/x/goship/internal/config"
+	"go.pact.im/x/goship/internal/release"
 	"go.pact.im/x/goship/internal/ui"
 	"go.pact.im/x/goship/internal/vcs"
 	"go.pact.im/x/goship/internal/vcs/fossilvcs"
@@ -95,11 +98,11 @@ func (s *stringListFlag) Set(v string) error {
 }
 
 type commonFlags struct {
-	dir             string
+	dirs            stringListFlag
 	configPath      string
 	vcsName         string
 	workspace       string
-	rev             string
+	revs            stringListFlag
 	include         stringListFlag
 	exclude         stringListFlag
 	excludeVersions stringListFlag
@@ -108,11 +111,11 @@ type commonFlags struct {
 }
 
 func (c *commonFlags) register(fs *flag.FlagSet) {
-	fs.StringVar(&c.dir, "dir", ".", "Repository directory")
+	fs.Var(&c.dirs, "dir", "Repository directory (repeatable for multi-repo; default: .)")
 	fs.StringVar(&c.configPath, "config", "", "JSON config file (default: goship.json)")
 	fs.StringVar(&c.vcsName, "vcs", "", "VCS backend (auto, git, hg, fossil, jj)")
 	fs.StringVar(&c.workspace, "workspace", "", "Workspace source (auto, walk, work[:file], modules:dir,...)")
-	fs.StringVar(&c.rev, "rev", "", "Target VCS revision (default: current working revision)")
+	fs.Var(&c.revs, "rev", "Target VCS revision (rev or repo=rev, repeatable)")
 	fs.Var(&c.include, "include", "Include glob pattern for module path or dir")
 	fs.Var(&c.exclude, "exclude", "Exclude glob pattern for module path or dir")
 	fs.Var(&c.excludeVersions, "exclude-version", "Skip modules requiring this version")
@@ -121,11 +124,10 @@ func (c *commonFlags) register(fs *flag.FlagSet) {
 }
 
 type runtimeEnv struct {
-	cfg       config.Config
-	vcs       vcs.VCS
-	workspace workspace.Loader
-	renderer  *ui.Renderer
-	setFlags  map[string]bool
+	cfg      config.Config
+	repos    []release.Repo
+	renderer *ui.Renderer
+	setFlags map[string]bool
 }
 
 func registryFor(vcsCfg config.VCSConfig) *vcs.Registry {
@@ -144,50 +146,118 @@ func loadRuntime(ctx context.Context, fs *flag.FlagSet, cf *commonFlags, stdout 
 		setFlags[f.Name] = true
 	})
 
-	absDir, err := filepath.Abs(cf.dir)
-	if err != nil {
-		return nil, fmt.Errorf("resolve directory %q: %w", cf.dir, err)
+	dirs := []string(cf.dirs)
+	if len(dirs) == 0 {
+		dirs = []string{"."}
 	}
 
+	revOverrides := parseKeyValFlags(cf.revs)
+
 	var cfg config.Config
+	var cfgDir string
 	if cf.configPath != "" {
+		var err error
 		cfg, err = readConfigFile(cf.configPath)
 		if err != nil {
 			return nil, err
 		}
-	} else if path, ok := findConfigFile(absDir, config.DefaultFileName); ok {
-		cfg, err = readConfigFile(path)
+		absCfg, err := filepath.Abs(cf.configPath)
 		if err != nil {
 			return nil, err
 		}
+		cfgDir = filepath.Dir(absCfg)
+	} else if len(dirs) == 1 {
+		absDir, err := filepath.Abs(dirs[0])
+		if err != nil {
+			return nil, fmt.Errorf("resolve directory %q: %w", dirs[0], err)
+		}
+		if p, ok := findConfigFile(absDir, config.DefaultFileName); ok {
+			cfg, err = readConfigFile(p)
+			if err != nil {
+				return nil, err
+			}
+			cfgDir = filepath.Dir(p)
+		}
 	}
 
-	vcsName := cfg.VCS.Name()
-	if setFlags["vcs"] {
-		vcsName = cf.vcsName
-	}
-	v, err := registryFor(cfg.VCS).Open(ctx, vcsName, absDir)
-	if err != nil {
-		return nil, err
-	}
+	var repos []release.Repo
+	switch {
+	case len(dirs) > 1:
+		// Ad-hoc multi-repo mode via repeatable -dir flags.
+		seenNames := make(map[string]bool, len(dirs))
+		for _, d := range dirs {
+			absDir, err := filepath.Abs(d)
+			if err != nil {
+				return nil, fmt.Errorf("resolve directory %q: %w", d, err)
+			}
+			name := filepath.Base(absDir)
+			if seenNames[name] {
+				return nil, fmt.Errorf("duplicate repository basename %q from -dir flags (use an umbrella goship.json with distinct repo names)", name)
+			}
+			seenNames[name] = true
 
-	var ws workspace.Loader
-	if setFlags["workspace"] {
-		ws, err = workspace.Parse(cf.workspace)
-	} else {
-		ws, err = cfg.Workspace.Loader()
-	}
-	if err != nil {
-		return nil, err
-	}
-	if setFlags["include"] {
-		cfg.Include = append(cfg.Include, cf.include...)
-	}
-	if setFlags["exclude"] {
-		cfg.Exclude = append(cfg.Exclude, cf.exclude...)
-	}
-	if setFlags["exclude-version"] {
-		cfg.ExcludeVersions = append(cfg.ExcludeVersions, cf.excludeVersions...)
+			var repoLocal config.Config
+			if p, ok := findConfigFile(absDir, config.DefaultFileName); ok {
+				repoLocal, err = readConfigFile(p)
+				if err != nil {
+					return nil, err
+				}
+			}
+			merged := config.MergeRepo(cfg, repoLocal, config.RepoConfig{Dir: absDir})
+			r, err := openRepo(ctx, name, absDir, merged, cf, setFlags, revOverrides)
+			if err != nil {
+				return nil, err
+			}
+			repos = append(repos, r)
+		}
+
+	case len(cfg.Repos) > 0:
+		// Umbrella goship.json multi-repo mode.
+		for _, name := range slices.Sorted(maps.Keys(cfg.Repos)) {
+			rc := cfg.Repos[name]
+			repoDir := rc.Dir
+			if !filepath.IsAbs(repoDir) {
+				repoDir = filepath.Join(cfgDir, filepath.FromSlash(repoDir))
+			}
+			absDir, err := filepath.Abs(repoDir)
+			if err != nil {
+				return nil, fmt.Errorf("resolve directory for repo %q: %w", name, err)
+			}
+			var repoLocal config.Config
+			if p, ok := findConfigFile(absDir, config.DefaultFileName); ok {
+				repoLocal, err = readConfigFile(p)
+				if err != nil {
+					return nil, err
+				}
+			}
+			merged := config.MergeRepo(cfg, repoLocal, rc)
+			r, err := openRepo(ctx, name, absDir, merged, cf, setFlags, revOverrides)
+			if err != nil {
+				return nil, err
+			}
+			repos = append(repos, r)
+		}
+
+	default:
+		// Standard single-repo mode (N = 1).
+		absDir, err := filepath.Abs(dirs[0])
+		if err != nil {
+			return nil, fmt.Errorf("resolve directory %q: %w", dirs[0], err)
+		}
+		rc := config.RepoConfig{
+			Dir:             absDir,
+			VCS:             cfg.VCS,
+			Workspace:       cfg.Workspace,
+			Include:         cfg.Include,
+			Exclude:         cfg.Exclude,
+			ExcludeVersions: cfg.ExcludeVersions,
+			Remote:          cfg.Remote,
+		}
+		r, err := openRepo(ctx, "", absDir, rc, cf, setFlags, revOverrides)
+		if err != nil {
+			return nil, err
+		}
+		repos = []release.Repo{r}
 	}
 
 	colorMode, err := ui.ParseColorMode(cf.color)
@@ -196,12 +266,86 @@ func loadRuntime(ctx context.Context, fs *flag.FlagSet, cf *commonFlags, stdout 
 	}
 
 	return &runtimeEnv{
-		cfg:       cfg,
-		vcs:       v,
-		workspace: ws,
-		renderer:  ui.New(stdout, colorMode, os.Environ()),
-		setFlags:  setFlags,
+		cfg:      cfg,
+		repos:    repos,
+		renderer: ui.New(stdout, colorMode, os.Environ()),
+		setFlags: setFlags,
 	}, nil
+}
+
+func openRepo(
+	ctx context.Context,
+	name string,
+	absDir string,
+	rc config.RepoConfig,
+	cf *commonFlags,
+	setFlags map[string]bool,
+	revOverrides map[string]string,
+) (release.Repo, error) {
+	vcsName := rc.VCS.Name()
+	if setFlags["vcs"] {
+		vcsName = cf.vcsName
+	}
+	v, err := registryFor(rc.VCS).Open(ctx, vcsName, absDir)
+	if err != nil {
+		return release.Repo{}, err
+	}
+
+	var ws workspace.Loader
+	if setFlags["workspace"] {
+		ws, err = workspace.Parse(cf.workspace)
+	} else {
+		ws, err = rc.Workspace.Loader()
+	}
+	if err != nil {
+		return release.Repo{}, err
+	}
+
+	include := slices.Clone(rc.Include)
+	exclude := slices.Clone(rc.Exclude)
+	excludeVersions := slices.Clone(rc.ExcludeVersions)
+	if setFlags["include"] {
+		include = append(include, cf.include...)
+	}
+	if setFlags["exclude"] {
+		exclude = append(exclude, cf.exclude...)
+	}
+	if setFlags["exclude-version"] {
+		excludeVersions = append(excludeVersions, cf.excludeVersions...)
+	}
+
+	rev := revOverrides[""]
+	if r, ok := revOverrides[name]; ok && name != "" {
+		rev = r
+	}
+
+	return release.Repo{
+		Name:      name,
+		VCS:       v,
+		Workspace: ws,
+		Rev:       rev,
+		Remote:    rc.Remote,
+		Policy: release.RepoPolicy{
+			Tag:             rc.ShouldTag(),
+			Include:         include,
+			Exclude:         exclude,
+			ExcludeVersions: excludeVersions,
+		},
+	}, nil
+}
+
+// parseKeyValFlags parses repeatable flags that accept either a global value
+// ("main") or a per-repo override ("repo=main").
+func parseKeyValFlags(vals []string) map[string]string {
+	out := make(map[string]string, len(vals))
+	for _, v := range vals {
+		if k, val, ok := strings.Cut(v, "="); ok {
+			out[strings.TrimSpace(k)] = strings.TrimSpace(val)
+		} else {
+			out[""] = strings.TrimSpace(v)
+		}
+	}
+	return out
 }
 
 func readConfigFile(path string) (config.Config, error) {

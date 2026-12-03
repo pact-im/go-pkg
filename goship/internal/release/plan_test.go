@@ -13,9 +13,16 @@ import (
 
 func TestPlanFromSnapshot(t *testing.T) {
 	baseSnap := &Snapshot{
-		VCS:       "mem",
-		Workspace: workspace.Info{Mode: workspace.ModeWork, File: workspace.DefaultWorkFile},
-		Revision:  vcs.Revision{ID: "abc1234567", Label: "main"},
+		Repos: []RepoSnapshot{{
+			Info: RepoInfo{
+				VCS:       "mem",
+				Workspace: workspace.Info{Mode: workspace.ModeWork, File: workspace.DefaultWorkFile},
+				Revision:  vcs.Revision{ID: "abc1234567", Label: "main"},
+				Tag:       true,
+			},
+			Tags:   []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"},
+			Policy: RepoPolicy{Tag: true},
+		}},
 		Modules: []*modgraph.Module{
 			{Path: "example.com/a", Dir: "a"},
 			{
@@ -32,7 +39,6 @@ func TestPlanFromSnapshot(t *testing.T) {
 				},
 			},
 		},
-		Tags: []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"},
 		Changes: map[string]ModuleChange{
 			"example.com/a": {LatestTag: "a/v0.1.0", LatestVer: "v0.1.0", Changed: false},
 			"example.com/b": {
@@ -119,16 +125,16 @@ func TestPlanFromSnapshot(t *testing.T) {
 			if err != nil {
 				t.Fatalf("PlanFromSnapshot() unexpected error: %v", err)
 			}
-			if len(plan.Layers) != tc.wantLayers {
-				t.Fatalf("layers = %d, want %d", len(plan.Layers), tc.wantLayers)
+			if plan.TotalLayers != tc.wantLayers {
+				t.Fatalf("layers = %d, want %d", plan.TotalLayers, tc.wantLayers)
 			}
 			if plan.TotalCommits != tc.wantCommits {
 				t.Fatalf("commits = %d, want %d", plan.TotalCommits, tc.wantCommits)
 			}
 			var gotTags []string
-			for _, layer := range plan.Layers {
-				for _, m := range layer.Modules {
-					gotTags = append(gotTags, m.Tag)
+			for _, op := range plan.Ops {
+				if op.Kind == OpTag {
+					gotTags = append(gotTags, op.Module.Tag)
 				}
 			}
 			if !slices.Equal(gotTags, tc.wantTags) {

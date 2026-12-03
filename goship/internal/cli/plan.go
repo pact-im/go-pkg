@@ -8,7 +8,6 @@ import (
 	"io"
 
 	"go.pact.im/x/goship/internal/config"
-	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/release"
 	"go.pact.im/x/goship/internal/ui"
 	"go.pact.im/x/goship/internal/version"
@@ -100,17 +99,10 @@ func buildPlan(
 	}
 
 	plan, err := release.BuildPlan(ctx, release.PlanOptions{
-		VCS:       env.vcs,
-		Workspace: env.workspace,
-		Rev:       cf.rev,
-		Spec:      spec,
-		Overrides: overrides,
-		Filter: modgraph.FilterOptions{
-			Include:         env.cfg.Include,
-			Exclude:         env.cfg.Exclude,
-			ExcludeVersions: env.cfg.ExcludeVersions,
-			Targets:         targets,
-		},
+		Repos:          env.repos,
+		Targets:        targets,
+		Spec:           spec,
+		Overrides:      overrides,
 		ChangedOnly:    rf.changed,
 		WithDependents: rf.withDependents,
 		SkipExisting:   rf.skipExisting,
@@ -122,5 +114,5 @@ func buildPlan(
 		return nil, release.ExecuteOptions{}, err
 	}
 
-	return plan, release.ExecuteOptions{VCS: env.vcs}, nil
+	return plan, release.ExecuteOptions{Repos: env.repos}, nil
 }

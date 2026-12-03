@@ -17,11 +17,11 @@ func runExecute(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	var cf commonFlags
 	var rf releaseFlags
 	var push bool
-	var remote string
+	var remotes stringListFlag
 	cf.register(fs)
 	rf.register(fs)
 	fs.BoolVar(&push, "push", false, "Push updated ref and tags to remote after release")
-	fs.StringVar(&remote, "remote", "", "VCS remote override for -push (default: VCS default)")
+	fs.Var(&remotes, "remote", "VCS remote override for -push (remote or repo=remote, repeatable)")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(stderr, "Usage: goship run [flags] <version|auto|patch|minor|major|pre|release>[-pre] [targets|mod=spec...]")
 		fs.PrintDefaults()
@@ -54,11 +54,10 @@ func runExecute(ctx context.Context, args []string, stdout, stderr io.Writer) er
 		_, _ = fmt.Fprintln(stdout)
 	}
 
-	if !env.setFlags["remote"] {
-		remote = env.cfg.Remote
-	}
 	execBase.Push = push
-	execBase.Remote = remote
+	if env.setFlags["remote"] {
+		execBase.Remotes = parseKeyValFlags(remotes)
+	}
 	if format != ui.FormatJSON {
 		execBase.OnStep = env.renderer.RenderStep
 	}

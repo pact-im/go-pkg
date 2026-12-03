@@ -22,13 +22,10 @@ func (r *Renderer) RenderDiff(ins *release.Inspection, format Format) error {
 }
 
 func (r *Renderer) renderDiffText(ins *release.Inspection) error {
-	revLabel := shortID(ins.Revision.ID)
-	if ins.Revision.Label != "" {
-		revLabel = ins.Revision.Label + " @ " + revLabel
-	}
+	multiRepo := len(ins.Repos) > 1
 	root := tree.Root(
 		r.styles.title.Render("API Diff") + " " +
-			r.styles.subtle.Render(fmt.Sprintf("(%s, %s)", ins.VCS, revLabel)),
+			r.styles.subtle.Render("("+formatReposSummary(ins.Repos)+")"),
 	).EnumeratorStyle(r.styles.border)
 
 	errStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("9"))
@@ -40,13 +37,17 @@ func (r *Renderer) renderDiffText(ins *release.Inspection) error {
 				continue
 			}
 			anyShown = true
+			modLabel := r.styles.module.Render(m.Path)
+			if multiRepo && m.Repo != "" {
+				modLabel = r.styles.subtle.Render("["+m.Repo+"] ") + modLabel
+			}
 			if m.LatestTag == "" {
-				root.Child(r.styles.module.Render(m.Path) + " " + r.styles.warn.Render("(unreleased)"))
+				root.Child(modLabel + " " + r.styles.warn.Render("(unreleased)"))
 				continue
 			}
 			if m.APIDiff == nil || m.APIDiff.IsEmpty() {
 				label := fmt.Sprintf("%s %s %s",
-					r.styles.module.Render(m.Path),
+					modLabel,
 					r.styles.subtle.Render("since "+m.LatestTag),
 					r.styles.subtle.Render("(no exported API changes; suggested: patch)"),
 				)
@@ -55,7 +56,7 @@ func (r *Renderer) renderDiffText(ins *release.Inspection) error {
 			}
 
 			header := fmt.Sprintf("%s %s %s",
-				r.styles.module.Render(m.Path),
+				modLabel,
 				r.styles.subtle.Render("since "+m.LatestTag),
 				r.styles.version.Render(fmt.Sprintf("[suggested: %s]", m.SuggestedBump)),
 			)

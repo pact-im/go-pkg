@@ -2,6 +2,7 @@ package release
 
 import (
 	"context"
+	"fmt"
 	"path"
 	"runtime"
 	"slices"
@@ -12,7 +13,6 @@ import (
 	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/vcs"
 	"go.pact.im/x/goship/internal/version"
-	"go.pact.im/x/goship/internal/workspace"
 )
 
 // ModuleChange summarizes VCS change state for a module since its latest tag.
@@ -24,44 +24,83 @@ type ModuleChange struct {
 	APIDiff      *apidiff.ModuleDiff
 }
 
-// Snapshot is an immutable, I/O-free capture of repository state at a revision.
+// Snapshot is an immutable, I/O-free capture of state across 1..N repositories.
 type Snapshot struct {
-	VCS       string
-	Workspace workspace.Info
-	Revision  vcs.Revision
-	Modules   []*modgraph.Module
-	Tags      []string
-	Changes   map[string]ModuleChange // keyed by module path
+	Repos   []RepoSnapshot
+	Modules []*modgraph.Module
+	Changes map[string]ModuleChange // keyed by module path
+}
+
+func (s *Snapshot) repoByName(name string) (RepoSnapshot, bool) {
+	for _, r := range s.Repos {
+		if r.Info.Name == name {
+			return r, true
+		}
+	}
+	return RepoSnapshot{}, false
 }
 
 // SnapshotOptions configures VCS and workspace I/O for CollectSnapshot.
 type SnapshotOptions struct {
-	VCS       vcs.VCS
-	Workspace workspace.Loader
-	Rev       string
-	Filter    modgraph.FilterOptions
-	APIDiff   bool
+	Repos   []Repo
+	Targets []string
+	APIDiff bool
 }
 
-// CollectSnapshot performs all read-only VCS and workspace I/O required to
-// construct an immutable Snapshot.
+// CollectSnapshot performs all read-only VCS and workspace I/O across all
+// repositories to construct an immutable Snapshot.
 func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, error) {
-	rev, err := opts.VCS.ResolveRev(ctx, opts.Rev)
-	if err != nil {
-		return nil, err
-	}
-	wsRes, err := opts.Workspace.Load(ctx, opts.VCS, rev.ID)
-	if err != nil {
-		return nil, err
-	}
-	modules := wsRes.Modules
-	tags, err := opts.VCS.Tags(ctx)
-	if err != nil {
-		return nil, err
+	if len(opts.Repos) == 0 {
+		return nil, modgraph.ErrNoModules
 	}
 
-	// Filter early so excluded modules do not incur VCS diff or apidiff work.
-	kept, _, err := modgraph.Filter(modules, opts.Filter)
+	repoSnaps := make([]RepoSnapshot, len(opts.Repos))
+	repoByName := make(map[string]Repo, len(opts.Repos))
+	var allModules []*modgraph.Module
+
+	for i, r := range opts.Repos {
+		if _, dup := repoByName[r.Name]; dup {
+			return nil, fmt.Errorf("duplicate repository name %q", r.Name)
+		}
+		repoByName[r.Name] = r
+
+		rev, err := r.VCS.ResolveRev(ctx, r.Rev)
+		if err != nil {
+			return nil, fmt.Errorf("resolve revision for %s: %w", repoLabel(r.Name), err)
+		}
+		wsRes, err := r.Workspace.Load(ctx, r.VCS, rev.ID)
+		if err != nil {
+			return nil, fmt.Errorf("load workspace for %s: %w", repoLabel(r.Name), err)
+		}
+		tags, err := r.VCS.Tags(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list tags for %s: %w", repoLabel(r.Name), err)
+		}
+
+		for _, m := range wsRes.Modules {
+			m.Repo = r.Name
+			allModules = append(allModules, m)
+		}
+		repoSnaps[i] = RepoSnapshot{
+			Info: RepoInfo{
+				Name:      r.Name,
+				VCS:       r.VCS.Name(),
+				Workspace: wsRes.Info,
+				Revision:  rev,
+				Tag:       r.Policy.Tag,
+			},
+			Tags:   tags,
+			Policy: r.Policy,
+		}
+	}
+
+	snap := &Snapshot{
+		Repos:   repoSnaps,
+		Modules: allModules,
+	}
+
+	// Filter early so excluded and consumer-only modules do not incur VCS diff or apidiff work.
+	kept, _, err := filterModulesByPolicy(snap, opts.Targets)
 	if err != nil {
 		return nil, err
 	}
@@ -69,25 +108,29 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 	results := make([]ModuleChange, len(kept))
 	errs := make([]error, len(kept))
 
-	needDiff := false
+	needDiffRepos := make(map[string]bool)
 	for i, m := range kept {
-		lt, lv := version.LatestTag(tags, m.Path, m.Dir)
+		rs, _ := snap.repoByName(m.Repo)
+		lt, lv := version.LatestTag(rs.Tags, m.Path, m.Dir)
 		results[i] = ModuleChange{
 			LatestTag: lt,
 			LatestVer: lv,
 			Changed:   true,
 		}
 		if lt != "" {
-			needDiff = true
+			needDiffRepos[m.Repo] = true
 		}
 	}
 
-	var allModDirs map[string]bool
-	if needDiff {
-		allModDirs, err = listModuleDirs(ctx, opts.VCS, rev.ID)
+	allModDirsByRepo := make(map[string]map[string]bool, len(needDiffRepos))
+	for repoName := range needDiffRepos {
+		r := repoByName[repoName]
+		rs, _ := snap.repoByName(repoName)
+		dirs, err := listModuleDirs(ctx, r.VCS, rs.Info.Revision.ID)
 		if err != nil {
 			return nil, err
 		}
+		allModDirsByRepo[repoName] = dirs
 	}
 
 	diffCtx, cancel := context.WithCancel(ctx)
@@ -100,6 +143,9 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 		if ch.LatestTag == "" {
 			continue
 		}
+		r := repoByName[m.Repo]
+		rs, _ := snap.repoByName(m.Repo)
+		allModDirs := allModDirsByRepo[m.Repo]
 		wg.Go(func() {
 			select {
 			case sem <- struct{}{}:
@@ -107,7 +153,7 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 			case <-diffCtx.Done():
 				return
 			}
-			files, err := opts.VCS.ChangedFiles(diffCtx, ch.LatestTag, rev.ID, m.Dir)
+			files, err := r.VCS.ChangedFiles(diffCtx, ch.LatestTag, rs.Info.Revision.ID, m.Dir)
 			if err != nil {
 				errs[i] = err
 				cancel()
@@ -134,6 +180,7 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 		changes[m.Path] = ch
 		if opts.APIDiff && ch.LatestTag != "" && ch.Changed {
 			diffReqs = append(diffReqs, apidiff.ModuleRequest{
+				Repo:   m.Repo,
 				Path:   m.Path,
 				Dir:    m.Dir,
 				OldRev: ch.LatestTag,
@@ -142,8 +189,15 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 	}
 
 	if len(diffReqs) > 0 {
-		wsDirs := transitiveWorkspaceDirs(kept, diffReqs)
-		diffs, err := apidiff.CompareBatch(ctx, opts.VCS, rev.ID, diffReqs, wsDirs)
+		wsByRepo := transitiveWorkspaceDirsByRepo(allModules, diffReqs)
+		repoSources := make(map[string]apidiff.RepoSource, len(opts.Repos))
+		for _, rs := range repoSnaps {
+			repoSources[rs.Info.Name] = apidiff.RepoSource{
+				VCS:    repoByName[rs.Info.Name].VCS,
+				NewRev: rs.Info.Revision.ID,
+			}
+		}
+		diffs, err := apidiff.CompareRepos(ctx, repoSources, diffReqs, wsByRepo)
 		if err != nil {
 			return nil, err
 		}
@@ -154,27 +208,72 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 		}
 	}
 
-	return &Snapshot{
-		VCS:       opts.VCS.Name(),
-		Workspace: wsRes.Info,
-		Revision:  rev,
-		Modules:   modules,
-		Tags:      tags,
-		Changes:   changes,
-	}, nil
+	snap.Changes = changes
+	return snap, nil
+}
+
+// filterModulesByPolicy applies each repository’s RepoPolicy and global targets
+// to snap.Modules, partitioning them into release candidates and skipped modules.
+func filterModulesByPolicy(snap *Snapshot, targets []string) (kept []*modgraph.Module, skipped []modgraph.SkippedModule, err error) {
+	for _, t := range targets {
+		if err := modgraph.CheckAmbiguousTarget(snap.Modules, t); err != nil {
+			return nil, nil, err
+		}
+	}
+
+	var preTarget []*modgraph.Module
+	for _, rs := range snap.Repos {
+		var repoMods []*modgraph.Module
+		for _, m := range snap.Modules {
+			if m.Repo == rs.Info.Name {
+				repoMods = append(repoMods, m)
+			}
+		}
+		if !rs.Info.Tag {
+			for _, m := range repoMods {
+				skipped = append(skipped, modgraph.SkippedModule{
+					Module: m,
+					Reason: "consumer-only repository",
+				})
+			}
+			continue
+		}
+		k, s, err := modgraph.Filter(repoMods, modgraph.FilterOptions{
+			Include:         rs.Policy.Include,
+			Exclude:         rs.Policy.Exclude,
+			ExcludeVersions: rs.Policy.ExcludeVersions,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		preTarget = append(preTarget, k...)
+		skipped = append(skipped, s...)
+	}
+
+	if len(targets) == 0 {
+		return preTarget, skipped, nil
+	}
+
+	k, s, err := modgraph.Filter(preTarget, modgraph.FilterOptions{
+		Targets: targets,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	skipped = append(skipped, s...)
+	return k, skipped, nil
 }
 
 // InspectOptions configures repository module inspection (for list, graph, and diff).
 type InspectOptions struct {
-	VCS       vcs.VCS
-	Workspace workspace.Loader
-	Rev       string
-	Filter    modgraph.FilterOptions
-	APIDiff   bool
+	Repos   []Repo
+	Targets []string
+	APIDiff bool
 }
 
 // ModuleStatus describes the current VCS and dependency state of a module.
 type ModuleStatus struct {
+	Repo          string              `json:"repo,omitzero"`
 	Path          string              `json:"path"`
 	Dir           string              `json:"dir"`
 	Layer         int                 `json:"layer"`
@@ -189,33 +288,36 @@ type ModuleStatus struct {
 
 // SkippedInfo records a module excluded from inspection or release.
 type SkippedInfo struct {
+	Repo   string `json:"repo,omitzero"`
 	Path   string `json:"path"`
 	Dir    string `json:"dir"`
 	Reason string `json:"reason"`
 }
 
-// Inspection holds the result of inspecting a repository’s Go modules.
+// Inspection holds the result of inspecting 1..N repositories’ Go modules.
 type Inspection struct {
-	VCS       string           `json:"vcs"`
-	Workspace workspace.Info   `json:"workspace"`
-	Revision  vcs.Revision     `json:"revision"`
-	Layers    [][]ModuleStatus `json:"layers"`
-	Skipped   []SkippedInfo    `json:"skipped,omitzero"`
+	Repos   []RepoInfo       `json:"repos"`
+	Layers  [][]ModuleStatus `json:"layers"`
+	Skipped []SkippedInfo    `json:"skipped,omitzero"`
 }
 
 // Inspect collects a Snapshot and delegates to the pure InspectSnapshot.
 func Inspect(ctx context.Context, opts InspectOptions) (*Inspection, error) {
-	snap, err := CollectSnapshot(ctx, SnapshotOptions(opts))
+	snap, err := CollectSnapshot(ctx, SnapshotOptions{
+		Repos:   opts.Repos,
+		Targets: opts.Targets,
+		APIDiff: opts.APIDiff,
+	})
 	if err != nil {
 		return nil, err
 	}
-	return InspectSnapshot(snap, opts.Filter)
+	return InspectSnapshot(snap, opts.Targets)
 }
 
 // InspectSnapshot is a pure function that filters snap.Modules, builds the
 // layered dependency graph, and produces an Inspection.
-func InspectSnapshot(snap *Snapshot, filter modgraph.FilterOptions) (*Inspection, error) {
-	kept, skipped, err := modgraph.Filter(snap.Modules, filter)
+func InspectSnapshot(snap *Snapshot, targets []string) (*Inspection, error) {
+	kept, skipped, err := filterModulesByPolicy(snap, targets)
 	if err != nil {
 		return nil, err
 	}
@@ -241,6 +343,7 @@ func InspectSnapshot(snap *Snapshot, filter modgraph.FilterOptions) (*Inspection
 				suggested = ch.APIDiff.SuggestedBump(ch.LatestVer)
 			}
 			statuses[j] = ModuleStatus{
+				Repo:          m.Repo,
 				Path:          m.Path,
 				Dir:           m.Dir,
 				Layer:         i,
@@ -256,12 +359,14 @@ func InspectSnapshot(snap *Snapshot, filter modgraph.FilterOptions) (*Inspection
 		layers[i] = statuses
 	}
 
+	repos := make([]RepoInfo, len(snap.Repos))
+	for i, rs := range snap.Repos {
+		repos[i] = rs.Info
+	}
 	return &Inspection{
-		VCS:       snap.VCS,
-		Workspace: snap.Workspace,
-		Revision:  snap.Revision,
-		Layers:    layers,
-		Skipped:   toSkippedInfo(skipped),
+		Repos:   repos,
+		Layers:  layers,
+		Skipped: toSkippedInfo(skipped),
 	}, nil
 }
 
@@ -271,7 +376,8 @@ func changeFor(snap *Snapshot, m *modgraph.Module) ModuleChange {
 			return ch
 		}
 	}
-	lt, lv := version.LatestTag(snap.Tags, m.Path, m.Dir)
+	rs, _ := snap.repoByName(m.Repo)
+	lt, lv := version.LatestTag(rs.Tags, m.Path, m.Dir)
 	return ModuleChange{
 		LatestTag: lt,
 		LatestVer: lv,
@@ -329,10 +435,54 @@ func isInNestedModule(modDir, filePath string, allModDirs map[string]bool) bool 
 	}
 }
 
+// transitiveWorkspaceDirsByRepo returns the repo-grouped directories of all
+// modules in reqs plus their transitive intra-workspace dependencies.
+func transitiveWorkspaceDirsByRepo(allMods []*modgraph.Module, reqs []apidiff.ModuleRequest) map[string][]string {
+	byPath := make(map[string]*modgraph.Module, len(allMods))
+	for _, m := range allMods {
+		byPath[m.Path] = m
+	}
+
+	visited := make(map[string]bool, len(reqs))
+	queue := make([]string, 0, len(reqs))
+	for _, r := range reqs {
+		if !visited[r.Path] {
+			visited[r.Path] = true
+			queue = append(queue, r.Path)
+		}
+	}
+
+	dirsByRepo := make(map[string][]string)
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		m, ok := byPath[p]
+		if !ok {
+			continue
+		}
+		dirsByRepo[m.Repo] = append(dirsByRepo[m.Repo], m.Dir)
+		for _, dep := range m.Requires {
+			if _, inWS := byPath[dep.Path]; inWS && !visited[dep.Path] {
+				visited[dep.Path] = true
+				queue = append(queue, dep.Path)
+			}
+		}
+	}
+	for repo, dirs := range dirsByRepo {
+		slices.Sort(dirs)
+		dirsByRepo[repo] = slices.Compact(dirs)
+	}
+	return dirsByRepo
+}
+
 func toSkippedInfo(skipped []modgraph.SkippedModule) []SkippedInfo {
+	if len(skipped) == 0 {
+		return nil
+	}
 	out := make([]SkippedInfo, len(skipped))
 	for i, s := range skipped {
 		out[i] = SkippedInfo{
+			Repo:   s.Module.Repo,
 			Path:   s.Module.Path,
 			Dir:    s.Module.Dir,
 			Reason: s.Reason,
@@ -341,36 +491,9 @@ func toSkippedInfo(skipped []modgraph.SkippedModule) []SkippedInfo {
 	return out
 }
 
-// transitiveWorkspaceDirs returns the repo-relative directories of all modules
-// in reqs plus their transitive intra-workspace dependencies in kept.
-func transitiveWorkspaceDirs(kept []*modgraph.Module, reqs []apidiff.ModuleRequest) []string {
-	graph, err := modgraph.Build(kept)
-	if err != nil {
-		dirs := make([]string, len(kept))
-		for i, m := range kept {
-			dirs[i] = m.Dir
-		}
-		return dirs
+func repoLabel(name string) string {
+	if name == "" {
+		return "repository"
 	}
-
-	seen := make(map[string]bool)
-	var dirs []string
-	var visit func(modPath string)
-	visit = func(modPath string) {
-		if seen[modPath] {
-			return
-		}
-		seen[modPath] = true
-		if m, ok := graph.Module(modPath); ok {
-			dirs = append(dirs, m.Dir)
-		}
-		for _, dep := range graph.DepsOf(modPath) {
-			visit(dep.Path)
-		}
-	}
-	for _, req := range reqs {
-		visit(req.Path)
-	}
-	slices.Sort(dirs)
-	return slices.Compact(dirs)
+	return fmt.Sprintf("repository %q", name)
 }

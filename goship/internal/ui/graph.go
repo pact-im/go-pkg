@@ -31,11 +31,16 @@ func (r *Renderer) renderGraphText(ins *release.Inspection) error {
 	root := tree.Root(r.styles.title.Render(title)).
 		EnumeratorStyle(r.styles.border)
 
+	multiRepo := len(ins.Repos) > 1
 	for i, layer := range ins.Layers {
 		layerTitle := fmt.Sprintf("Layer %d (%d modules)", i, len(layer))
 		layerNode := tree.Root(r.styles.layer.Render(layerTitle))
 		for _, m := range layer {
-			label := r.styles.module.Render(m.Path) + " " + r.styles.subtle.Render("("+m.Dir+")")
+			loc := m.Dir
+			if multiRepo && m.Repo != "" {
+				loc = m.Repo + ":" + m.Dir
+			}
+			label := r.styles.module.Render(m.Path) + " " + r.styles.subtle.Render("("+loc+")")
 			if len(m.Deps) == 0 {
 				layerNode.Child(label)
 				continue

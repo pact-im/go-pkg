@@ -191,10 +191,33 @@ func LatestTag(tags []string, modPath, modDir string) (tag, ver string) {
 }
 
 // ResolveSpec returns the effective Spec for a module after applying any
-// matching entry from overrides (matched by module path, dir, or "./"+dir).
-func ResolveSpec(modPath, modDir string, base Spec, overrides map[string]Spec) Spec {
-	for _, key := range []string{modPath, modDir, "./" + modDir} {
+// matching entry from overrides. Precedence:
+//  1. full module path
+//  2. repo:dir (or repo:./dir) when repo is non-empty
+//  3. bare dir (or ./dir)
+//  4. repo name when repo is non-empty
+//  5. base
+func ResolveSpec(modPath, repo, modDir string, base Spec, overrides map[string]Spec) Spec {
+	if len(overrides) == 0 {
+		return base
+	}
+	if ov, ok := overrides[modPath]; ok {
+		return ov
+	}
+	if repo != "" {
+		for _, key := range []string{repo + ":" + modDir, repo + ":./" + modDir} {
+			if ov, ok := overrides[key]; ok {
+				return ov
+			}
+		}
+	}
+	for _, key := range []string{modDir, "./" + modDir} {
 		if ov, ok := overrides[key]; ok {
+			return ov
+		}
+	}
+	if repo != "" {
+		if ov, ok := overrides[repo]; ok {
 			return ov
 		}
 	}
@@ -202,8 +225,8 @@ func ResolveSpec(modPath, modDir string, base Spec, overrides map[string]Spec) S
 }
 
 // Resolve computes and validates the target version for a module.
-func Resolve(modPath, modDir, latest string, spec Spec, overrides map[string]Spec) (string, error) {
-	effective := ResolveSpec(modPath, modDir, spec, overrides)
+func Resolve(modPath, repo, modDir, latest string, spec Spec, overrides map[string]Spec) (string, error) {
+	effective := ResolveSpec(modPath, repo, modDir, spec, overrides)
 	target := effective.Explicit
 	if target == "" {
 		if latest == "" {

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 
-	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/release"
 	"go.pact.im/x/goship/internal/ui"
 )
@@ -33,15 +32,8 @@ func runList(ctx context.Context, args []string, stdout, stderr io.Writer) error
 		return err
 	}
 	ins, err := release.Inspect(ctx, release.InspectOptions{
-		VCS:       env.vcs,
-		Workspace: env.workspace,
-		Rev:       cf.rev,
-		Filter: modgraph.FilterOptions{
-			Include:         env.cfg.Include,
-			Exclude:         env.cfg.Exclude,
-			ExcludeVersions: env.cfg.ExcludeVersions,
-			Targets:         fs.Args(),
-		},
+		Repos:   env.repos,
+		Targets: fs.Args(),
 	})
 	if err != nil {
 		return err

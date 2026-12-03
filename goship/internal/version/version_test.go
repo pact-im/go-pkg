@@ -362,6 +362,7 @@ func TestResolve(t *testing.T) {
 	tests := []struct {
 		name      string
 		modPath   string
+		repo      string
 		modDir    string
 		latest    string
 		spec      Spec
@@ -427,11 +428,34 @@ func TestResolve(t *testing.T) {
 			overrides: map[string]Spec{"foo": {Bump: BumpMinor, Prerelease: "rc"}},
 			want:      "v0.2.0-rc.1",
 		},
+		{
+			name:    "repo:dir override beats repo override",
+			modPath: "example.com/foo",
+			repo:    "lib",
+			modDir:  ".",
+			latest:  "v0.1.0",
+			spec:    Spec{Bump: BumpPatch},
+			overrides: map[string]Spec{
+				"lib":   {Bump: BumpMinor},
+				"lib:.": {Explicit: "v0.5.0"},
+			},
+			want: "v0.5.0",
+		},
+		{
+			name:      "repo-level override applies to all modules in repo",
+			modPath:   "example.com/foo",
+			repo:      "lib",
+			modDir:    "sub",
+			latest:    "v0.1.0",
+			spec:      Spec{Bump: BumpPatch},
+			overrides: map[string]Spec{"lib": {Bump: BumpMinor}},
+			want:      "v0.2.0",
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Resolve(tc.modPath, tc.modDir, tc.latest, tc.spec, tc.overrides)
+			got, err := Resolve(tc.modPath, tc.repo, tc.modDir, tc.latest, tc.spec, tc.overrides)
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("Resolve() = %q, want error", got)

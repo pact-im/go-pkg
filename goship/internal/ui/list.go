@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/table"
@@ -23,13 +24,10 @@ func (r *Renderer) RenderList(ins *release.Inspection, format Format) error {
 }
 
 func (r *Renderer) renderListText(ins *release.Inspection) error {
-	revLabel := shortID(ins.Revision.ID)
-	if ins.Revision.Label != "" {
-		revLabel = ins.Revision.Label + " @ " + revLabel
-	}
+	multiRepo := len(ins.Repos) > 1
 	_, _ = fmt.Fprintf(r.out, "%s %s\n\n",
 		r.styles.title.Render("Modules"),
-		r.styles.subtle.Render(fmt.Sprintf("(%s, %s, %s)", ins.VCS, ins.Workspace, revLabel)),
+		r.styles.subtle.Render("("+formatReposSummary(ins.Repos)+")"),
 	)
 
 	var rows [][]string
@@ -43,20 +41,36 @@ func (r *Renderer) renderListText(ins *release.Inspection) error {
 			case m.Changed:
 				status = r.styles.ok.Render(fmt.Sprintf("changed (%d)", m.ChangedFiles))
 			}
-			rows = append(rows, []string{
-				fmt.Sprintf("L%d", m.Layer),
-				m.Path,
-				m.Dir,
-				latest,
-				status,
-			})
+			if multiRepo {
+				rows = append(rows, []string{
+					fmt.Sprintf("L%d", m.Layer),
+					m.Repo,
+					m.Path,
+					m.Dir,
+					latest,
+					status,
+				})
+			} else {
+				rows = append(rows, []string{
+					fmt.Sprintf("L%d", m.Layer),
+					m.Path,
+					m.Dir,
+					latest,
+					status,
+				})
+			}
 		}
+	}
+
+	headers := []string{"LAYER", "MODULE", "DIR", "LATEST", "STATUS"}
+	if multiRepo {
+		headers = []string{"LAYER", "REPO", "MODULE", "DIR", "LATEST", "STATUS"}
 	}
 
 	tbl := table.New().
 		Border(lipgloss.RoundedBorder()).
 		BorderStyle(r.styles.border).
-		Headers("LAYER", "MODULE", "DIR", "LATEST", "STATUS").
+		Headers(headers...).
 		Rows(rows...).
 		StyleFunc(func(row, _ int) lipgloss.Style {
 			if row == table.HeaderRow {
@@ -77,9 +91,35 @@ func (r *Renderer) renderSkipped(skipped []release.SkippedInfo) {
 	label := fmt.Sprintf("Skipped (%d):", len(skipped))
 	_, _ = fmt.Fprintf(r.out, "\n%s\n", r.styles.subtle.Render(label))
 	for _, s := range skipped {
+		prefix := "- "
+		if s.Repo != "" {
+			prefix = "- [" + s.Repo + "] "
+		}
 		_, _ = fmt.Fprintf(r.out, "  %s %s\n",
-			r.styles.subtle.Render("- "+s.Path),
+			r.styles.subtle.Render(prefix+s.Path),
 			r.styles.subtle.Render("("+s.Reason+")"),
 		)
 	}
+}
+
+func formatRepoInfo(ri release.RepoInfo) string {
+	revLabel := shortID(ri.Revision.ID)
+	if ri.Revision.Label != "" {
+		revLabel = ri.Revision.Label + " @ " + revLabel
+	}
+	if ri.Name != "" {
+		return fmt.Sprintf("%s: %s, %s, %s", ri.Name, ri.VCS, ri.Workspace, revLabel)
+	}
+	return fmt.Sprintf("%s, %s, %s", ri.VCS, ri.Workspace, revLabel)
+}
+
+func formatReposSummary(repos []release.RepoInfo) string {
+	if len(repos) == 1 {
+		return formatRepoInfo(repos[0])
+	}
+	parts := make([]string, len(repos))
+	for i, ri := range repos {
+		parts[i] = formatRepoInfo(ri)
+	}
+	return strings.Join(parts, "; ")
 }

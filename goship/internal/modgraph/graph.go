@@ -14,15 +14,34 @@ type Require struct {
 	LocalReplaced bool
 }
 
+// Loc identifies a module’s repository and repo-relative slash directory.
+type Loc struct {
+	Repo string `json:"repo,omitzero"`
+	Dir  string `json:"dir"`
+}
+
+// String formats Loc as "repo:dir" when Repo is non-empty, or "dir" otherwise.
+func (l Loc) String() string {
+	if l.Repo == "" {
+		return l.Dir
+	}
+	return l.Repo + ":" + l.Dir
+}
+
 // Module represents a Go module participating in the dependency graph.
 type Module struct {
 	// Path is the Go module path (from go.mod’s module directive).
 	Path string
+	// Repo is the owning repository’s name (empty for anonymous single-repo).
+	Repo string
 	// Dir is the repo-relative slash path (e.g. "." or "clock").
 	Dir string
 	// Requires lists all require directives in the module’s go.mod.
 	Requires []Require
 }
+
+// Loc returns the module’s (Repo, Dir) location.
+func (m *Module) Loc() Loc { return Loc{Repo: m.Repo, Dir: m.Dir} }
 
 // Graph represents a directed acyclic dependency graph of Go modules.
 type Graph struct {
@@ -40,16 +59,17 @@ type Graph struct {
 // strictly less than k.
 func Build(modules []*Module) (*Graph, error) {
 	byPath := make(map[string]*Module, len(modules))
-	byDir := make(map[string]string, len(modules))
+	byLoc := make(map[Loc]string, len(modules))
 	for _, m := range modules {
 		if _, dup := byPath[m.Path]; dup {
 			return nil, fmt.Errorf("duplicate module path %q", m.Path)
 		}
-		if prev, dup := byDir[m.Dir]; dup {
-			return nil, fmt.Errorf("duplicate module directory %q (%s and %s)", m.Dir, prev, m.Path)
+		loc := m.Loc()
+		if prev, dup := byLoc[loc]; dup {
+			return nil, fmt.Errorf("duplicate module directory %q (%s and %s)", loc, prev, m.Path)
 		}
 		byPath[m.Path] = m
-		byDir[m.Dir] = m.Path
+		byLoc[loc] = m.Path
 	}
 
 	deps := make(map[string][]*Module, len(modules))

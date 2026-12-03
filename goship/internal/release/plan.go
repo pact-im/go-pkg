@@ -16,17 +16,14 @@ import (
 	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/vcs"
 	"go.pact.im/x/goship/internal/version"
-	"go.pact.im/x/goship/internal/workspace"
 )
 
-// PlanOptions configures release planning.
+// PlanOptions configures release planning across 1..N repositories.
 type PlanOptions struct {
-	VCS            vcs.VCS
-	Workspace      workspace.Loader
-	Rev            string
+	Repos          []Repo
+	Targets        []string
 	Spec           version.Spec
 	Overrides      map[string]version.Spec
-	Filter         modgraph.FilterOptions
 	ChangedOnly    bool
 	WithDependents bool
 	SkipExisting   bool
@@ -37,9 +34,9 @@ type PlanOptions struct {
 
 // PlanSpec holds all pure parameters needed to compute a Plan from a Snapshot.
 type PlanSpec struct {
+	Targets        []string
 	Spec           version.Spec
 	Overrides      map[string]version.Spec
-	Filter         modgraph.FilterOptions
 	ChangedOnly    bool
 	WithDependents bool
 	SkipExisting   bool
@@ -48,8 +45,27 @@ type PlanSpec struct {
 	TagTemplate    string
 }
 
+// OpKind identifies an atomic operation inside a release Plan.
+type OpKind string
+
+const (
+	// OpCommit updates go.mod/go.sum files in a repository and creates a commit.
+	OpCommit OpKind = "commit"
+	// OpTag creates a VCS tag for a released module (and computes checksums if needed).
+	OpTag OpKind = "tag"
+)
+
+// DepUpdate describes a module whose go.mod/go.sum will be updated with newly
+// released workspace dependencies.
+type DepUpdate struct {
+	Path string   `json:"path"`
+	Dir  string   `json:"dir"`
+	Deps []string `json:"deps,omitzero"`
+}
+
 // ModulePlan describes the planned release of a single module.
 type ModulePlan struct {
+	Repo            string              `json:"repo,omitzero"`
 	Path            string              `json:"path"`
 	Dir             string              `json:"dir"`
 	PreviousTag     string              `json:"previousTag,omitzero"`
@@ -64,35 +80,28 @@ type ModulePlan struct {
 	Warnings        []string            `json:"warnings,omitzero"`
 }
 
-// LayerPlan describes a single topological layer of a release.
-type LayerPlan struct {
-	Index         int          `json:"index"`
-	CommitMessage string       `json:"commitMessage,omitzero"`
-	Modules       []ModulePlan `json:"modules"`
-}
-
-// ConsumerUpdate describes an excluded workspace module whose go.mod/go.sum
-// will be updated after release layers finish because it requires released
-// workspace modules.
-type ConsumerUpdate struct {
-	Path string   `json:"path"`
-	Dir  string   `json:"dir"`
-	Deps []string `json:"deps,omitzero"`
+// Op is a single concrete operation in a release Plan’s execution log.
+type Op struct {
+	Kind         OpKind      `json:"kind"`
+	Layer        int         `json:"layer"`
+	Repo         string      `json:"repo,omitzero"`
+	Message      string      `json:"message,omitzero"`
+	Updates      []DepUpdate `json:"updates,omitzero"`
+	Module       *ModulePlan `json:"module,omitzero"`
+	NeedChecksum bool        `json:"needChecksum,omitzero"`
 }
 
 // Plan is the immutable, validated release execution plan.
 type Plan struct {
-	VCS               string           `json:"vcs"`
-	Workspace         workspace.Info   `json:"workspace"`
-	Revision          vcs.Revision     `json:"revision"`
-	Layers            []LayerPlan      `json:"layers"`
-	PostCommitMessage string           `json:"postCommitMessage,omitzero"`
-	PostUpdates       []ConsumerUpdate `json:"postUpdates,omitzero"`
-	Skipped           []SkippedInfo    `json:"skipped,omitzero"`
-	Warnings          []string         `json:"warnings,omitzero"`
-	TotalModules      int              `json:"totalModules"`
-	TotalCommits      int              `json:"totalCommits"`
-	TotalTags         int              `json:"totalTags"`
+	Repos        []RepoInfo    `json:"repos"`
+	Ops          []Op          `json:"ops"`
+	PushOrder    []string      `json:"pushOrder,omitzero"`
+	Skipped      []SkippedInfo `json:"skipped,omitzero"`
+	Warnings     []string      `json:"warnings,omitzero"`
+	TotalModules int           `json:"totalModules"`
+	TotalLayers  int           `json:"totalLayers"`
+	TotalCommits int           `json:"totalCommits"`
+	TotalTags    int           `json:"totalTags"`
 }
 
 // DepBump describes a single dependency version bump included in a commit.
@@ -102,8 +111,9 @@ type DepBump struct {
 	Tag     string
 }
 
-// CommitTemplateData is passed to CommitTemplate when rendering layer commit messages.
+// CommitTemplateData is passed to CommitTemplate when rendering commit messages.
 type CommitTemplateData struct {
+	Repo        string
 	Layer       int
 	Modules     []string
 	Deps        []DepBump
@@ -114,6 +124,7 @@ type CommitTemplateData struct {
 
 // TagTemplateData is passed to TagTemplate when rendering tag messages.
 type TagTemplateData struct {
+	Repo            string
 	Module          string
 	Dir             string
 	Version         string
@@ -132,19 +143,17 @@ func BuildPlan(ctx context.Context, opts PlanOptions) (*Plan, error) {
 		opts.Check == config.CheckWarn ||
 		opts.Check == config.CheckError
 	snap, err := CollectSnapshot(ctx, SnapshotOptions{
-		VCS:       opts.VCS,
-		Workspace: opts.Workspace,
-		Rev:       opts.Rev,
-		Filter:    opts.Filter,
-		APIDiff:   needAPIDiff,
+		Repos:   opts.Repos,
+		Targets: opts.Targets,
+		APIDiff: needAPIDiff,
 	})
 	if err != nil {
 		return nil, err
 	}
 	return PlanFromSnapshot(snap, PlanSpec{
+		Targets:        opts.Targets,
 		Spec:           opts.Spec,
 		Overrides:      opts.Overrides,
-		Filter:         opts.Filter,
 		ChangedOnly:    opts.ChangedOnly,
 		WithDependents: opts.WithDependents,
 		SkipExisting:   opts.SkipExisting,
@@ -155,14 +164,20 @@ func BuildPlan(ctx context.Context, opts PlanOptions) (*Plan, error) {
 }
 
 // PlanFromSnapshot is a pure function that validates all preconditions and
-// builds a layered release Plan from snap without performing any I/O.
+// builds a flat, ordered Plan of Operations from snap without performing I/O.
 func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 	commitTmpl, tagTmpl, err := parseTemplates(opts.CommitTemplate, opts.TagTemplate)
 	if err != nil {
 		return nil, err
 	}
 
-	kept, skipped, err := modgraph.Filter(snap.Modules, opts.Filter)
+	for key := range opts.Overrides {
+		if err := modgraph.CheckAmbiguousTarget(snap.Modules, key); err != nil {
+			return nil, err
+		}
+	}
+
+	kept, skipped, err := filterModulesByPolicy(snap, opts.Targets)
 	if err != nil {
 		return nil, err
 	}
@@ -184,9 +199,13 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 		}
 	}
 
-	existingTags := make(map[string]bool, len(snap.Tags))
-	for _, t := range snap.Tags {
-		existingTags[t] = true
+	existingTagsByRepo := make(map[string]map[string]bool, len(snap.Repos))
+	for _, rs := range snap.Repos {
+		set := make(map[string]bool, len(rs.Tags))
+		for _, t := range rs.Tags {
+			set[t] = true
+		}
+		existingTagsByRepo[rs.Info.Name] = set
 	}
 
 	resolvedVer := make(map[string]string, len(graph.Modules()))
@@ -197,7 +216,7 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 
 	for _, m := range graph.Modules() {
 		ch := changeFor(snap, m)
-		modSpec := version.ResolveSpec(m.Path, m.Dir, opts.Spec, opts.Overrides)
+		modSpec := version.ResolveSpec(m.Path, m.Repo, m.Dir, opts.Spec, opts.Overrides)
 		autoMajor := false
 		if modSpec.Bump == version.BumpAuto {
 			switch {
@@ -214,7 +233,7 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 				modSpec.Bump = version.BumpPatch
 			}
 		}
-		ver, err := version.Resolve(m.Path, m.Dir, ch.LatestVer, modSpec, nil)
+		ver, err := version.Resolve(m.Path, m.Repo, m.Dir, ch.LatestVer, modSpec, nil)
 		if err != nil {
 			if autoMajor {
 				return nil, fmt.Errorf(
@@ -225,12 +244,13 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 			return nil, err
 		}
 		tag := version.TagFor(m.Path, m.Dir, ver)
-		if existingTags[tag] {
+		if existingTagsByRepo[m.Repo][tag] {
 			if !opts.SkipExisting {
 				return nil, fmt.Errorf("tag %q already exists for module %s", tag, m.Path)
 			}
 			skippedAnyExisting = true
 			skippedInfo = append(skippedInfo, SkippedInfo{
+				Repo:   m.Repo,
 				Path:   m.Path,
 				Dir:    m.Dir,
 				Reason: fmt.Sprintf("tag %s already exists", tag),
@@ -260,40 +280,243 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 		}
 	}
 
-	plan := &Plan{
-		VCS:       snap.VCS,
-		Workspace: snap.Workspace,
-		Revision:  snap.Revision,
-		Skipped:   skippedInfo,
+	// Identify Consumer modules (excluded by repo policy or consumer-only repos
+	// that depend on >= 1 released module without a local replace directive).
+	excludedMods := make([]*modgraph.Module, len(skipped))
+	for i, s := range skipped {
+		excludedMods[i] = s.Module
+	}
+	consumersByRepo := collectConsumersByRepo(excludedMods, selectedAfterTags)
+
+	// Determine which released modules need checksums computed (any released
+	// module depended on by a later release layer or by a Consumer module).
+	needChecksum := make(map[string]bool)
+	for _, layer := range graph.Layers() {
+		for _, m := range layer {
+			for _, dep := range graph.DepsOf(m.Path) {
+				needChecksum[dep.Path] = true
+			}
+		}
+	}
+	for _, updates := range consumersByRepo {
+		for _, u := range updates {
+			for _, dep := range u.Deps {
+				needChecksum[dep] = true
+			}
+		}
 	}
 
-	for i, layer := range graph.Layers() {
-		lp, err := buildLayerPlan(
-			i, layer, snap, graph,
-			resolvedVer, resolvedTag, modWarnings,
-			commitTmpl, tagTmpl,
-		)
-		if err != nil {
-			return nil, err
+	repos := make([]RepoInfo, len(snap.Repos))
+	for i, rs := range snap.Repos {
+		repos[i] = rs.Info
+	}
+
+	plan := &Plan{
+		Repos:       repos,
+		Skipped:     skippedInfo,
+		TotalLayers: len(graph.Layers()),
+	}
+
+	repoEarliestLayer := make(map[string]int)
+	recordRepoLayer := func(repoName string, layer int) {
+		if prev, ok := repoEarliestLayer[repoName]; !ok || layer < prev {
+			repoEarliestLayer[repoName] = layer
 		}
-		plan.TotalModules += len(lp.Modules)
-		plan.TotalTags += len(lp.Modules)
-		if lp.CommitMessage != "" {
-			plan.TotalCommits++
+	}
+
+	// Emit OpCommit (per repo) and OpTag operations for each release layer.
+	for layerIdx, layer := range graph.Layers() {
+		if layerIdx > 0 {
+			updatesByRepo := make(map[string][]DepUpdate)
+			for _, m := range layer {
+				var deps []string
+				for _, dep := range graph.DepsOf(m.Path) {
+					deps = append(deps, dep.Path)
+				}
+				if len(deps) > 0 {
+					updatesByRepo[m.Repo] = append(updatesByRepo[m.Repo], DepUpdate{
+						Path: m.Path,
+						Dir:  m.Dir,
+						Deps: deps,
+					})
+				}
+			}
+			for _, repoName := range slices.Sorted(maps.Keys(updatesByRepo)) {
+				updates := updatesByRepo[repoName]
+				msg, err := renderCommitMessage(commitTmpl, snap, repoName, layerIdx, updates, resolvedVer, resolvedTag)
+				if err != nil {
+					return nil, err
+				}
+				plan.Ops = append(plan.Ops, Op{
+					Kind:    OpCommit,
+					Layer:   layerIdx,
+					Repo:    repoName,
+					Message: msg,
+					Updates: updates,
+				})
+				plan.TotalCommits++
+				recordRepoLayer(repoName, layerIdx)
+			}
 		}
-		for _, mp := range lp.Modules {
+
+		for _, m := range layer {
+			ch := changeFor(snap, m)
+			rs, _ := snap.repoByName(m.Repo)
+			var deps []string
+			for _, dep := range graph.DepsOf(m.Path) {
+				deps = append(deps, dep.Path)
+			}
+			tagMsg, err := renderTemplate(tagTmpl, TagTemplateData{
+				Repo:            m.Repo,
+				Module:          m.Path,
+				Dir:             m.Dir,
+				Version:         resolvedVer[m.Path],
+				Tag:             resolvedTag[m.Path],
+				PreviousVersion: ch.LatestVer,
+				PreviousTag:     ch.LatestTag,
+				Revision:        rs.Info.Revision,
+				VCS:             rs.Info.VCS,
+				APIDiff:         ch.APIDiff,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("render tag template for %s: %w", m.Path, err)
+			}
+			mp := ModulePlan{
+				Repo:            m.Repo,
+				Path:            m.Path,
+				Dir:             m.Dir,
+				PreviousTag:     ch.LatestTag,
+				PreviousVersion: ch.LatestVer,
+				TargetVersion:   resolvedVer[m.Path],
+				Tag:             resolvedTag[m.Path],
+				TagMessage:      tagMsg,
+				Deps:            deps,
+				Changed:         ch.Changed,
+				ChangedFiles:    ch.ChangedFiles,
+				APIDiff:         ch.APIDiff,
+				Warnings:        modWarnings[m.Path],
+			}
 			for _, w := range mp.Warnings {
 				plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s: %s", mp.Path, w))
 			}
+			plan.Ops = append(plan.Ops, Op{
+				Kind:         OpTag,
+				Layer:        layerIdx,
+				Repo:         m.Repo,
+				Module:       &mp,
+				NeedChecksum: needChecksum[m.Path],
+			})
+			plan.TotalModules++
+			plan.TotalTags++
+			recordRepoLayer(m.Repo, layerIdx)
 		}
-		plan.Layers = append(plan.Layers, lp)
 	}
 
-	if err := buildPostUpdates(plan, skipped, snap, resolvedVer, resolvedTag, commitTmpl); err != nil {
-		return nil, err
+	// Emit one batched OpCommit per repo for Consumer modules (no tags).
+	consumerLayer := len(graph.Layers())
+	for _, repoName := range slices.Sorted(maps.Keys(consumersByRepo)) {
+		updates := consumersByRepo[repoName]
+		msg, err := renderCommitMessage(commitTmpl, snap, repoName, consumerLayer, updates, resolvedVer, resolvedTag)
+		if err != nil {
+			return nil, err
+		}
+		plan.Ops = append(plan.Ops, Op{
+			Kind:    OpCommit,
+			Layer:   consumerLayer,
+			Repo:    repoName,
+			Message: msg,
+			Updates: updates,
+		})
+		plan.TotalCommits++
+		recordRepoLayer(repoName, consumerLayer)
 	}
+
+	// Compute deterministic PushOrder: upstream repos (earliest layer) first,
+	// tie-breaking alphabetically by repo name.
+	pushRepos := slices.Sorted(maps.Keys(repoEarliestLayer))
+	slices.SortStableFunc(pushRepos, func(a, b string) int {
+		if c := cmp.Compare(repoEarliestLayer[a], repoEarliestLayer[b]); c != 0 {
+			return c
+		}
+		return cmp.Compare(a, b)
+	})
+	plan.PushOrder = pushRepos
 
 	return plan, nil
+}
+
+func collectConsumersByRepo(allModules []*modgraph.Module, released map[string]bool) map[string][]DepUpdate {
+	byRepo := make(map[string][]DepUpdate)
+	for _, m := range allModules {
+		if released[m.Path] {
+			continue
+		}
+		var deps []string
+		for _, req := range m.Requires {
+			if released[req.Path] && !req.LocalReplaced {
+				deps = append(deps, req.Path)
+			}
+		}
+		if len(deps) == 0 {
+			continue
+		}
+		slices.Sort(deps)
+		deps = slices.Compact(deps)
+		byRepo[m.Repo] = append(byRepo[m.Repo], DepUpdate{
+			Path: m.Path,
+			Dir:  m.Dir,
+			Deps: deps,
+		})
+	}
+	for repo, updates := range byRepo {
+		slices.SortFunc(updates, func(a, b DepUpdate) int {
+			return cmp.Compare(a.Path, b.Path)
+		})
+		byRepo[repo] = updates
+	}
+	return byRepo
+}
+
+func renderCommitMessage(
+	commitTmpl *template.Template,
+	snap *Snapshot,
+	repoName string,
+	layerIdx int,
+	updates []DepUpdate,
+	resolvedVer map[string]string,
+	resolvedTag map[string]string,
+) (string, error) {
+	rs, _ := snap.repoByName(repoName)
+	var modNames []string
+	bumpedSet := make(map[string]bool)
+	for _, u := range updates {
+		modNames = append(modNames, u.Path)
+		for _, dep := range u.Deps {
+			bumpedSet[dep] = true
+		}
+	}
+	updatedDeps := slices.Sorted(maps.Keys(bumpedSet))
+	depBumps := make([]DepBump, len(updatedDeps))
+	for i, dep := range updatedDeps {
+		depBumps[i] = DepBump{
+			Module:  dep,
+			Version: resolvedVer[dep],
+			Tag:     resolvedTag[dep],
+		}
+	}
+	msg, err := renderTemplate(commitTmpl, CommitTemplateData{
+		Repo:        repoName,
+		Layer:       layerIdx,
+		Modules:     modNames,
+		Deps:        depBumps,
+		UpdatedDeps: updatedDeps,
+		Revision:    rs.Info.Revision,
+		VCS:         rs.Info.VCS,
+	})
+	if err != nil {
+		return "", fmt.Errorf("render commit template for layer %d (%s): %w", layerIdx, repoLabel(repoName), err)
+	}
+	return msg, nil
 }
 
 func hasAutoOverride(overrides map[string]version.Spec) bool {
@@ -305,166 +528,27 @@ func hasAutoOverride(overrides map[string]version.Spec) bool {
 	return false
 }
 
-func buildPostUpdates(
-	plan *Plan,
-	skipped []modgraph.SkippedModule,
-	snap *Snapshot,
-	resolvedVer, resolvedTag map[string]string,
-	commitTmpl *template.Template,
-) error {
-	var updates []ConsumerUpdate
-	var consumerPaths []string
-	updatedDepSet := make(map[string]bool)
+func parseTemplates(commitRaw, tagRaw string) (commitTmpl, tagTmpl *template.Template, err error) {
+	commitSrc := cmp.Or(commitRaw, config.DefaultCommitTemplate)
+	tagSrc := cmp.Or(tagRaw, config.DefaultTagTemplate)
 
-	for _, s := range skipped {
-		m := s.Module
-		if m == nil {
-			continue
-		}
-		var deps []string
-		seen := make(map[string]bool)
-		for _, req := range m.Requires {
-			if req.LocalReplaced || seen[req.Path] {
-				continue
-			}
-			if _, released := resolvedVer[req.Path]; !released {
-				continue
-			}
-			seen[req.Path] = true
-			deps = append(deps, req.Path)
-			updatedDepSet[req.Path] = true
-		}
-		if len(deps) == 0 {
-			continue
-		}
-		slices.Sort(deps)
-		updates = append(updates, ConsumerUpdate{
-			Path: m.Path,
-			Dir:  m.Dir,
-			Deps: deps,
-		})
-		consumerPaths = append(consumerPaths, m.Path)
-	}
-	if len(updates) == 0 {
-		return nil
-	}
-
-	slices.SortFunc(updates, func(a, b ConsumerUpdate) int {
-		return cmp.Compare(a.Path, b.Path)
-	})
-	slices.Sort(consumerPaths)
-
-	updatedDeps := slices.Sorted(maps.Keys(updatedDepSet))
-	depBumps := make([]DepBump, len(updatedDeps))
-	for i, p := range updatedDeps {
-		depBumps[i] = DepBump{
-			Module:  p,
-			Version: resolvedVer[p],
-			Tag:     resolvedTag[p],
-		}
-	}
-	msg, err := renderTemplate(commitTmpl, CommitTemplateData{
-		Layer:       len(plan.Layers),
-		Modules:     consumerPaths,
-		Deps:        depBumps,
-		UpdatedDeps: updatedDeps,
-		Revision:    snap.Revision,
-		VCS:         snap.VCS,
-	})
+	commitTmpl, err = template.New("commit").Parse(commitSrc)
 	if err != nil {
-		return fmt.Errorf("render post-update commit template: %w", err)
+		return nil, nil, fmt.Errorf("parse commit template: %w", err)
 	}
-	plan.PostUpdates = updates
-	plan.PostCommitMessage = msg
-	plan.TotalCommits++
-	return nil
+	tagTmpl, err = template.New("tag").Parse(tagSrc)
+	if err != nil {
+		return nil, nil, fmt.Errorf("parse tag template: %w", err)
+	}
+	return commitTmpl, tagTmpl, nil
 }
 
-func buildLayerPlan(
-	index int,
-	layer []*modgraph.Module,
-	snap *Snapshot,
-	graph *modgraph.Graph,
-	resolvedVer, resolvedTag map[string]string,
-	modWarnings map[string][]string,
-	commitTmpl, tagTmpl *template.Template,
-) (LayerPlan, error) {
-	lp := LayerPlan{
-		Index:   index,
-		Modules: make([]ModulePlan, len(layer)),
+func renderTemplate(tmpl *template.Template, data any) (string, error) {
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return "", err
 	}
-
-	var layerModPaths []string
-	updatedDepSet := make(map[string]bool)
-
-	for j, m := range layer {
-		ch := changeFor(snap, m)
-		ver := resolvedVer[m.Path]
-		tag := resolvedTag[m.Path]
-		layerModPaths = append(layerModPaths, m.Path)
-
-		var deps []string
-		for _, dep := range graph.DepsOf(m.Path) {
-			deps = append(deps, dep.Path)
-			updatedDepSet[dep.Path] = true
-		}
-
-		tagMsg, err := renderTemplate(tagTmpl, TagTemplateData{
-			Module:          m.Path,
-			Dir:             m.Dir,
-			Version:         ver,
-			Tag:             tag,
-			PreviousVersion: ch.LatestVer,
-			PreviousTag:     ch.LatestTag,
-			Revision:        snap.Revision,
-			VCS:             snap.VCS,
-			APIDiff:         ch.APIDiff,
-		})
-		if err != nil {
-			return LayerPlan{}, fmt.Errorf("render tag template for %s: %w", m.Path, err)
-		}
-
-		lp.Modules[j] = ModulePlan{
-			Path:            m.Path,
-			Dir:             m.Dir,
-			PreviousTag:     ch.LatestTag,
-			PreviousVersion: ch.LatestVer,
-			TargetVersion:   ver,
-			Tag:             tag,
-			TagMessage:      tagMsg,
-			Deps:            deps,
-			Changed:         ch.Changed,
-			ChangedFiles:    ch.ChangedFiles,
-			APIDiff:         ch.APIDiff,
-			Warnings:        modWarnings[m.Path],
-		}
-	}
-
-	if len(updatedDepSet) > 0 {
-		updatedDeps := slices.Sorted(maps.Keys(updatedDepSet))
-		depBumps := make([]DepBump, len(updatedDeps))
-		for k, p := range updatedDeps {
-			depBumps[k] = DepBump{
-				Module:  p,
-				Version: resolvedVer[p],
-				Tag:     resolvedTag[p],
-			}
-		}
-		var err error
-		lp.CommitMessage, err = renderTemplate(commitTmpl, CommitTemplateData{
-			Layer:       index,
-			Modules:     layerModPaths,
-			Deps:        depBumps,
-			UpdatedDeps: updatedDeps,
-			Revision:    snap.Revision,
-			VCS:         snap.VCS,
-		})
-		if err != nil {
-			return LayerPlan{}, fmt.Errorf("render commit template for layer %d: %w", index, err)
-		}
-	}
-
-	return lp, nil
+	return buf.String(), nil
 }
 
 func filterChanged(
@@ -473,26 +557,26 @@ func filterChanged(
 	withDependents bool,
 	skipped []SkippedInfo,
 ) (*modgraph.Graph, []SkippedInfo, error) {
-	var seeds []string
+	changed := make(map[string]bool)
 	for _, m := range graph.Modules() {
 		if changeFor(snap, m).Changed {
-			seeds = append(seeds, m.Path)
+			changed[m.Path] = true
 		}
 	}
+	if len(changed) == 0 {
+		return nil, skipped, modgraph.ErrNoModules
+	}
 
-	selected := make(map[string]bool, len(seeds))
+	selected := changed
 	if withDependents {
-		selected = graph.TransitiveDependents(seeds)
-	} else {
-		for _, p := range seeds {
-			selected[p] = true
-		}
+		selected = graph.TransitiveDependents(slices.Collect(maps.Keys(changed)))
 	}
 
 	for _, m := range graph.Modules() {
 		if !selected[m.Path] {
 			ch := changeFor(snap, m)
 			skipped = append(skipped, SkippedInfo{
+				Repo:   m.Repo,
 				Path:   m.Path,
 				Dir:    m.Dir,
 				Reason: fmt.Sprintf("unchanged since %s", ch.LatestTag),
@@ -502,30 +586,7 @@ func filterChanged(
 
 	sub, err := graph.Subgraph(selected)
 	if err != nil {
-		return nil, nil, err
-	}
-	if len(sub.Modules()) == 0 {
-		return nil, nil, modgraph.ErrNoModules
+		return nil, skipped, err
 	}
 	return sub, skipped, nil
-}
-
-func parseTemplates(commitStr, tagStr string) (commitTmpl, tagTmpl *template.Template, err error) {
-	commitTmpl, err = template.New("commit").Parse(cmp.Or(commitStr, config.DefaultCommitTemplate))
-	if err != nil {
-		return nil, nil, fmt.Errorf("parse commit template: %w", err)
-	}
-	tagTmpl, err = template.New("tag").Parse(cmp.Or(tagStr, config.DefaultTagTemplate))
-	if err != nil {
-		return nil, nil, fmt.Errorf("parse tag template: %w", err)
-	}
-	return commitTmpl, tagTmpl, nil
-}
-
-func renderTemplate(t *template.Template, data any) (string, error) {
-	var buf bytes.Buffer
-	if err := t.Execute(&buf, data); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
 }

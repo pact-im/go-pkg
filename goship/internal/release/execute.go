@@ -1,23 +1,26 @@
 package release
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"go.pact.im/x/goship/internal/modsum"
 	"go.pact.im/x/goship/internal/vcs"
 )
 
-// ExecuteOptions configures execution of a validated Plan.
+// ExecuteOptions configures two-phase execution of a validated Plan across
+// 1..N repositories.
 type ExecuteOptions struct {
-	VCS    vcs.VCS
-	Push   bool
-	Remote string
-	OnStep func(event StepEvent)
+	Repos   []Repo
+	Push    bool
+	Remotes map[string]string
+	OnStep  func(event StepEvent)
 }
 
 // StepKind identifies a lifecycle event emitted during Execute.
@@ -35,6 +38,7 @@ const (
 // StepEvent reports progress during Execute.
 type StepEvent struct {
 	Kind    StepKind
+	Repo    string
 	Layer   int
 	Module  string
 	Tag     string
@@ -42,12 +46,19 @@ type StepEvent struct {
 	Message string
 }
 
-// Result summarizes a completed release execution.
-type Result struct {
+// RepoResult summarizes execution results for a single repository.
+type RepoResult struct {
+	Repo    string            `json:"repo,omitzero"`
 	Publish vcs.PublishResult `json:"publish"`
 	Commits []CommitRecord    `json:"commits,omitzero"`
 	Pushed  bool              `json:"pushed"`
 	Remote  string            `json:"remote,omitzero"`
+	PushErr string            `json:"pushError,omitzero"`
+}
+
+// Result summarizes a completed release execution across all touched repositories.
+type Result struct {
+	Repos []RepoResult `json:"repos"`
 }
 
 // CommitRecord records a dependency-update commit created during a release.
@@ -58,17 +69,39 @@ type CommitRecord struct {
 	Files   []string `json:"files"`
 }
 
-// Execute runs plan inside an isolated VCS session, computing module checksums
-// locally through sess.FS() and publishing commits and tags atomically at the
-// end. Execute performs no direct os/filepath I/O.
+// Execute runs plan.Ops inside isolated VCS sessions (one per touched
+// repository), computing module checksums locally through sess.FS() and sharing
+// them across repository boundaries. If any operation in Phase 1 fails, all
+// sessions are closed with zero local mutations. Phase 2 publishes all sessions
+// locally and optionally pushes repositories in plan.PushOrder.
 func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (*Result, error) {
-	sess, err := opts.VCS.Begin(ctx, plan.Revision)
-	if err != nil {
-		return nil, err
+	repoByName := make(map[string]Repo, len(opts.Repos))
+	for _, r := range opts.Repos {
+		repoByName[r.Name] = r
 	}
+	revByName := make(map[string]vcs.Revision, len(plan.Repos))
+	for _, ri := range plan.Repos {
+		revByName[ri.Name] = ri.Revision
+	}
+
+	// Open isolated sessions for every repository touched by plan.Ops.
+	sessions := make(map[string]vcs.Session, len(plan.PushOrder))
 	defer func() {
-		_ = sess.Close()
+		for _, sess := range sessions {
+			_ = sess.Close()
+		}
 	}()
+	for _, repoName := range plan.PushOrder {
+		r, ok := repoByName[repoName]
+		if !ok {
+			return nil, fmt.Errorf("missing VCS backend for %s", repoLabel(repoName))
+		}
+		sess, err := r.VCS.Begin(ctx, revByName[repoName])
+		if err != nil {
+			return nil, fmt.Errorf("begin session for %s: %w", repoLabel(repoName), err)
+		}
+		sessions[repoName] = sess
+	}
 
 	emit := func(ev StepEvent) {
 		if opts.OnStep != nil {
@@ -76,56 +109,63 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (*Result, err
 		}
 	}
 
+	// Phase 1: execute all plan.Ops in isolated sessions, sharing checksums across repos.
 	checksums := make(map[string]modsum.Checksums, plan.TotalModules)
-	var commits []CommitRecord
+	commitsByRepo := make(map[string][]CommitRecord, len(sessions))
+	trackedCache := make(map[string][]vcs.FileEntry, len(sessions))
 
-	for idx, layer := range plan.Layers {
-		if len(checksums) > 0 && layer.CommitMessage != "" {
-			rec, err := commitLayerUpdates(ctx, sess, layer, checksums)
+	for _, op := range plan.Ops {
+		sess := sessions[op.Repo]
+		switch op.Kind {
+		case OpCommit:
+			rec, err := commitUpdates(ctx, sess, op.Layer, op.Message, op.Updates, checksums)
 			if err != nil {
 				return nil, err
 			}
 			if rec != nil {
-				commits = append(commits, *rec)
+				commitsByRepo[op.Repo] = append(commitsByRepo[op.Repo], *rec)
+				delete(trackedCache, op.Repo)
 				emit(StepEvent{
 					Kind:    StepCommit,
-					Layer:   layer.Index,
+					Repo:    op.Repo,
+					Layer:   op.Layer,
 					Commit:  rec.ID,
 					Message: rec.Message,
 				})
 			}
-		}
 
-		var tracked []vcs.FileEntry
-		needChecksums := idx < len(plan.Layers)-1 || len(plan.PostUpdates) > 0
-		if needChecksums {
-			tracked, err = sess.ListFiles(ctx, "")
-			if err != nil {
-				return nil, fmt.Errorf("list tracked files for layer %d: %w", layer.Index, err)
-			}
-		}
-
-		sessFS := sess.FS()
-		for _, mod := range layer.Modules {
+		case OpTag:
+			mod := op.Module
 			if err := sess.Tag(ctx, mod.Tag, vcs.TagOptions{Message: mod.TagMessage}); err != nil {
-				return nil, fmt.Errorf("tag %s: %w", mod.Tag, err)
+				return nil, fmt.Errorf("tag %s in %s: %w", mod.Tag, repoLabel(op.Repo), err)
 			}
 			emit(StepEvent{
 				Kind:   StepTag,
-				Layer:  layer.Index,
+				Repo:   op.Repo,
+				Layer:  op.Layer,
 				Module: mod.Path,
 				Tag:    mod.Tag,
 			})
 
-			if needChecksums {
-				cs, err := modsum.ComputeFS(sessFS, mod.Dir, mod.Path, mod.TargetVersion, tracked)
+			if op.NeedChecksum {
+				tracked, ok := trackedCache[op.Repo]
+				if !ok {
+					var err error
+					tracked, err = sess.ListFiles(ctx, "")
+					if err != nil {
+						return nil, fmt.Errorf("list tracked files for %s: %w", repoLabel(op.Repo), err)
+					}
+					trackedCache[op.Repo] = tracked
+				}
+				cs, err := modsum.ComputeFS(sess.FS(), mod.Dir, mod.Path, mod.TargetVersion, tracked)
 				if err != nil {
 					return nil, fmt.Errorf("compute checksums for %s@%s: %w", mod.Path, mod.TargetVersion, err)
 				}
 				checksums[mod.Path] = cs
 				emit(StepEvent{
 					Kind:   StepChecksum,
-					Layer:  layer.Index,
+					Repo:   op.Repo,
+					Layer:  op.Layer,
 					Module: mod.Path,
 					Tag:    mod.Tag,
 				})
@@ -133,78 +173,83 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (*Result, err
 		}
 	}
 
-	if len(plan.PostUpdates) > 0 && len(checksums) > 0 && plan.PostCommitMessage != "" {
-		postLayer := LayerPlan{
-			Index:         len(plan.Layers),
-			CommitMessage: plan.PostCommitMessage,
-			Modules:       make([]ModulePlan, len(plan.PostUpdates)),
+	// Phase 2: publish all sessions locally, then push in topological PushOrder.
+	repoResults := make([]RepoResult, 0, len(plan.PushOrder))
+	var pushErrors []string
+
+	for _, repoName := range plan.PushOrder {
+		r := repoByName[repoName]
+		sess := sessions[repoName]
+		remote := resolveRemote(r, opts.Remotes)
+
+		pub, err := sess.Publish(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("publish %s: %w", repoLabel(repoName), err)
 		}
-		for i, cu := range plan.PostUpdates {
-			postLayer.Modules[i] = ModulePlan{
-				Path: cu.Path,
-				Dir:  cu.Dir,
-				Deps: cu.Deps,
+		pub.PushHint = r.VCS.PushHint(remote, pub)
+		emit(StepEvent{
+			Kind:    StepPublish,
+			Repo:    repoName,
+			Commit:  pub.FinalID,
+			Message: fmt.Sprintf("published %d tags", len(pub.Tags)),
+		})
+
+		rr := RepoResult{
+			Repo:    repoName,
+			Publish: pub,
+			Commits: commitsByRepo[repoName],
+			Remote:  remote,
+		}
+		if opts.Push {
+			if err := r.VCS.Push(ctx, remote, pub.Ref, pub.Tags); err != nil {
+				rr.PushErr = err.Error()
+				pushErrors = append(pushErrors, fmt.Sprintf("%s: %v (hint: %s)", repoLabel(repoName), err, pub.PushHint))
+			} else {
+				rr.Pushed = true
+				emit(StepEvent{
+					Kind:    StepPush,
+					Repo:    repoName,
+					Message: "pushed to remote",
+				})
 			}
 		}
-		rec, err := commitLayerUpdates(ctx, sess, postLayer, checksums)
-		if err != nil {
-			return nil, err
-		}
-		if rec != nil {
-			commits = append(commits, *rec)
-			emit(StepEvent{
-				Kind:    StepCommit,
-				Layer:   postLayer.Index,
-				Commit:  rec.ID,
-				Message: rec.Message,
-			})
-		}
+		repoResults = append(repoResults, rr)
 	}
 
-	pub, err := sess.Publish(ctx)
-	if err != nil {
-		return nil, err
+	res := &Result{Repos: repoResults}
+	if len(pushErrors) > 0 {
+		return res, fmt.Errorf("push failed:\n  %s", strings.Join(pushErrors, "\n  "))
 	}
-	pub.PushHint = opts.VCS.PushHint(opts.Remote, pub)
-	emit(StepEvent{
-		Kind:    StepPublish,
-		Commit:  pub.FinalID,
-		Message: fmt.Sprintf("published %d tags", len(pub.Tags)),
-	})
-
-	if opts.Push {
-		if err := opts.VCS.Push(ctx, opts.Remote, pub.Ref, pub.Tags); err != nil {
-			return nil, err
-		}
-		emit(StepEvent{
-			Kind:    StepPush,
-			Message: "pushed to remote",
-		})
-	}
-
-	return &Result{
-		Publish: pub,
-		Commits: commits,
-		Pushed:  opts.Push,
-		Remote:  opts.Remote,
-	}, nil
+	return res, nil
 }
 
-func commitLayerUpdates(
+func resolveRemote(r Repo, overrides map[string]string) string {
+	if rem, ok := overrides[r.Name]; ok {
+		return rem
+	}
+	if rem, ok := overrides[""]; ok {
+		return rem
+	}
+	return r.Remote
+}
+
+func commitUpdates(
 	ctx context.Context,
 	sess vcs.Session,
-	layer LayerPlan,
+	layer int,
+	message string,
+	updates []DepUpdate,
 	checksums map[string]modsum.Checksums,
 ) (*CommitRecord, error) {
 	sessFS := sess.FS()
 	var changedFiles []string
 
-	for _, mod := range layer.Modules {
-		if len(mod.Deps) == 0 {
+	for _, u := range updates {
+		if len(u.Deps) == 0 {
 			continue
 		}
-		depUpdates := make(map[string]modsum.Checksums, len(mod.Deps))
-		for _, depPath := range mod.Deps {
+		depUpdates := make(map[string]modsum.Checksums, len(u.Deps))
+		for _, depPath := range u.Deps {
 			if cs, ok := checksums[depPath]; ok {
 				depUpdates[depPath] = cs
 			}
@@ -213,58 +258,57 @@ func commitLayerUpdates(
 			continue
 		}
 
-		goModRel := moduleFile(mod.Dir, "go.mod")
-		goSumRel := moduleFile(mod.Dir, "go.sum")
+		goModPath := joinModulePath(u.Dir, "go.mod")
+		goSumPath := joinModulePath(u.Dir, "go.sum")
 
-		origMod, err := fs.ReadFile(sessFS, goModRel)
+		modBytes, err := fs.ReadFile(sessFS, goModPath)
 		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", goModRel, err)
+			return nil, fmt.Errorf("read %s: %w", goModPath, err)
 		}
-		origSum, err := fs.ReadFile(sessFS, goSumRel)
+		sumBytes, err := fs.ReadFile(sessFS, goSumPath)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("read %s: %w", goSumRel, err)
+			return nil, fmt.Errorf("read %s: %w", goSumPath, err)
 		}
 
-		rewritten, err := modsum.RewriteModule(goModRel, origMod, origSum, depUpdates)
+		rewritten, err := modsum.RewriteModule(goModPath, modBytes, sumBytes, depUpdates)
 		if err != nil {
-			return nil, fmt.Errorf("update %s: %w", mod.Path, err)
+			return nil, fmt.Errorf("rewrite %s: %w", goModPath, err)
 		}
 		if rewritten.ModChanged {
-			if err := sess.WriteFile(goModRel, rewritten.GoMod); err != nil {
-				return nil, fmt.Errorf("write %s: %w", goModRel, err)
+			if err := sess.WriteFile(goModPath, rewritten.GoMod); err != nil {
+				return nil, fmt.Errorf("write %s: %w", goModPath, err)
 			}
-			changedFiles = append(changedFiles, goModRel)
+			changedFiles = append(changedFiles, goModPath)
 		}
 		if rewritten.SumChanged {
-			if err := sess.WriteFile(goSumRel, rewritten.GoSum); err != nil {
-				return nil, fmt.Errorf("write %s: %w", goSumRel, err)
+			if err := sess.WriteFile(goSumPath, rewritten.GoSum); err != nil {
+				return nil, fmt.Errorf("write %s: %w", goSumPath, err)
 			}
-			changedFiles = append(changedFiles, goSumRel)
+			changedFiles = append(changedFiles, goSumPath)
 		}
 	}
 
 	if len(changedFiles) == 0 {
 		return nil, nil
 	}
-
 	slices.Sort(changedFiles)
-	commitID, err := sess.Commit(ctx, changedFiles, vcs.CommitOptions{
-		Message: layer.CommitMessage,
-	})
+
+	commitID, err := sess.Commit(ctx, changedFiles, vcs.CommitOptions{Message: message})
 	if err != nil {
-		return nil, fmt.Errorf("commit layer %d updates: %w", layer.Index, err)
+		return nil, fmt.Errorf("commit layer %d updates: %w", layer, err)
 	}
 	return &CommitRecord{
-		Layer:   layer.Index,
+		Layer:   layer,
 		ID:      commitID,
-		Message: layer.CommitMessage,
+		Message: message,
 		Files:   changedFiles,
 	}, nil
 }
 
-func moduleFile(modDir, name string) string {
-	if modDir == "" || modDir == "." {
-		return name
+func joinModulePath(modDir, file string) string {
+	dir := cmp.Or(path.Clean(modDir), ".")
+	if dir == "." {
+		return file
 	}
-	return path.Join(modDir, name)
+	return path.Join(dir, file)
 }

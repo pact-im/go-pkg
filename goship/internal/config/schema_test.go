@@ -93,6 +93,17 @@ func TestParse(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "umbrella repos map parses with consumer-only tag false",
+			input:   `{"repos": {"lib": {"dir": "../lib"}, "app": {"dir": "../app", "tag": false}}}`,
+			wantVCS: "auto",
+			wantWSMode: workspace.ModeAuto,
+		},
+		{
+			name:    "umbrella repo missing dir fails",
+			input:   `{"repos": {"lib": {}}}`,
+			wantErr: true,
+		},
+		{
 			name:    "malformed json fails",
 			input:   `{`,
 			wantErr: true,
