@@ -2,7 +2,10 @@ package apidiff
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
+
+	"golang.org/x/tools/txtar"
 
 	"go.pact.im/x/goship/internal/vcs/memvcs"
 	"go.pact.im/x/goship/internal/version"
@@ -96,44 +99,71 @@ func TestSuggestedBumpAndCheckCompatibility(t *testing.T) {
 
 func TestCompareViaMemVCS(t *testing.T) {
 	ctx := context.Background()
-	repo := memvcs.New(map[string][]byte{
-		"a/go.mod": []byte("module example.com/a\n\ngo 1.27.0\n"),
-		"a/a.go":   []byte("package a\n\nfunc Foo() int { return 1 }\n"),
-	})
-	rev1, err := repo.ResolveRev(ctx, "")
+	ar, err := txtar.ParseFile(filepath.Join("testdata", "base.txtar"))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("parse base fixture: %v", err)
 	}
-	repo.AddTag("a/v1.0.0", rev1.ID)
-
-	// Compatible addition: add Bar().
-	rev2 := repo.CommitFiles("add Bar", map[string][]byte{
-		"a/a.go": []byte("package a\n\nfunc Foo() int { return 1 }\nfunc Bar() string { return \"ok\" }\n"),
-	})
-
-	diff, err := Compare(ctx, repo, "a/v1.0.0", rev2, "a", []string{"a"})
-	if err != nil {
-		t.Fatalf("Compare compatible: %v", err)
-	}
-	if diff.HasIncompatible() || !diff.HasCompatible() {
-		t.Fatalf("expected compatible-only diff, got %+v", diff)
-	}
-	if got := diff.SuggestedBump("v1.0.0"); got != version.BumpMinor {
-		t.Fatalf("SuggestedBump = %q, want minor", got)
+	baseFiles := make(map[string][]byte, len(ar.Files))
+	for _, f := range ar.Files {
+		baseFiles[f.Name] = f.Data
 	}
 
-	// Incompatible change: change Foo() signature.
-	rev3 := repo.CommitFiles("break Foo", map[string][]byte{
-		"a/a.go": []byte("package a\n\nfunc Foo() string { return \"1\" }\n"),
-	})
-	diffBreak, err := Compare(ctx, repo, "a/v1.0.0", rev3, "a", []string{"a"})
-	if err != nil {
-		t.Fatalf("Compare breaking: %v", err)
+	tests := []struct {
+		name             string
+		update           map[string][]byte
+		wantCompatible   bool
+		wantIncompatible bool
+		wantBump         version.BumpKind
+	}{
+		{
+			name: "compatible addition",
+			update: map[string][]byte{
+				"a/a.go": []byte("package a\n\nfunc Foo() int { return 1 }\nfunc Bar() string { return \"ok\" }\n"),
+			},
+			wantCompatible: true,
+			wantBump:       version.BumpMinor,
+		},
+		{
+			name: "breaking signature change",
+			update: map[string][]byte{
+				"a/a.go": []byte("package a\n\nfunc Foo() string { return \"1\" }\n"),
+			},
+			wantIncompatible: true,
+			wantBump:         version.BumpMajor,
+		},
+		{
+			name: "internal implementation change",
+			update: map[string][]byte{
+				"a/a.go": []byte("package a\n\nfunc Foo() int { return 2 }\n"),
+			},
+			wantBump: version.BumpPatch,
+		},
 	}
-	if !diffBreak.HasIncompatible() {
-		t.Fatalf("expected incompatible diff, got %+v", diffBreak)
-	}
-	if got := diffBreak.SuggestedBump("v1.0.0"); got != version.BumpMajor {
-		t.Fatalf("SuggestedBump = %q, want major", got)
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := memvcs.New(baseFiles)
+			rev1, err := repo.ResolveRev(ctx, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			repo.AddTag("a/v1.0.0", rev1.ID)
+
+			rev2 := repo.CommitFiles(tc.name, tc.update)
+			diff, err := Compare(ctx, repo, "a/v1.0.0", rev2, "a", []string{"a"})
+			if err != nil {
+				t.Fatalf("Compare: %v", err)
+			}
+			if diff.HasCompatible() != tc.wantCompatible || diff.HasIncompatible() != tc.wantIncompatible {
+				t.Fatalf(
+					"diff compatible=%v incompatible=%v, want %v/%v (%+v)",
+					diff.HasCompatible(), diff.HasIncompatible(),
+					tc.wantCompatible, tc.wantIncompatible, diff,
+				)
+			}
+			if got := diff.SuggestedBump("v1.0.0"); got != tc.wantBump {
+				t.Fatalf("SuggestedBump = %q, want %q", got, tc.wantBump)
+			}
+		})
 	}
 }

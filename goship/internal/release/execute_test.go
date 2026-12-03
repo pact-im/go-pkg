@@ -2,8 +2,12 @@ package release_test
 
 import (
 	"context"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"golang.org/x/tools/txtar"
 
 	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/release"
@@ -12,18 +16,160 @@ import (
 	"go.pact.im/x/goship/internal/workspace"
 )
 
-func TestLayeredReleaseInMemory(t *testing.T) {
-	ctx := context.Background()
-	repo := memvcs.New(map[string][]byte{
-		"go.work":  []byte("go 1.27.0\n\nuse (\n\t./a\n\t./b\n\t./c\n)\n"),
-		"a/go.mod": []byte("module example.com/a\n\ngo 1.27.0\n"),
-		"a/a.go":   []byte("package a\n\nconst V = 1\n"),
-		"b/go.mod": []byte("module example.com/b\n\ngo 1.27.0\n\nrequire example.com/a v0.0.1\n"),
-		"b/b.go":   []byte("package b\n"),
-		"c/go.mod": []byte("module example.com/c\n\ngo 1.27.0\n\nrequire (\n\texample.com/a v0.0.1\n\texample.com/b v0.0.1\n)\n"),
-		"c/c.go":   []byte("package c\n"),
-	})
+func loadMemRepo(t *testing.T, fixture string) *memvcs.Repo {
+	t.Helper()
+	ar, err := txtar.ParseFile(filepath.Join("testdata", fixture))
+	if err != nil {
+		t.Fatalf("parse fixture %s: %v", fixture, err)
+	}
+	files := make(map[string][]byte, len(ar.Files))
+	for _, f := range ar.Files {
+		files[f.Name] = f.Data
+	}
+	return memvcs.New(files)
+}
 
+func TestExecute(t *testing.T) {
+	ctx := context.Background()
+	ws, err := workspace.New(workspace.ModeAuto, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type fileCheck struct {
+		path    string
+		contain []string
+		absent  []string
+	}
+
+	tests := []struct {
+		name           string
+		fixture        string
+		spec           string
+		filter         modgraph.FilterOptions
+		wantLayers     int
+		wantCommits    int
+		wantTags       []string
+		wantPostUpdate int
+		wantFiles      []fileCheck
+	}{
+		{
+			name:        "layered 3-module release",
+			fixture:     "layered.txtar",
+			spec:        "v0.1.0",
+			wantLayers:  3,
+			wantCommits: 2,
+			wantTags:    []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"},
+			wantFiles: []fileCheck{
+				{
+					path:    "c/go.mod",
+					contain: []string{"example.com/a v0.1.0", "example.com/b v0.1.0"},
+				},
+				{
+					path:    "c/go.sum",
+					contain: []string{"example.com/a v0.1.0 h1:", "example.com/b v0.1.0 h1:"},
+				},
+			},
+		},
+		{
+			name:    "excluded consumer post-updates preserve local replace",
+			fixture: "excluded_consumers.txtar",
+			spec:    "v0.1.0",
+			filter: modgraph.FilterOptions{
+				Exclude: []string{"**/tests", "ex"},
+			},
+			wantLayers:     2,
+			wantCommits:    2,
+			wantTags:       []string{"a/v0.1.0", "b/v0.1.0"},
+			wantPostUpdate: 2,
+			wantFiles: []fileCheck{
+				{
+					path: "b/tests/go.mod",
+					contain: []string{
+						"example.com/a v0.1.0",
+						"example.com/b v0.0.0-00010101000000-000000000000",
+					},
+				},
+				{
+					path:    "b/tests/go.sum",
+					contain: []string{"example.com/a v0.1.0 h1:"},
+					absent:  []string{"example.com/b v0.1.0"},
+				},
+				{
+					path:    "ex/go.mod",
+					contain: []string{"example.com/b v0.1.0"},
+				},
+				{
+					path:    "ex/go.sum",
+					contain: []string{"example.com/b v0.1.0 h1:"},
+				},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := loadMemRepo(t, tc.fixture)
+			spec, err := version.ParseSpec(tc.spec, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			plan, err := release.BuildPlan(ctx, release.PlanOptions{
+				VCS:       repo,
+				Workspace: ws,
+				Spec:      spec,
+				Filter:    tc.filter,
+			})
+			if err != nil {
+				t.Fatalf("BuildPlan: %v", err)
+			}
+			if len(plan.Layers) != tc.wantLayers ||
+				plan.TotalCommits != tc.wantCommits ||
+				plan.TotalTags != len(tc.wantTags) ||
+				len(plan.PostUpdates) != tc.wantPostUpdate {
+				t.Fatalf(
+					"plan layers=%d commits=%d tags=%d postUpdates=%d, want %d/%d/%d/%d",
+					len(plan.Layers), plan.TotalCommits, plan.TotalTags, len(plan.PostUpdates),
+					tc.wantLayers, tc.wantCommits, len(tc.wantTags), tc.wantPostUpdate,
+				)
+			}
+
+			res, err := release.Execute(ctx, plan, release.ExecuteOptions{VCS: repo})
+			if err != nil {
+				t.Fatalf("Execute: %v", err)
+			}
+			if len(res.Commits) != tc.wantCommits || res.Publish.PushHint == "" {
+				t.Fatalf("result commits=%d pushHint=%q", len(res.Commits), res.Publish.PushHint)
+			}
+			if !slices.Equal(res.Publish.Tags, tc.wantTags) {
+				t.Fatalf("tags = %v, want %v", res.Publish.Tags, tc.wantTags)
+			}
+
+			for _, fc := range tc.wantFiles {
+				data, err := repo.ReadFile(ctx, res.Publish.FinalID, fc.path)
+				if err != nil {
+					t.Fatalf("ReadFile %s: %v", fc.path, err)
+				}
+				content := string(data)
+				for _, sub := range fc.contain {
+					if !strings.Contains(content, sub) {
+						t.Errorf("%s missing %q:\n%s", fc.path, sub, content)
+					}
+				}
+				for _, sub := range fc.absent {
+					if strings.Contains(content, sub) {
+						t.Errorf("%s unexpectedly contains %q:\n%s", fc.path, sub, content)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestExecuteDuplicateTagAndChangedOnly(t *testing.T) {
+	ctx := context.Background()
+	repo := loadMemRepo(t, "layered.txtar")
 	ws, err := workspace.New(workspace.ModeAuto, "")
 	if err != nil {
 		t.Fatal(err)
@@ -41,36 +187,8 @@ func TestLayeredReleaseInMemory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildPlan: %v", err)
 	}
-	if len(plan.Layers) != 3 || plan.TotalCommits != 2 || plan.TotalTags != 3 {
-		t.Fatalf("plan layers=%d commits=%d tags=%d, want 3/2/3", len(plan.Layers), plan.TotalCommits, plan.TotalTags)
-	}
-
-	res, err := release.Execute(ctx, plan, release.ExecuteOptions{VCS: repo})
-	if err != nil {
+	if _, err := release.Execute(ctx, plan, release.ExecuteOptions{VCS: repo}); err != nil {
 		t.Fatalf("Execute: %v", err)
-	}
-	if len(res.Commits) != 2 || len(res.Publish.Tags) != 3 || res.Publish.PushHint == "" {
-		t.Fatalf("result = %+v", res)
-	}
-
-	cMod, err := repo.ReadFile(ctx, res.Publish.FinalID, "c/go.mod")
-	if err != nil {
-		t.Fatalf("ReadFile c/go.mod: %v", err)
-	}
-	for _, want := range []string{"example.com/a v0.1.0", "example.com/b v0.1.0"} {
-		if !strings.Contains(string(cMod), want) {
-			t.Fatalf("c/go.mod missing %q:\n%s", want, cMod)
-		}
-	}
-
-	cSum, err := repo.ReadFile(ctx, res.Publish.FinalID, "c/go.sum")
-	if err != nil {
-		t.Fatalf("ReadFile c/go.sum: %v", err)
-	}
-	for _, want := range []string{"example.com/a v0.1.0 h1:", "example.com/b v0.1.0 h1:"} {
-		if !strings.Contains(string(cSum), want) {
-			t.Fatalf("c/go.sum missing %q:\n%s", want, cSum)
-		}
 	}
 
 	if _, err := release.BuildPlan(ctx, release.PlanOptions{
@@ -103,94 +221,5 @@ func TestLayeredReleaseInMemory(t *testing.T) {
 	}
 	if changedPlan.Layers[0].Modules[0].Tag != "b/v0.1.1" || changedPlan.Layers[1].Modules[0].Tag != "c/v0.1.1" {
 		t.Fatalf("unexpected changed tags: %+v", changedPlan.Layers)
-	}
-}
-
-func TestExcludedConsumerPostUpdates(t *testing.T) {
-	ctx := context.Background()
-	repo := memvcs.New(map[string][]byte{
-		"go.work": []byte("go 1.27.0\n\nuse (\n\t./a\n\t./b\n\t./b/tests\n\t./ex\n)\n"),
-		"a/go.mod": []byte("module example.com/a\n\ngo 1.27.0\n"),
-		"a/a.go":   []byte("package a\n"),
-		"b/go.mod": []byte("module example.com/b\n\ngo 1.27.0\n\nrequire example.com/a v0.0.1\n"),
-		"b/b.go":   []byte("package b\n"),
-		"b/tests/go.mod": []byte(
-			"module example.com/b/tests\n\ngo 1.27.0\n\n" +
-				"replace example.com/b => ../\n\n" +
-				"require (\n\texample.com/b v0.0.0-00010101000000-000000000000\n\texample.com/a v0.0.1 // indirect\n)\n",
-		),
-		"b/tests/b_test.go": []byte("package b_test\n"),
-		"ex/go.mod":         []byte("module example.com/ex\n\ngo 1.27.0\n\nrequire example.com/b v0.0.1\n"),
-		"ex/main.go":        []byte("package main\n"),
-	})
-
-	ws, err := workspace.New(workspace.ModeAuto, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	spec, err := version.ParseSpec("v0.1.0", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	plan, err := release.BuildPlan(ctx, release.PlanOptions{
-		VCS:       repo,
-		Workspace: ws,
-		Spec:      spec,
-		Filter: modgraph.FilterOptions{
-			Exclude: []string{"**/tests", "ex"},
-		},
-	})
-	if err != nil {
-		t.Fatalf("BuildPlan: %v", err)
-	}
-	if plan.TotalTags != 2 || len(plan.PostUpdates) != 2 || plan.TotalCommits != 2 {
-		t.Fatalf("plan tags=%d postUpdates=%d commits=%d, want 2/2/2", plan.TotalTags, len(plan.PostUpdates), plan.TotalCommits)
-	}
-
-	res, err := release.Execute(ctx, plan, release.ExecuteOptions{VCS: repo})
-	if err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-	if len(res.Publish.Tags) != 2 || len(res.Commits) != 2 {
-		t.Fatalf("tags=%v commits=%d, want 2 tags and 2 commits", res.Publish.Tags, len(res.Commits))
-	}
-
-	testsMod, err := repo.ReadFile(ctx, res.Publish.FinalID, "b/tests/go.mod")
-	if err != nil {
-		t.Fatalf("ReadFile b/tests/go.mod: %v", err)
-	}
-	if !strings.Contains(string(testsMod), "example.com/a v0.1.0") {
-		t.Fatalf("b/tests/go.mod missing bumped a:\n%s", testsMod)
-	}
-	if !strings.Contains(string(testsMod), "example.com/b v0.0.0-00010101000000-000000000000") {
-		t.Fatalf("b/tests/go.mod should preserve locally replaced b:\n%s", testsMod)
-	}
-
-	testsSum, err := repo.ReadFile(ctx, res.Publish.FinalID, "b/tests/go.sum")
-	if err != nil {
-		t.Fatalf("ReadFile b/tests/go.sum: %v", err)
-	}
-	if !strings.Contains(string(testsSum), "example.com/a v0.1.0 h1:") {
-		t.Fatalf("b/tests/go.sum missing a checksum:\n%s", testsSum)
-	}
-	if strings.Contains(string(testsSum), "example.com/b v0.1.0") {
-		t.Fatalf("b/tests/go.sum should not contain locally replaced b:\n%s", testsSum)
-	}
-
-	exMod, err := repo.ReadFile(ctx, res.Publish.FinalID, "ex/go.mod")
-	if err != nil {
-		t.Fatalf("ReadFile ex/go.mod: %v", err)
-	}
-	if !strings.Contains(string(exMod), "example.com/b v0.1.0") {
-		t.Fatalf("ex/go.mod missing final-layer dep b:\n%s", exMod)
-	}
-
-	exSum, err := repo.ReadFile(ctx, res.Publish.FinalID, "ex/go.sum")
-	if err != nil {
-		t.Fatalf("ReadFile ex/go.sum: %v", err)
-	}
-	if !strings.Contains(string(exSum), "example.com/b v0.1.0 h1:") {
-		t.Fatalf("ex/go.sum missing final-layer dep b checksum:\n%s", exSum)
 	}
 }

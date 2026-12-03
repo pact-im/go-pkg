@@ -2,24 +2,25 @@ package workspace
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"testing"
+
+	"golang.org/x/tools/txtar"
 
 	"go.pact.im/x/goship/internal/vcs/memvcs"
 )
 
 func TestLoadModes(t *testing.T) {
-	mv := memvcs.New(map[string][]byte{
-		"go.work":       []byte("go 1.27.0\nuse (\n\t./a\n\t./_tools\n\t./sub/tests\n)\n"),
-		"a/go.mod":      []byte("module example.com/a\ngo 1.27.0\n"),
-		"_tools/go.mod": []byte("module example.com/_tools\ngo 1.27.0\n"),
-		"sub/tests/go.mod": []byte(
-			"module example.com/sub/tests\n" +
-				"go 1.27.0\n" +
-				"require example.com/a v0.0.0-00010101000000-000000000000\n",
-		),
-		"vendor/x/go.mod": []byte("module example.com/vendor/x\ngo 1.27.0\n"),
-	})
+	ar, err := txtar.ParseFile(filepath.Join("testdata", "modes.txtar"))
+	if err != nil {
+		t.Fatalf("parse fixture: %v", err)
+	}
+	files := make(map[string][]byte, len(ar.Files))
+	for _, f := range ar.Files {
+		files[f.Name] = f.Data
+	}
+	mv := memvcs.New(files)
 
 	wantAll := []string{
 		"example.com/_tools",

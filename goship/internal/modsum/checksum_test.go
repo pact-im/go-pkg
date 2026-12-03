@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/mod/module"
 	modzip "golang.org/x/mod/zip"
+	"golang.org/x/tools/txtar"
 
 	"go.pact.im/x/goship/internal/vcs"
 )
@@ -141,27 +142,22 @@ func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
 		t.Skip("git not found in PATH")
 	}
 
-	dir := t.TempDir()
-	files := map[string]string{
-		"LICENSE":      "MIT License\n",
-		"sub/go.mod":   "module example.com/sub\n\ngo 1.27.0\n",
-		"sub/sub.go":   "package sub\n\nfunc Value() int { return 1 }\n",
-		"own/LICENSE":  "Apache-2.0\n",
-		"own/go.mod":   "module example.com/own\n\ngo 1.27.0\n",
-		"own/own.go":   "package own\n",
-		"sub/n/go.mod": "module example.com/sub/n\n\ngo 1.27.0\n",
-		"sub/n/n.go":   "package n\n",
+	ar, err := txtar.ParseFile(filepath.Join("testdata", "repo.txtar"))
+	if err != nil {
+		t.Fatalf("parse fixture: %v", err)
 	}
-	var tracked []vcs.FileEntry
-	for rel, content := range files {
-		dst := filepath.Join(dir, filepath.FromSlash(rel))
+
+	dir := t.TempDir()
+	tracked := make([]vcs.FileEntry, 0, len(ar.Files))
+	for _, f := range ar.Files {
+		dst := filepath.Join(dir, filepath.FromSlash(f.Name))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(dst, []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(dst, f.Data, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		tracked = append(tracked, vcs.FileEntry{Path: rel, Mode: 0o644})
+		tracked = append(tracked, vcs.FileEntry{Path: f.Name, Mode: 0o644})
 	}
 
 	run := func(args ...string) {

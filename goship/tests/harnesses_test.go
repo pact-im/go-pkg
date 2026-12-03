@@ -2,12 +2,12 @@ package tests
 
 import (
 	"context"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"golang.org/x/tools/txtar"
 
 	"go.pact.im/x/goship/internal/vcs"
 	"go.pact.im/x/goship/internal/vcs/fossilvcs"
@@ -33,28 +33,12 @@ func allHarnesses() []vcsHarness {
 
 func seedWorkspace(t *testing.T, dstDir string) {
 	t.Helper()
-	srcRoot := filepath.Join("testdata", "workspace")
-	err := filepath.WalkDir(srcRoot, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		rel, err := filepath.Rel(srcRoot, path)
-		if err != nil {
-			return err
-		}
-		rel = strings.TrimSuffix(rel, ".txt")
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		writeFile(t, filepath.Join(dstDir, rel), string(data))
-		return nil
-	})
+	ar, err := txtar.ParseFile(filepath.Join("testdata", "workspace.txtar"))
 	if err != nil {
-		t.Fatalf("copy testdata/workspace: %v", err)
+		t.Fatalf("parse testdata/workspace.txtar: %v", err)
+	}
+	for _, f := range ar.Files {
+		writeFile(t, filepath.Join(dstDir, filepath.FromSlash(f.Name)), string(f.Data))
 	}
 }
 
