@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.pact.im/x/logs"
+
 	"go.pact.im/x/traces"
 	"go.pact.im/x/traces/slogtraces"
 )
