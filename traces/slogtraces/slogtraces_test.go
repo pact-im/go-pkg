@@ -6,11 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"go.pact.im/x/logs"
 	"go.pact.im/x/traces"
 	"go.pact.im/x/traces/slogtraces"
 )
 
-func TestWrapHandler(t *testing.T) {
+func TestHooks(t *testing.T) {
 	sampled := traces.SpanRef{
 		TraceID: traces.TraceID{15: 1},
 		SpanID:  traces.SpanID{7: 2},
@@ -60,7 +61,7 @@ func TestWrapHandler(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			h := slogtraces.WrapHandler(slog.NewTextHandler(&buf, nil), tt.key)
+			h := logs.Wrap(slog.NewTextHandler(&buf, nil), slogtraces.Hooks(tt.key))
 			logger := slog.New(h)
 
 			ctx := t.Context()

@@ -18,10 +18,11 @@ import (
 func main() {
 	ctx := context.Background()
 
-	logger := logs.New(slogtraces.WrapHandler(
+	logHandler := logs.Wrap(
 		slog.NewJSONHandler(os.Stderr, nil),
-		"trace",
-	))
+		slogtraces.Hooks("trace"),
+	)
+	logger := logs.New(logHandler)
 
 	cfg := Config{
 		HTTPAddress: ":8080",

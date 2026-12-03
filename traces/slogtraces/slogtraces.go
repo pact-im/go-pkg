@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 
+	"go.pact.im/x/logs"
 	"go.pact.im/x/traces"
 )
 
@@ -43,38 +44,21 @@ func Attr(key string, ref traces.SpanRef) slog.Attr {
 	}
 }
 
-type handler struct {
-	next slog.Handler
-	key  string
-}
-
-// WrapHandler wraps h so that every log record emitted with a context carrying
-// a valid [traces.SpanRef] (via [traces.NewContext]) includes [Attr] for that
-// span reference under key.
+// Hooks returns [logs.Hooks] for [logs.Wrap] that attach [Attr] under key to
+// every log record emitted with a context carrying a valid [traces.SpanRef]
+// (via [traces.NewContext]).
 //
 // If key is non-empty, fields are nested under a group with that key (for
 // example "trace"). If key is empty, trace_id, span_id, and trace_flags are
 // added as top-level attributes.
-func WrapHandler(h slog.Handler, key string) slog.Handler {
-	return &handler{next: h, key: key}
-}
-
-func (h *handler) Enabled(ctx context.Context, level slog.Level) bool {
-	return h.next.Enabled(ctx, level)
-}
-
-func (h *handler) Handle(ctx context.Context, r slog.Record) error {
-	if ref := traces.FromContext(ctx); ref.IsValid() {
-		r = r.Clone()
-		r.AddAttrs(Attr(h.key, ref))
+func Hooks(key string) logs.Hooks {
+	return logs.Hooks{
+		Handle: func(ctx context.Context, r slog.Record, next slog.Handler) error {
+			if ref := traces.FromContext(ctx); ref.IsValid() {
+				r = r.Clone()
+				r.AddAttrs(Attr(key, ref))
+			}
+			return next.Handle(ctx, r)
+		},
 	}
-	return h.next.Handle(ctx, r)
-}
-
-func (h *handler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return &handler{next: h.next.WithAttrs(attrs), key: h.key}
-}
-
-func (h *handler) WithGroup(name string) slog.Handler {
-	return &handler{next: h.next.WithGroup(name), key: h.key}
 }
