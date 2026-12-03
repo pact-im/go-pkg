@@ -2,8 +2,10 @@ package release
 
 import (
 	"context"
+	"path"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 
 	"go.pact.im/x/goship/internal/apidiff"
@@ -67,20 +69,35 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 	results := make([]ModuleChange, len(kept))
 	errs := make([]error, len(kept))
 
+	needDiff := false
+	for i, m := range kept {
+		lt, lv := version.LatestTag(tags, m.Path, m.Dir)
+		results[i] = ModuleChange{
+			LatestTag: lt,
+			LatestVer: lv,
+			Changed:   true,
+		}
+		if lt != "" {
+			needDiff = true
+		}
+	}
+
+	var allModDirs map[string]bool
+	if needDiff {
+		allModDirs, err = listModuleDirs(ctx, opts.VCS, rev.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	diffCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	sem := make(chan struct{}, min(max(runtime.GOMAXPROCS(0), 1), 8))
 	var wg sync.WaitGroup
 	for i, m := range kept {
-		lt, lv := version.LatestTag(tags, m.Dir)
-		ch := ModuleChange{
-			LatestTag: lt,
-			LatestVer: lv,
-			Changed:   true,
-		}
-		if lt == "" {
-			results[i] = ch
+		ch := results[i]
+		if ch.LatestTag == "" {
 			continue
 		}
 		wg.Go(func() {
@@ -96,6 +113,7 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 				cancel()
 				return
 			}
+			files = filterModuleFiles(m.Dir, files, allModDirs)
 			ch.ChangedFiles = len(files)
 			ch.Changed = ch.ChangedFiles > 0
 			results[i] = ch
@@ -253,11 +271,61 @@ func changeFor(snap *Snapshot, m *modgraph.Module) ModuleChange {
 			return ch
 		}
 	}
-	lt, lv := version.LatestTag(snap.Tags, m.Dir)
+	lt, lv := version.LatestTag(snap.Tags, m.Path, m.Dir)
 	return ModuleChange{
 		LatestTag: lt,
 		LatestVer: lv,
 		Changed:   lt == "",
+	}
+}
+
+func listModuleDirs(ctx context.Context, v vcs.VCS, rev string) (map[string]bool, error) {
+	entries, err := v.ListFiles(ctx, rev, "")
+	if err != nil {
+		return nil, err
+	}
+	dirs := make(map[string]bool)
+	for _, entry := range entries {
+		clean := path.Clean(strings.TrimPrefix(entry.Path, "./"))
+		if path.Base(clean) == "go.mod" {
+			dirs[path.Dir(clean)] = true
+		}
+	}
+	return dirs, nil
+}
+
+// filterModuleFiles excludes changed files that reside inside a nested go.mod
+// subtree below modDir, matching Go’s module boundary rules.
+func filterModuleFiles(modDir string, files []string, allModDirs map[string]bool) []string {
+	if len(files) == 0 || len(allModDirs) == 0 {
+		return files
+	}
+	modDir = path.Clean(strings.TrimPrefix(modDir, "./"))
+	if modDir == "" {
+		modDir = "."
+	}
+	kept := make([]string, 0, len(files))
+	for _, f := range files {
+		clean := path.Clean(strings.TrimPrefix(f, "./"))
+		if isInNestedModule(modDir, clean, allModDirs) {
+			continue
+		}
+		kept = append(kept, f)
+	}
+	return kept
+}
+
+func isInNestedModule(modDir, filePath string, allModDirs map[string]bool) bool {
+	for d := path.Dir(filePath); ; d = path.Dir(d) {
+		if d == modDir {
+			return false
+		}
+		if allModDirs[d] {
+			return true
+		}
+		if d == "." || d == "/" {
+			return false
+		}
 	}
 }
 

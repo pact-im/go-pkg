@@ -1,0 +1,42 @@
+-- go.work --
+go 1.27.0
+
+use (
+	.
+	./v2
+	./consumer
+)
+-- go.mod --
+module example.com/foo
+
+go 1.27.0
+-- foo.go --
+package foo
+
+func V1() int { return 1 }
+-- v2/go.mod --
+module example.com/foo/v2
+
+go 1.27.0
+-- v2/foo.go --
+package foo
+
+func V2() int { return 2 }
+-- consumer/go.mod --
+module example.com/consumer
+
+go 1.27.0
+
+require (
+	example.com/foo v0.0.0
+	example.com/foo/v2 v2.0.0
+)
+-- consumer/consumer.go --
+package consumer
+
+import (
+	foov1 "example.com/foo"
+	foov2 "example.com/foo/v2"
+)
+
+func Sum() int { return foov1.V1() + foov2.V2() }

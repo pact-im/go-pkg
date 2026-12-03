@@ -56,7 +56,10 @@ func ParseSpec(raw string) (Spec, error) {
 		if !semver.IsValid(raw) {
 			return Spec{}, fmt.Errorf("invalid version %q (expected canonical semver like v0.1.0)", raw)
 		}
-		if canonical := semver.Canonical(raw); canonical != raw && semver.Build(raw) == "" {
+		if err := rejectBuildMetadata(raw); err != nil {
+			return Spec{}, err
+		}
+		if canonical := semver.Canonical(raw); canonical != raw {
 			return Spec{}, fmt.Errorf("version %q is not canonical (use %q)", raw, canonical)
 		}
 		return Spec{Explicit: raw}, nil
@@ -107,41 +110,75 @@ func ParseOverrides(args []string) (overrides map[string]Spec, targets []string,
 	return overrides, targets, nil
 }
 
-// TagFor returns the canonical VCS tag for a module at repo-relative slash dir
-// and semantic version ver.
-func TagFor(modDir, ver string) string {
+// TagPrefix returns the VCS tag directory prefix for a module according to Go’s
+// module version tagging rules. For a major-version subdirectory (e.g. dir "v2"
+// for "example.com/foo/v2" or "bar/v2" for "example.com/foo/bar/v2"), the
+// trailing major-version segment is stripped from the tag prefix.
+func TagPrefix(modPath, modDir string) string {
 	dir := path.Clean(strings.TrimPrefix(modDir, "./"))
 	if dir == "" || dir == "." {
-		return ver
+		return ""
 	}
-	return path.Join(dir, ver)
+	if _, pathMajor, ok := module.SplitPathVersion(modPath); ok && strings.HasPrefix(pathMajor, "/v") {
+		majorSeg := strings.TrimPrefix(pathMajor, "/")
+		if dir == majorSeg {
+			return ""
+		}
+		if trimmed, found := strings.CutSuffix(dir, "/"+majorSeg); found {
+			return trimmed
+		}
+	}
+	return dir
 }
 
-// ParseTag extracts the semver from tag if it belongs to the module at modDir.
-func ParseTag(modDir, tag string) (string, bool) {
-	dir := path.Clean(strings.TrimPrefix(modDir, "./"))
-	if dir == "" || dir == "." {
-		if strings.Contains(tag, "/") || !semver.IsValid(tag) {
+// TagFor returns the canonical VCS tag for a module at (modPath, modDir) and
+// semantic version ver.
+func TagFor(modPath, modDir, ver string) string {
+	prefix := TagPrefix(modPath, modDir)
+	if prefix == "" {
+		return ver
+	}
+	return path.Join(prefix, ver)
+}
+
+// ParseTag extracts the canonical semver from tag if it belongs to the module
+// at (modPath, modDir) and matches its major version path suffix.
+func ParseTag(modPath, modDir, tag string) (string, bool) {
+	prefix := TagPrefix(modPath, modDir)
+	var ver string
+	if prefix == "" {
+		if strings.Contains(tag, "/") {
 			return "", false
 		}
-		return tag, true
+		ver = tag
+	} else {
+		p := prefix + "/"
+		if !strings.HasPrefix(tag, p) {
+			return "", false
+		}
+		ver = strings.TrimPrefix(tag, p)
+		if strings.Contains(ver, "/") {
+			return "", false
+		}
 	}
-	prefix := dir + "/"
-	if !strings.HasPrefix(tag, prefix) {
+	if !semver.IsValid(ver) || semver.Build(ver) != "" || semver.Canonical(ver) != ver {
 		return "", false
 	}
-	ver := strings.TrimPrefix(tag, prefix)
-	if strings.Contains(ver, "/") || !semver.IsValid(ver) {
+	_, pathMajor, ok := module.SplitPathVersion(modPath)
+	if !ok {
+		return "", false
+	}
+	if err := module.CheckPathMajor(ver, pathMajor); err != nil {
 		return "", false
 	}
 	return ver, true
 }
 
-// LatestTag finds the highest valid semantic version among tags for modDir.
+// LatestTag finds the highest valid semantic version among tags for (modPath, modDir).
 // It returns empty strings if no matching semver tag exists.
-func LatestTag(tags []string, modDir string) (tag, ver string) {
+func LatestTag(tags []string, modPath, modDir string) (tag, ver string) {
 	for _, t := range tags {
-		v, ok := ParseTag(modDir, t)
+		v, ok := ParseTag(modPath, modDir, t)
 		if !ok {
 			continue
 		}
@@ -169,10 +206,17 @@ func Resolve(modPath, modDir, latest string, spec Spec, overrides map[string]Spe
 	effective := ResolveSpec(modPath, modDir, spec, overrides)
 	target := effective.Explicit
 	if target == "" {
-		var err error
-		target, err = Bump(latest, effective.Bump, effective.Prerelease)
-		if err != nil {
-			return "", err
+		if latest == "" {
+			if initVer, ok := initialMajorVersion(modPath, effective.Bump, effective.Prerelease); ok {
+				target = initVer
+			}
+		}
+		if target == "" {
+			var err error
+			target, err = Bump(latest, effective.Bump, effective.Prerelease)
+			if err != nil {
+				return "", err
+			}
 		}
 	}
 
@@ -180,6 +224,23 @@ func Resolve(modPath, modDir, latest string, spec Spec, overrides map[string]Spe
 		return "", err
 	}
 	return target, nil
+}
+
+func initialMajorVersion(modPath string, kind BumpKind, pre string) (string, bool) {
+	switch kind {
+	case BumpPatch, BumpMinor, BumpMajor:
+	default:
+		return "", false
+	}
+	_, pathMajor, ok := module.SplitPathVersion(modPath)
+	if !ok || !strings.HasPrefix(pathMajor, "/v") {
+		return "", false
+	}
+	ver := strings.TrimPrefix(pathMajor, "/") + ".0.0"
+	if pre != "" {
+		ver += "-" + formatInitialPre(pre)
+	}
+	return ver, true
 }
 
 // Bump increments a semantic version by kind. If latest is empty, patch/minor/major
@@ -316,8 +377,25 @@ func splitPreNumber(pre string) (label string, num int, ok bool) {
 // ValidateModuleVersion checks that ver is valid for modPath according to Go’s
 // module path and major-version suffix rules.
 func ValidateModuleVersion(modPath, ver string) error {
+	if err := rejectBuildMetadata(ver); err != nil {
+		return fmt.Errorf("module %s: %w", modPath, err)
+	}
 	if err := module.Check(modPath, ver); err != nil {
 		return fmt.Errorf("module %s version %s: %w", modPath, ver, err)
 	}
 	return nil
+}
+
+func rejectBuildMetadata(ver string) error {
+	build := semver.Build(ver)
+	if build == "" {
+		return nil
+	}
+	if build == "+incompatible" {
+		return fmt.Errorf(
+			"version %q: +incompatible is not valid for Go modules with a go.mod file (use a /vN module path suffix instead)",
+			ver,
+		)
+	}
+	return fmt.Errorf("version %q: build metadata %q is not valid in Go module versions", ver, build)
 }

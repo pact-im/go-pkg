@@ -62,6 +62,16 @@ func TestParseSpec(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "incompatible suffix fails",
+			raw:     "v2.0.0+incompatible",
+			wantErr: true,
+		},
+		{
+			name:    "build metadata fails",
+			raw:     "v1.0.0+meta",
+			wantErr: true,
+		},
+		{
 			name:    "non-canonical fails",
 			raw:     "v0.2",
 			wantErr: true,
@@ -248,15 +258,22 @@ func TestBump(t *testing.T) {
 func TestLatestTagAndTagFor(t *testing.T) {
 	tags := []string{
 		"v0.1.0",
-		"v0.2.0",
+		"v1.2.0",
+		"v1.3.0+incompatible",
+		"v2.0.0",
+		"v2.1.0",
+		"v3.0.0",
 		"clock/v0.0.9",
 		"clock/v0.0.24",
+		"clock/v2.0.0",
+		"clock/v2.1.0",
 		"clock/sub/v0.1.0",
 		"not-a-semver",
 	}
 
 	tests := []struct {
 		name      string
+		modPath   string
 		modDir    string
 		wantTag   string
 		wantVer   string
@@ -264,15 +281,44 @@ func TestLatestTagAndTagFor(t *testing.T) {
 		wantFor   string
 	}{
 		{
-			name:      "root module",
+			name:      "root v1 ignores v2+ and +incompatible",
+			modPath:   "example.com/foo",
 			modDir:    ".",
-			wantTag:   "v0.2.0",
-			wantVer:   "v0.2.0",
-			tagForVer: "v1.0.0",
-			wantFor:   "v1.0.0",
+			wantTag:   "v1.2.0",
+			wantVer:   "v1.2.0",
+			tagForVer: "v1.3.0",
+			wantFor:   "v1.3.0",
 		},
 		{
-			name:      "submodule",
+			name:      "root v2 subdir uses root tag prefix",
+			modPath:   "example.com/foo/v2",
+			modDir:    "v2",
+			wantTag:   "v2.1.0",
+			wantVer:   "v2.1.0",
+			tagForVer: "v2.2.0",
+			wantFor:   "v2.2.0",
+		},
+		{
+			name:      "root v2 major branch uses root tag prefix",
+			modPath:   "example.com/foo/v2",
+			modDir:    ".",
+			wantTag:   "v2.1.0",
+			wantVer:   "v2.1.0",
+			tagForVer: "v2.2.0",
+			wantFor:   "v2.2.0",
+		},
+		{
+			name:      "root v3 subdir matches only v3",
+			modPath:   "example.com/foo/v3",
+			modDir:    "v3",
+			wantTag:   "v3.0.0",
+			wantVer:   "v3.0.0",
+			tagForVer: "v3.1.0",
+			wantFor:   "v3.1.0",
+		},
+		{
+			name:      "submodule v0 ignores v2 tags",
+			modPath:   "example.com/foo/clock",
 			modDir:    "clock",
 			wantTag:   "clock/v0.0.24",
 			wantVer:   "v0.0.24",
@@ -280,7 +326,17 @@ func TestLatestTagAndTagFor(t *testing.T) {
 			wantFor:   "clock/v1.0.0",
 		},
 		{
+			name:      "submodule v2 subdir strips trailing v2",
+			modPath:   "example.com/foo/clock/v2",
+			modDir:    "clock/v2",
+			wantTag:   "clock/v2.1.0",
+			wantVer:   "v2.1.0",
+			tagForVer: "v2.2.0",
+			wantFor:   "clock/v2.2.0",
+		},
+		{
 			name:      "unreleased submodule",
+			modPath:   "example.com/foo/traces",
 			modDir:    "traces",
 			wantTag:   "",
 			wantVer:   "",
@@ -291,12 +347,12 @@ func TestLatestTagAndTagFor(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			gotTag, gotVer := LatestTag(tags, tc.modDir)
+			gotTag, gotVer := LatestTag(tags, tc.modPath, tc.modDir)
 			if gotTag != tc.wantTag || gotVer != tc.wantVer {
-				t.Fatalf("LatestTag(%q) = (%q, %q), want (%q, %q)", tc.modDir, gotTag, gotVer, tc.wantTag, tc.wantVer)
+				t.Fatalf("LatestTag(%q, %q) = (%q, %q), want (%q, %q)", tc.modPath, tc.modDir, gotTag, gotVer, tc.wantTag, tc.wantVer)
 			}
-			if got := TagFor(tc.modDir, tc.tagForVer); got != tc.wantFor {
-				t.Fatalf("TagFor(%q, %q) = %q, want %q", tc.modDir, tc.tagForVer, got, tc.wantFor)
+			if got := TagFor(tc.modPath, tc.modDir, tc.tagForVer); got != tc.wantFor {
+				t.Fatalf("TagFor(%q, %q, %q) = %q, want %q", tc.modPath, tc.modDir, tc.tagForVer, got, tc.wantFor)
 			}
 		})
 	}
@@ -328,6 +384,30 @@ func TestResolve(t *testing.T) {
 			latest:  "v2.0.0",
 			spec:    Spec{Bump: BumpMinor},
 			want:    "v2.1.0",
+		},
+		{
+			name:    "unreleased v2 starts at v2.0.0",
+			modPath: "example.com/foo/v2",
+			modDir:  "v2",
+			latest:  "",
+			spec:    Spec{Bump: BumpPatch},
+			want:    "v2.0.0",
+		},
+		{
+			name:    "unreleased v3 with prerelease starts at v3.0.0-rc.1",
+			modPath: "example.com/foo/v3",
+			modDir:  "v3",
+			latest:  "",
+			spec:    Spec{Bump: BumpPatch, Prerelease: "rc"},
+			want:    "v3.0.0-rc.1",
+		},
+		{
+			name:    "incompatible explicit version rejected",
+			modPath: "example.com/foo",
+			modDir:  ".",
+			latest:  "v1.0.0",
+			spec:    Spec{Explicit: "v2.0.0+incompatible"},
+			wantErr: true,
 		},
 		{
 			name:      "explicit override takes precedence",

@@ -198,6 +198,7 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 	for _, m := range graph.Modules() {
 		ch := changeFor(snap, m)
 		modSpec := version.ResolveSpec(m.Path, m.Dir, opts.Spec, opts.Overrides)
+		autoMajor := false
 		if modSpec.Bump == version.BumpAuto {
 			switch {
 			case ch.LatestVer != "" && semver.Prerelease(ch.LatestVer) != "":
@@ -208,15 +209,22 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 				}
 			case ch.APIDiff != nil:
 				modSpec.Bump = ch.APIDiff.SuggestedBump(ch.LatestVer)
+				autoMajor = modSpec.Bump == version.BumpMajor && ch.LatestVer != ""
 			default:
 				modSpec.Bump = version.BumpPatch
 			}
 		}
 		ver, err := version.Resolve(m.Path, m.Dir, ch.LatestVer, modSpec, nil)
 		if err != nil {
+			if autoMajor {
+				return nil, fmt.Errorf(
+					"module %s has incompatible API changes since %s requiring a major bump (create a /vN module or pass an explicit override): %w",
+					m.Path, ch.LatestVer, err,
+				)
+			}
 			return nil, err
 		}
-		tag := version.TagFor(m.Dir, ver)
+		tag := version.TagFor(m.Path, m.Dir, ver)
 		if existingTags[tag] {
 			if !opts.SkipExisting {
 				return nil, fmt.Errorf("tag %q already exists for module %s", tag, m.Path)

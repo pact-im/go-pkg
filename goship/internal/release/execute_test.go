@@ -217,3 +217,74 @@ func TestExecuteDuplicateTagAndChangedOnly(t *testing.T) {
 		t.Fatalf("unexpected changed tags: %+v", changedPlan.Layers)
 	}
 }
+
+func TestMultiMajorSimultaneousRelease(t *testing.T) {
+	ctx := context.Background()
+	repo := loadMemRepo(t, "multimajor.txtar")
+	ws := &workspace.AutoLoader{}
+
+	// 1. Initial release with patch starts root at v0.0.1, v2/ at v2.0.0 (tagged
+	// at root as "v2.0.0"), and consumer at v0.0.1.
+	patchSpec, err := version.ParseSpec("patch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan1, err := release.BuildPlan(ctx, release.PlanOptions{
+		VCS:       repo,
+		Workspace: ws,
+		Spec:      patchSpec,
+	})
+	if err != nil {
+		t.Fatalf("BuildPlan initial: %v", err)
+	}
+	res1, err := release.Execute(ctx, plan1, release.ExecuteOptions{VCS: repo})
+	if err != nil {
+		t.Fatalf("Execute initial: %v", err)
+	}
+	wantTags := []string{"consumer/v0.0.1", "v0.0.1", "v2.0.0"}
+	gotTags := slices.Clone(res1.Publish.Tags)
+	slices.Sort(gotTags)
+	if !slices.Equal(gotTags, wantTags) {
+		t.Fatalf("initial tags = %v, want %v", gotTags, wantTags)
+	}
+
+	// 2. Edit only v2/foo.go: root "." must NOT be marked changed (nested v2/
+	// boundary excluded), only v2 (v2.0.1) and its dependent consumer (v0.0.2).
+	repo.CommitFiles("update v2", map[string][]byte{
+		"v2/foo.go": []byte("package foo\n\nfunc V2() int { return 22 }\n"),
+	})
+
+	plan2, err := release.BuildPlan(ctx, release.PlanOptions{
+		VCS:            repo,
+		Workspace:      ws,
+		Spec:           patchSpec,
+		ChangedOnly:    true,
+		WithDependents: true,
+	})
+	if err != nil {
+		t.Fatalf("BuildPlan v2 change: %v", err)
+	}
+	res2, err := release.Execute(ctx, plan2, release.ExecuteOptions{VCS: repo})
+	if err != nil {
+		t.Fatalf("Execute v2 change: %v", err)
+	}
+	wantTags2 := []string{"consumer/v0.0.2", "v2.0.1"}
+	gotTags2 := slices.Clone(res2.Publish.Tags)
+	slices.Sort(gotTags2)
+	if !slices.Equal(gotTags2, wantTags2) {
+		t.Fatalf("v2-change tags = %v, want %v", gotTags2, wantTags2)
+	}
+
+	rev, err := repo.ResolveRev(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumerMod, err := repo.ReadFile(ctx, rev.ID, "consumer/go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(consumerMod), "example.com/foo v0.0.1") ||
+		!strings.Contains(string(consumerMod), "example.com/foo/v2 v2.0.1") {
+		t.Fatalf("unexpected consumer/go.mod:\n%s", consumerMod)
+	}
+}
