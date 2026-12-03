@@ -32,6 +32,9 @@ func RewriteModule(filename string, origMod, origSum []byte, updates map[string]
 	replaced := make(map[string]string)
 	applied := make(map[string]Checksums)
 	for _, req := range mf.Require {
+		if isLocallyReplaced(mf.Replace, req.Mod.Path, req.Mod.Version) {
+			continue
+		}
 		cs, ok := updates[req.Mod.Path]
 		if !ok {
 			continue
@@ -61,6 +64,16 @@ func RewriteModule(filename string, origMod, origSum []byte, updates map[string]
 		ModChanged: !bytes.Equal(origMod, formattedMod),
 		SumChanged: !bytes.Equal(origSum, updatedSum),
 	}, nil
+}
+
+func isLocallyReplaced(replaces []*modfile.Replace, modPath, ver string) bool {
+	for _, rep := range replaces {
+		if rep.New.Version == "" && rep.Old.Path == modPath &&
+			(rep.Old.Version == "" || rep.Old.Version == ver) {
+			return true
+		}
+	}
+	return false
 }
 
 // UpdateModule reads go.mod and go.sum from modAbsDir, applies RewriteModule,

@@ -8,9 +8,10 @@ import (
 
 // Require represents a single module requirement from go.mod.
 type Require struct {
-	Path     string
-	Version  string
-	Indirect bool
+	Path          string
+	Version       string
+	Indirect      bool
+	LocalReplaced bool
 }
 
 // Module represents a Go module participating in the dependency graph.

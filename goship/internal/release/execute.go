@@ -97,7 +97,7 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (*Result, err
 		}
 
 		var tracked []vcs.FileEntry
-		needChecksums := idx < len(plan.Layers)-1
+		needChecksums := idx < len(plan.Layers)-1 || len(plan.PostUpdates) > 0
 		if needChecksums {
 			tracked, err = sess.ListFiles(ctx, "")
 			if err != nil {
@@ -130,6 +130,34 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (*Result, err
 					Tag:    mod.Tag,
 				})
 			}
+		}
+	}
+
+	if len(plan.PostUpdates) > 0 && len(checksums) > 0 && plan.PostCommitMessage != "" {
+		postLayer := LayerPlan{
+			Index:         len(plan.Layers),
+			CommitMessage: plan.PostCommitMessage,
+			Modules:       make([]ModulePlan, len(plan.PostUpdates)),
+		}
+		for i, cu := range plan.PostUpdates {
+			postLayer.Modules[i] = ModulePlan{
+				Path: cu.Path,
+				Dir:  cu.Dir,
+				Deps: cu.Deps,
+			}
+		}
+		rec, err := commitLayerUpdates(ctx, sess, postLayer, checksums)
+		if err != nil {
+			return nil, err
+		}
+		if rec != nil {
+			commits = append(commits, *rec)
+			emit(StepEvent{
+				Kind:    StepCommit,
+				Layer:   postLayer.Index,
+				Commit:  rec.ID,
+				Message: rec.Message,
+			})
 		}
 	}
 

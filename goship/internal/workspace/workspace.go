@@ -211,10 +211,19 @@ func readModule(ctx context.Context, v vcs.VCS, rev, modDir string) (*modgraph.M
 	}
 	reqs := make([]modgraph.Require, 0, len(mf.Require))
 	for _, r := range mf.Require {
+		localReplaced := false
+		for _, rep := range mf.Replace {
+			if rep.New.Version == "" && rep.Old.Path == r.Mod.Path &&
+				(rep.Old.Version == "" || rep.Old.Version == r.Mod.Version) {
+				localReplaced = true
+				break
+			}
+		}
 		reqs = append(reqs, modgraph.Require{
-			Path:     r.Mod.Path,
-			Version:  r.Mod.Version,
-			Indirect: r.Indirect,
+			Path:          r.Mod.Path,
+			Version:       r.Mod.Version,
+			Indirect:      r.Indirect,
+			LocalReplaced: localReplaced,
 		})
 	}
 	return &modgraph.Module{

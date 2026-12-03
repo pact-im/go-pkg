@@ -69,17 +69,28 @@ type LayerPlan struct {
 	Modules       []ModulePlan `json:"modules"`
 }
 
+// ConsumerUpdate describes an excluded workspace module whose go.mod/go.sum
+// will be updated after release layers finish because it requires released
+// workspace modules.
+type ConsumerUpdate struct {
+	Path string   `json:"path"`
+	Dir  string   `json:"dir"`
+	Deps []string `json:"deps,omitzero"`
+}
+
 // Plan is the immutable, validated release execution plan.
 type Plan struct {
-	VCS          string        `json:"vcs"`
-	Discovery    string        `json:"discovery"`
-	Revision     vcs.Revision  `json:"revision"`
-	Layers       []LayerPlan   `json:"layers"`
-	Skipped      []SkippedInfo `json:"skipped,omitzero"`
-	Warnings     []string      `json:"warnings,omitzero"`
-	TotalModules int           `json:"totalModules"`
-	TotalCommits int           `json:"totalCommits"`
-	TotalTags    int           `json:"totalTags"`
+	VCS               string           `json:"vcs"`
+	Discovery         string           `json:"discovery"`
+	Revision          vcs.Revision     `json:"revision"`
+	Layers            []LayerPlan      `json:"layers"`
+	PostCommitMessage string           `json:"postCommitMessage,omitzero"`
+	PostUpdates       []ConsumerUpdate `json:"postUpdates,omitzero"`
+	Skipped           []SkippedInfo    `json:"skipped,omitzero"`
+	Warnings          []string         `json:"warnings,omitzero"`
+	TotalModules      int              `json:"totalModules"`
+	TotalCommits      int              `json:"totalCommits"`
+	TotalTags         int              `json:"totalTags"`
 }
 
 // DepBump describes a single dependency version bump included in a commit.
@@ -263,7 +274,86 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 		plan.Layers = append(plan.Layers, lp)
 	}
 
+	if err := buildPostUpdates(plan, skipped, snap, resolvedVer, resolvedTag, commitTmpl); err != nil {
+		return nil, err
+	}
+
 	return plan, nil
+}
+
+func buildPostUpdates(
+	plan *Plan,
+	skipped []modgraph.SkippedModule,
+	snap *Snapshot,
+	resolvedVer, resolvedTag map[string]string,
+	commitTmpl *template.Template,
+) error {
+	var updates []ConsumerUpdate
+	var consumerPaths []string
+	updatedDepSet := make(map[string]bool)
+
+	for _, s := range skipped {
+		m := s.Module
+		if m == nil {
+			continue
+		}
+		var deps []string
+		seen := make(map[string]bool)
+		for _, req := range m.Requires {
+			if req.LocalReplaced || seen[req.Path] {
+				continue
+			}
+			if _, released := resolvedVer[req.Path]; !released {
+				continue
+			}
+			seen[req.Path] = true
+			deps = append(deps, req.Path)
+			updatedDepSet[req.Path] = true
+		}
+		if len(deps) == 0 {
+			continue
+		}
+		slices.Sort(deps)
+		updates = append(updates, ConsumerUpdate{
+			Path: m.Path,
+			Dir:  m.Dir,
+			Deps: deps,
+		})
+		consumerPaths = append(consumerPaths, m.Path)
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+
+	slices.SortFunc(updates, func(a, b ConsumerUpdate) int {
+		return cmp.Compare(a.Path, b.Path)
+	})
+	slices.Sort(consumerPaths)
+
+	updatedDeps := slices.Sorted(maps.Keys(updatedDepSet))
+	depBumps := make([]DepBump, len(updatedDeps))
+	for i, p := range updatedDeps {
+		depBumps[i] = DepBump{
+			Module:  p,
+			Version: resolvedVer[p],
+			Tag:     resolvedTag[p],
+		}
+	}
+	msg, err := renderTemplate(commitTmpl, CommitTemplateData{
+		Layer:       len(plan.Layers),
+		Modules:     consumerPaths,
+		Deps:        depBumps,
+		UpdatedDeps: updatedDeps,
+		Revision:    snap.Revision,
+		VCS:         snap.VCS,
+	})
+	if err != nil {
+		return fmt.Errorf("render post-update commit template: %w", err)
+	}
+	plan.PostUpdates = updates
+	plan.PostCommitMessage = msg
+	plan.TotalCommits++
+	return nil
 }
 
 func buildLayerPlan(
