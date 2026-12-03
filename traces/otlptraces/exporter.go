@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -59,7 +60,7 @@ type Exporter struct {
 
 // Export encodes batch as OTLP protobuf and POSTs it once to
 // [Exporter.Endpoint]. An empty batch is a no-op and returns nil.
-func (e *Exporter) Export(ctx context.Context, batch []traces.Record) error {
+func (e *Exporter) Export(ctx context.Context, batch []traces.Record) (retErr error) {
 	if len(batch) == 0 {
 		return nil
 	}
@@ -115,10 +116,15 @@ func (e *Exporter) Export(ctx context.Context, batch []traces.Record) error {
 	if err != nil {
 		return fmt.Errorf("otlptraces: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer func() {
+		retErr = errors.Join(retErr, resp.Body.Close())
+	}()
 
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodySize))
+	respBody, readErr := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodySize))
 	if resp.StatusCode/100 == 2 {
+		if readErr != nil {
+			return fmt.Errorf("otlptraces: read response: %w", readErr)
+		}
 		return nil
 	}
 
