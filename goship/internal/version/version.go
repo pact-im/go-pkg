@@ -266,18 +266,17 @@ func initialMajorVersion(modPath string, kind BumpKind, pre string) (string, boo
 	return ver, true
 }
 
+const zeroVersion = "v0.0.0"
+
 // Bump increments a semantic version by kind. If latest is empty, patch/minor/major
 // start from v0.0.0, while pre and release require an existing prerelease version.
 func Bump(latest string, kind BumpKind, pre string) (string, error) {
-	baseLatest := cmp.Or(latest, "v0.0.0")
+	baseLatest := cmp.Or(latest, zeroVersion)
 	if !semver.IsValid(baseLatest) {
 		return "", fmt.Errorf("invalid base version %q", latest)
 	}
 
-	core := strings.TrimPrefix(semver.Canonical(baseLatest), "v")
-	if idx := strings.IndexByte(core, '-'); idx >= 0 {
-		core = core[:idx]
-	}
+	core, _, _ := strings.Cut(strings.TrimPrefix(semver.Canonical(baseLatest), "v"), "-")
 	parts := strings.Split(core, ".")
 	if len(parts) != 3 {
 		return "", fmt.Errorf("unexpected canonical version %q", baseLatest)

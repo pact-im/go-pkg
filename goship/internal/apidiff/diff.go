@@ -186,6 +186,13 @@ func indexPublicPackages(pkgs []*packages.Package) map[string]*packages.Package 
 	return out
 }
 
+const internalPkgSegment = "internal"
+
 func isInternalPath(pkgPath string) bool {
-	return slices.Contains(strings.Split(pkgPath, "/"), "internal")
+	for seg := range strings.SplitSeq(pkgPath, "/") {
+		if seg == internalPkgSegment {
+			return true
+		}
+	}
+	return false
 }

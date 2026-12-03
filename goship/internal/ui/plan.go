@@ -36,12 +36,10 @@ func (r *Renderer) renderPlanText(plan *release.Plan) error {
 	maxLayer := plan.TotalLayers - 1
 	for _, op := range plan.Ops {
 		opsByLayer[op.Layer] = append(opsByLayer[op.Layer], op)
-		if op.Layer > maxLayer {
-			maxLayer = op.Layer
-		}
+		maxLayer = max(maxLayer, op.Layer)
 	}
 
-	for layerIdx := 0; layerIdx <= maxLayer; layerIdx++ {
+	for layerIdx := range maxLayer + 1 {
 		ops := opsByLayer[layerIdx]
 		if len(ops) == 0 {
 			continue
