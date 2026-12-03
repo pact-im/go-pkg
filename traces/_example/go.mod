@@ -4,10 +4,10 @@ go 1.27.0
 
 require (
 	github.com/jackc/pgx/v5 v5.12.0
-	go.pact.im/x/clock v0.0.24
+	go.pact.im/x/clock v0.0.25
 	go.pact.im/x/flaky v0.0.24
 	go.pact.im/x/grpcprocess v0.0.24
-	go.pact.im/x/httpclient v0.0.24
+	go.pact.im/x/httpclient v0.0.25
 	go.pact.im/x/httpprocess v0.0.24
 	go.pact.im/x/logs v0.0.24
 	go.pact.im/x/pgxprocess v0.0.24
