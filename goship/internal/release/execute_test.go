@@ -471,7 +471,7 @@ func TestExecuteMultiRepo(t *testing.T) {
 
 	t.Run("cross-repo ping-pong repoA -> repoB -> repoA and repo overrides", func(t *testing.T) {
 		repoA := memvcs.New(map[string][]byte{
-			"go.work":  []byte("go 1.27.0\n\nuse (\n\t./base\n\t./top\n)\n"),
+			"go.work":     []byte("go 1.27.0\n\nuse (\n\t./base\n\t./top\n)\n"),
 			"base/go.mod": []byte("module example.com/base\n\ngo 1.27.0\n"),
 			"base/b.go":   []byte("package base\n"),
 			"top/go.mod":  []byte("module example.com/top\n\ngo 1.27.0\n\nrequire example.com/mid v0.0.0\n"),

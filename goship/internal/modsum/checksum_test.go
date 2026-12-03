@@ -3,8 +3,6 @@ package modsum
 import (
 	"bytes"
 	"io/fs"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,6 +13,7 @@ import (
 	"golang.org/x/tools/txtar"
 
 	"go.pact.im/x/goship/internal/vcs"
+	"go.pact.im/x/goship/internal/vcs/vcstest"
 )
 
 func TestComputeFSAndRewriteModule(t *testing.T) {
@@ -116,7 +115,11 @@ func TestComputeFSAndRewriteModule(t *testing.T) {
 				t.Fatalf("RewriteModule failed: %v", err)
 			}
 			if res.ModChanged != tc.wantModChange || res.SumChanged != tc.wantSumChange {
-				t.Fatalf("changed = (mod:%v, sum:%v), want (%v, %v)", res.ModChanged, res.SumChanged, tc.wantModChange, tc.wantSumChange)
+				t.Fatalf(
+					"changed = (mod:%v, sum:%v), want (%v, %v)",
+					res.ModChanged, res.SumChanged,
+					tc.wantModChange, tc.wantSumChange,
+				)
 			}
 			if !strings.Contains(string(res.GoMod), tc.wantModSub) {
 				t.Fatalf("go.mod missing %q:\n%s", tc.wantModSub, res.GoMod)
@@ -137,10 +140,8 @@ func TestComputeFSAndRewriteModule(t *testing.T) {
 }
 
 func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
-	gitBin, err := exec.LookPath("git")
-	if err != nil {
-		t.Skip("git not found in PATH")
-	}
+	vcstest.SkipIfShort(t)
+	vcstest.RequireBinaries(t, "git")
 
 	ar, err := txtar.ParseFile(filepath.Join("testdata", "repo.txtar"))
 	if err != nil {
@@ -151,32 +152,21 @@ func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
 	tracked := make([]vcs.FileEntry, 0, len(ar.Files))
 	for _, f := range ar.Files {
 		dst := filepath.Join(dir, filepath.FromSlash(f.Name))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(dst, f.Data, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		vcstest.WriteFile(t, dst, string(f.Data))
 		tracked = append(tracked, vcs.FileEntry{Path: f.Name, Mode: 0o644})
 	}
 
-	run := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command(gitBin, args...)
-		cmd.Dir = dir
-		cmd.Env = append(os.Environ(),
-			"GIT_AUTHOR_NAME=Test",
-			"GIT_AUTHOR_EMAIL=test@example.com",
-			"GIT_COMMITTER_NAME=Test",
-			"GIT_COMMITTER_EMAIL=test@example.com",
-		)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v failed: %v\n%s", args, err, out)
-		}
+	gitEnv := []string{
+		"GIT_AUTHOR_NAME=Test",
+		"GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=Test",
+		"GIT_COMMITTER_EMAIL=test@example.com",
 	}
-	run("init")
-	run("add", ".")
-	run("commit", "-m", "initial")
+	vcstest.RunCmd(t, dir, gitEnv, "git", "init")
+	vcstest.RunCmd(t, dir, gitEnv, "git", "add", ".")
+	vcstest.AddGitSymlink(t, dir, gitEnv, "sub/link.go", "sub.go")
+	tracked = append(tracked, vcs.FileEntry{Path: "sub/link.go", Mode: fs.ModeSymlink | 0o777})
+	vcstest.RunCmd(t, dir, gitEnv, "git", "commit", "-m", "initial")
 
 	for _, tc := range []struct {
 		name    string
