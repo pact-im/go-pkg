@@ -259,6 +259,105 @@ func TestMixedVCSMultiRepoIntegration(t *testing.T) {
 	}
 }
 
+func TestMixedVCSPingPongIntegration(t *testing.T) {
+	vcstest.SkipIfShort(t)
+	vcstest.RequireBinaries(t, "git", "fossil")
+	ctx := context.Background()
+
+	// Cross-repo ping-pong across real VCS backends:
+	// example.com/base (Git, L0) -> example.com/mid (Fossil, L1) -> example.com/top (Git, L2).
+	repoAVCS := vcstest.GitHarness().Setup(t, "pingpong_a.txtar").VCS
+	repoBVCS := vcstest.FossilHarness().Setup(t, "pingpong_b.txtar").VCS
+
+	repos := []release.Repo{
+		{
+			Name:      "repoA",
+			VCS:       repoAVCS,
+			Workspace: &workspace.WorkLoader{},
+			Policy:    release.RepoPolicy{Tag: true},
+		},
+		{
+			Name:      "repoB",
+			VCS:       repoBVCS,
+			Workspace: &workspace.AutoLoader{},
+			Policy:    release.RepoPolicy{Tag: true},
+		},
+	}
+
+	spec, err := version.ParseSpec("patch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	overrides, _, err := version.ParseOverrides([]string{"repoB=minor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := release.BuildPlan(ctx, release.PlanOptions{
+		Repos:     repos,
+		Spec:      spec,
+		Overrides: overrides,
+	})
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	if plan.TotalLayers != 3 || plan.TotalCommits != 2 || plan.TotalTags != 3 {
+		t.Fatalf(
+			"plan layers=%d commits=%d tags=%d, want 3/2/3",
+			plan.TotalLayers, plan.TotalCommits, plan.TotalTags,
+		)
+	}
+	if !slices.Equal(plan.PushOrder, []string{"repoA", "repoB"}) {
+		t.Fatalf("PushOrder = %v, want [repoA repoB]", plan.PushOrder)
+	}
+
+	res, err := release.Execute(ctx, plan, release.ExecuteOptions{Repos: repos})
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if len(res.Repos) != 2 {
+		t.Fatalf("result repos = %d, want 2", len(res.Repos))
+	}
+
+	assertHasTags(t, ctx, repoAVCS, []string{"base/v0.0.1", "top/v0.0.1"})
+	assertHasTags(t, ctx, repoBVCS, []string{"v0.1.0"})
+
+	finalByRepo := make(map[string]string, len(res.Repos))
+	for _, rr := range res.Repos {
+		finalByRepo[rr.Repo] = rr.Publish.FinalID
+	}
+
+	midMod, err := repoBVCS.ReadFile(ctx, finalByRepo["repoB"], "go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(midMod), "example.com/base v0.0.1") {
+		t.Fatalf("repoB go.mod not bumped:\n%s", midMod)
+	}
+	midSum, err := repoBVCS.ReadFile(ctx, finalByRepo["repoB"], "go.sum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(midSum), "example.com/base v0.0.1 h1:") {
+		t.Fatalf("repoB go.sum missing checksum:\n%s", midSum)
+	}
+
+	topMod, err := repoAVCS.ReadFile(ctx, finalByRepo["repoA"], "top/go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(topMod), "example.com/mid v0.1.0") {
+		t.Fatalf("repoA top/go.mod not bumped:\n%s", topMod)
+	}
+	topSum, err := repoAVCS.ReadFile(ctx, finalByRepo["repoA"], "top/go.sum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(topSum), "example.com/mid v0.1.0 h1:") {
+		t.Fatalf("repoA top/go.sum missing checksum:\n%s", topSum)
+	}
+}
+
 // TestWorkingTreeIsolation verifies across all VCS backends that uncommitted
 // edits and untracked files (including nested modules) do not break a release
 // and are preserved in the working tree.
