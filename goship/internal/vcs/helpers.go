@@ -4,13 +4,24 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
+)
+
+const (
+	// FilePerm is the default file permission for regular files.
+	FilePerm fs.FileMode = 0o644
+	// ExecPerm is the default file permission for executable files.
+	ExecPerm fs.FileMode = 0o755
+	// DirPerm is the default directory permission.
+	DirPerm fs.FileMode = 0o755
 )
 
 // CleanRelPath normalizes a repo-relative path to a clean slash-separated form
@@ -37,35 +48,31 @@ func DirPrefix(dir string) string {
 	return ""
 }
 
-// WriteDirFile safely writes data to slashPath within rootDir using os.Root to
-// prevent path traversal outside the session working tree.
-func WriteDirFile(rootDir, slashPath string, data []byte) error {
+// WriteRootFile safely writes data to slashPath within root, creating parent
+// directories as needed and preventing path traversal outside root.
+func WriteRootFile(root *os.Root, slashPath string, data []byte) error {
 	rel := CleanRelPath(slashPath)
-	root, err := os.OpenRoot(rootDir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-
 	if dir := path.Dir(rel); dir != "." {
-		if err := root.MkdirAll(dir, 0o755); err != nil {
+		if err := root.MkdirAll(dir, DirPerm); err != nil {
 			return err
 		}
 	}
-	return root.WriteFile(rel, data, 0o644)
+	return root.WriteFile(rel, data, FilePerm)
 }
 
 // ExtractTar extracts regular files from a tar stream into destDir using
 // os.Root to prevent path traversal. If stripPrefix is non-empty, that leading
 // slash-terminated prefix is stripped from each entry name. ExtractTar always
 // drains trailing padding from r so streaming producers do not block on pipes.
-func ExtractTar(r io.Reader, destDir, stripPrefix string) error {
+func ExtractTar(r io.Reader, destDir, stripPrefix string) (retErr error) {
 	root, err := os.OpenRoot(destDir)
 	if err != nil {
 		_, _ = io.Copy(io.Discard, r)
 		return fmt.Errorf("open export root %q: %w", destDir, err)
 	}
-	defer func() { _ = root.Close() }()
+	defer func() {
+		retErr = errors.Join(retErr, root.Close())
+	}()
 
 	tr := tar.NewReader(r)
 	var extractErr error
@@ -94,24 +101,20 @@ func ExtractTar(r io.Reader, destDir, stripPrefix string) error {
 			continue
 		}
 		if dir := path.Dir(clean); dir != "." {
-			if err := root.MkdirAll(dir, 0o755); err != nil {
+			if err := root.MkdirAll(dir, DirPerm); err != nil {
 				extractErr = fmt.Errorf("mkdir %s: %w", dir, err)
 				break
 			}
 		}
-		f, err := root.OpenFile(clean, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+		f, err := root.OpenFile(clean, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, FilePerm)
 		if err != nil {
 			extractErr = fmt.Errorf("create %s: %w", clean, err)
 			break
 		}
 		_, copyErr := io.Copy(f, tr)
 		closeErr := f.Close()
-		if copyErr != nil {
-			extractErr = fmt.Errorf("write %s: %w", clean, copyErr)
-			break
-		}
-		if closeErr != nil {
-			extractErr = fmt.Errorf("close %s: %w", clean, closeErr)
+		if err := errors.Join(copyErr, closeErr); err != nil {
+			extractErr = fmt.Errorf("write %s: %w", clean, err)
 			break
 		}
 	}

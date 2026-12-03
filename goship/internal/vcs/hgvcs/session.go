@@ -3,10 +3,10 @@ package hgvcs
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"go.pact.im/x/goship/internal/vcs"
@@ -20,6 +20,7 @@ type preparedTag struct {
 type session struct {
 	repo     *Repo
 	dir      string
+	root     *os.Root
 	rev      vcs.Revision
 	head     string
 	username string
@@ -28,11 +29,11 @@ type session struct {
 }
 
 func (s *session) FS() fs.FS {
-	return os.DirFS(s.dir)
+	return s.root.FS()
 }
 
 func (s *session) WriteFile(slashPath string, data []byte) error {
-	return vcs.WriteDirFile(s.dir, slashPath, data)
+	return vcs.WriteRootFile(s.root, slashPath, data)
 }
 
 func (s *session) Head(ctx context.Context) (string, error) {
@@ -81,8 +82,10 @@ func (s *session) Publish(ctx context.Context) (vcs.PublishResult, error) {
 	// Batch all tags into a single .hgtags commit pointing each tag at its
 	// exact layer commit node.
 	if len(s.tags) > 0 {
-		hgtagsPath := filepath.Join(s.dir, ".hgtags")
-		existing, _ := os.ReadFile(hgtagsPath)
+		existing, err := s.root.ReadFile(hgtagsFile)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return vcs.PublishResult{}, fmt.Errorf("read %s: %w", hgtagsFile, err)
+		}
 		var buf bytes.Buffer
 		buf.Write(existing)
 		if len(existing) > 0 && existing[len(existing)-1] != '\n' {
@@ -91,17 +94,17 @@ func (s *session) Publish(ctx context.Context) (vcs.PublishResult, error) {
 		for _, t := range s.tags {
 			fmt.Fprintf(&buf, "%s %s\n", t.commitID, t.name)
 		}
-		if err := os.WriteFile(hgtagsPath, buf.Bytes(), 0o644); err != nil {
-			return vcs.PublishResult{}, fmt.Errorf("write .hgtags: %w", err)
+		if err := s.root.WriteFile(hgtagsFile, buf.Bytes(), vcs.FilePerm); err != nil {
+			return vcs.PublishResult{}, fmt.Errorf("write %s: %w", hgtagsFile, err)
 		}
-		_, _ = runHg(ctx, s.repo.program, s.dir, "add", ".hgtags")
+		_, _ = runHg(ctx, s.repo.program, s.dir, "add", hgtagsFile)
 		tagCommitArgs := []string{"commit", "-m", s.repo.cfg.tagCommitMessage()}
 		if s.username != "" {
 			tagCommitArgs = append(tagCommitArgs, "-u", s.username)
 		}
-		tagCommitArgs = append(tagCommitArgs, ".hgtags")
+		tagCommitArgs = append(tagCommitArgs, hgtagsFile)
 		if _, err := runHg(ctx, s.repo.program, s.dir, tagCommitArgs...); err != nil {
-			return vcs.PublishResult{}, fmt.Errorf("commit .hgtags: %w", err)
+			return vcs.PublishResult{}, fmt.Errorf("commit %s: %w", hgtagsFile, err)
 		}
 	}
 
@@ -147,5 +150,7 @@ func (s *session) Close() error {
 		return nil
 	}
 	s.closed = true
-	return os.RemoveAll(s.dir)
+	rootErr := s.root.Close()
+	rmErr := os.RemoveAll(s.dir)
+	return errors.Join(rootErr, rmErr)
 }

@@ -5,9 +5,9 @@ import (
 	"cmp"
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -182,43 +182,63 @@ func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
 	gz, err := gzip.NewReader(stdout)
 	if err != nil {
 		_, _ = io.Copy(io.Discard, stdout)
-		_ = cmd.Wait()
-		return fmt.Errorf("decompress fossil tarball %s: %w: %s", rev, err, strings.TrimSpace(stderr.String()))
+		waitErr := cmd.Wait()
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			err = fmt.Errorf("%w: %s", err, msg)
+		}
+		return fmt.Errorf("decompress fossil tarball %s: %w", rev, errors.Join(err, waitErr))
 	}
 	extractErr := vcs.ExtractTar(gz, destDir, topDir+"/")
 	closeErr := gz.Close()
 	_, _ = io.Copy(io.Discard, stdout)
 	waitErr := cmd.Wait()
-	if extractErr != nil {
-		return fmt.Errorf("fossil tarball %s: %w", rev, extractErr)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("fossil tarball %s gzip close: %w", rev, closeErr)
-	}
 	if waitErr != nil {
-		return fmt.Errorf("fossil tarball %s: %w: %s", rev, waitErr, strings.TrimSpace(stderr.String()))
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			waitErr = fmt.Errorf("%w: %s", waitErr, msg)
+		}
+	}
+	if err := errors.Join(extractErr, closeErr, waitErr); err != nil {
+		return fmt.Errorf("fossil tarball %s: %w", rev, err)
 	}
 	return nil
 }
 
 // Begin opens an isolated temporary Fossil checkout at rev.ID.
-func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error) {
+func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (_ vcs.Session, retErr error) {
 	tmpDir, err := os.MkdirTemp("", "goship-fossil-checkout-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp fossil checkout dir: %w", err)
 	}
+	opened := false
+	defer func() {
+		if retErr == nil {
+			return
+		}
+		var vcsErr error
+		if opened {
+			_, vcsErr = runFossil(context.Background(), r.program, tmpDir, "close", "--force")
+		}
+		retErr = errors.Join(retErr, vcsErr, os.RemoveAll(tmpDir))
+	}()
 	if _, err := runFossil(ctx, r.program, tmpDir, "open", r.repoDB, rev.ID); err != nil {
-		_ = os.RemoveAll(tmpDir)
 		return nil, fmt.Errorf("fossil open %s: %w", rev.ID, err)
 	}
+	opened = true
 	if user, err := runFossil(ctx, r.program, r.root, "user", "default"); err == nil {
 		if u := strings.TrimSpace(user); u != "" {
-			_, _ = runFossil(ctx, r.program, tmpDir, "user", "default", u)
+			if _, err := runFossil(ctx, r.program, tmpDir, "user", "default", u); err != nil {
+				return nil, fmt.Errorf("set fossil default user %q: %w", u, err)
+			}
 		}
+	}
+	root, err := os.OpenRoot(tmpDir)
+	if err != nil {
+		return nil, fmt.Errorf("open fossil checkout root: %w", err)
 	}
 	return &session{
 		repo: r,
 		dir:  tmpDir,
+		root: root,
 		rev:  rev,
 		head: rev.ID,
 	}, nil
@@ -261,7 +281,7 @@ func listFiles(ctx context.Context, program, dir, rev, subDir string) ([]vcs.Fil
 		}
 		entries = append(entries, vcs.FileEntry{
 			Path: p,
-			Mode: fs.FileMode(0o644),
+			Mode: vcs.FilePerm,
 		})
 	}
 	return entries, nil

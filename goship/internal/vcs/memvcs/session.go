@@ -29,7 +29,7 @@ func (s *session) FS() fs.FS {
 	for p, data := range s.workFiles {
 		m[p] = &fstest.MapFile{
 			Data: bytes.Clone(data),
-			Mode: fs.FileMode(0o644),
+			Mode: vcs.FilePerm,
 		}
 	}
 	return m

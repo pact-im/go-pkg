@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,16 +85,17 @@ func (r *Repo) ResolveRev(ctx context.Context, rev string) (vcs.Revision, error)
 	if err != nil {
 		return vcs.Revision{}, fmt.Errorf("resolve hg revision %q: %w", rev, err)
 	}
-	lines := strings.Split(strings.TrimRight(out, "\r\n"), "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) == "" {
+	nodeLine, rest, _ := strings.Cut(strings.TrimRight(out, "\r\n"), "\n")
+	node := strings.TrimSpace(nodeLine)
+	if node == "" {
 		return vcs.Revision{}, fmt.Errorf("resolve hg revision %q: empty output", rev)
 	}
-	res := vcs.Revision{ID: strings.TrimSpace(lines[0])}
-	if len(lines) > 1 {
-		res.Label = strings.TrimSpace(lines[1])
+	branchLine, bmLine, _ := strings.Cut(rest, "\n")
+	res := vcs.Revision{
+		ID:    node,
+		Label: strings.TrimSpace(branchLine),
 	}
-	if len(lines) > 2 && strings.TrimSpace(lines[2]) != "" {
-		bookmark := strings.TrimSpace(lines[2])
+	if bookmark := strings.TrimSpace(bmLine); bookmark != "" {
 		res.Ref = bookmark
 		res.Label = bookmark
 	}
@@ -161,23 +162,31 @@ func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
 }
 
 // Begin creates an isolated temporary Mercurial clone updated to rev.ID.
-func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error) {
+func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (_ vcs.Session, retErr error) {
 	tmpDir, err := os.MkdirTemp("", "goship-hg-clone-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp hg clone dir: %w", err)
 	}
+	defer func() {
+		if retErr != nil {
+			retErr = errors.Join(retErr, os.RemoveAll(tmpDir))
+		}
+	}()
 	if _, err := runHg(ctx, r.program, r.root, "clone", "--noupdate", r.root, tmpDir); err != nil {
-		_ = os.RemoveAll(tmpDir)
 		return nil, fmt.Errorf("hg clone: %w", err)
 	}
 	if _, err := runHg(ctx, r.program, tmpDir, "update", "-r", rev.ID); err != nil {
-		_ = os.RemoveAll(tmpDir)
 		return nil, fmt.Errorf("hg update %s: %w", rev.ID, err)
+	}
+	root, err := os.OpenRoot(tmpDir)
+	if err != nil {
+		return nil, fmt.Errorf("open hg clone root: %w", err)
 	}
 	username, _ := runHg(ctx, r.program, r.root, "config", "ui.username")
 	return &session{
 		repo:     r,
 		dir:      tmpDir,
+		root:     root,
 		rev:      rev,
 		head:     rev.ID,
 		username: strings.TrimSpace(username),
@@ -220,7 +229,7 @@ func listFiles(ctx context.Context, program, dir, rev, subDir string) ([]vcs.Fil
 		}
 		entries = append(entries, vcs.FileEntry{
 			Path: filepath.ToSlash(string(rec)),
-			Mode: fs.FileMode(0o644),
+			Mode: vcs.FilePerm,
 		})
 	}
 	return entries, nil

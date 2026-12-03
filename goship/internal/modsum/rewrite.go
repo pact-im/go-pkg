@@ -3,10 +3,7 @@ package modsum
 import (
 	"bytes"
 	"cmp"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -75,42 +72,6 @@ func isLocallyReplaced(replaces []*modfile.Replace, modPath, ver string) bool {
 		}
 	}
 	return false
-}
-
-// UpdateModule reads go.mod and go.sum from modAbsDir, applies RewriteModule,
-// and writes back only the files that changed.
-func UpdateModule(modAbsDir string, updates map[string]Checksums) ([]string, error) {
-	goModPath := filepath.Join(modAbsDir, "go.mod")
-	origMod, err := os.ReadFile(goModPath)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", goModPath, err)
-	}
-
-	goSumPath := filepath.Join(modAbsDir, "go.sum")
-	origSum, err := os.ReadFile(goSumPath)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("read %s: %w", goSumPath, err)
-	}
-
-	res, err := RewriteModule(goModPath, origMod, origSum, updates)
-	if err != nil {
-		return nil, err
-	}
-
-	var changed []string
-	if res.ModChanged {
-		if err := os.WriteFile(goModPath, res.GoMod, 0o644); err != nil {
-			return nil, fmt.Errorf("write %s: %w", goModPath, err)
-		}
-		changed = append(changed, "go.mod")
-	}
-	if res.SumChanged {
-		if err := os.WriteFile(goSumPath, res.GoSum, 0o644); err != nil {
-			return nil, fmt.Errorf("write %s: %w", goSumPath, err)
-		}
-		changed = append(changed, "go.sum")
-	}
-	return changed, nil
 }
 
 type sumEntry struct {

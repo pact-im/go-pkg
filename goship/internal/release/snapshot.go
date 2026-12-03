@@ -13,6 +13,7 @@ import (
 	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/vcs"
 	"go.pact.im/x/goship/internal/version"
+	"go.pact.im/x/goship/internal/workspace"
 )
 
 // ModuleChange summarizes VCS change state for a module since its latest tag.
@@ -389,7 +390,7 @@ func listModuleDirs(ctx context.Context, v vcs.VCS, rev string) (map[string]bool
 	dirs := make(map[string]bool)
 	for _, entry := range entries {
 		clean := path.Clean(strings.TrimPrefix(entry.Path, "./"))
-		if path.Base(clean) == "go.mod" {
+		if path.Base(clean) == workspace.GoModFile {
 			dirs[path.Dir(clean)] = true
 		}
 	}

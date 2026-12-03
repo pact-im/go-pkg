@@ -3,6 +3,7 @@ package modsum
 import (
 	"bytes"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -194,9 +195,15 @@ func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
 			if modDir == "" {
 				modDir = "."
 			}
-			got, err := Compute(dir, modDir, tc.modPath, tc.ver, tracked)
+			root, err := os.OpenRoot(dir)
 			if err != nil {
-				t.Fatalf("Compute: %v", err)
+				t.Fatalf("OpenRoot: %v", err)
+			}
+			defer func() { _ = root.Close() }()
+
+			got, err := ComputeFS(root.FS(), modDir, tc.modPath, tc.ver, tracked)
+			if err != nil {
+				t.Fatalf("ComputeFS: %v", err)
 			}
 			if got.ZipHash != wantHash {
 				t.Fatalf("ZipHash = %s, want %s", got.ZipHash, wantHash)

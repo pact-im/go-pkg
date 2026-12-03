@@ -3,6 +3,7 @@ package jjvcs
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -20,6 +21,7 @@ type preparedTag struct {
 type session struct {
 	repo   *Repo
 	dir    string
+	root   *os.Root
 	wsName string
 	rev    vcs.Revision
 	head   string
@@ -28,11 +30,11 @@ type session struct {
 }
 
 func (s *session) FS() fs.FS {
-	return os.DirFS(s.dir)
+	return s.root.FS()
 }
 
 func (s *session) WriteFile(slashPath string, data []byte) error {
-	return vcs.WriteDirFile(s.dir, slashPath, data)
+	return vcs.WriteRootFile(s.root, slashPath, data)
 }
 
 func (s *session) Head(_ context.Context) (string, error) {
@@ -80,7 +82,9 @@ func (s *session) Publish(ctx context.Context) (vcs.PublishResult, error) {
 			return vcs.PublishResult{}, fmt.Errorf("jj publish tags: underlying git store not found")
 		}
 		// Export JJ commits into the underlying Git store before tagging.
-		_, _ = runJJ(ctx, s.repo.program, s.repo.root, "git", "export")
+		if _, err := runJJ(ctx, s.repo.program, s.repo.root, "git", "export"); err != nil {
+			return vcs.PublishResult{}, fmt.Errorf("jj git export: %w", err)
+		}
 
 		var batch bytes.Buffer
 		annotated := s.repo.cfg.isAnnotated()
@@ -107,7 +111,9 @@ func (s *session) Publish(ctx context.Context) (vcs.PublishResult, error) {
 				return vcs.PublishResult{}, fmt.Errorf("atomic tag update in jj git store: %w", err)
 			}
 		}
-		_, _ = runJJ(ctx, s.repo.program, s.repo.root, "git", "import")
+		if _, err := runJJ(ctx, s.repo.program, s.repo.root, "git", "import"); err != nil {
+			return vcs.PublishResult{}, fmt.Errorf("jj git import: %w", err)
+		}
 	}
 
 	tagNames := make([]string, len(s.tags))
@@ -150,6 +156,8 @@ func (s *session) Close() error {
 		return nil
 	}
 	s.closed = true
-	_, _ = runJJ(context.Background(), s.repo.program, s.repo.root, "workspace", "forget", s.wsName)
-	return os.RemoveAll(s.dir)
+	rootErr := s.root.Close()
+	_, vcsErr := runJJ(context.Background(), s.repo.program, s.repo.root, "workspace", "forget", s.wsName)
+	rmErr := os.RemoveAll(s.dir)
+	return errors.Join(rootErr, vcsErr, rmErr)
 }

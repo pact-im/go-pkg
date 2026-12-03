@@ -34,8 +34,14 @@ const (
 	ModeModules Mode = "modules"
 )
 
-// DefaultWorkFile is the default Go workspace filename.
-const DefaultWorkFile = "go.work"
+const (
+	// DefaultWorkFile is the default Go workspace filename.
+	DefaultWorkFile = "go.work"
+	// GoModFile is the standard Go module definition filename.
+	GoModFile = "go.mod"
+	// GoSumFile is the standard Go module checksum filename.
+	GoSumFile = "go.sum"
+)
 
 // Info describes the resolved workspace source used to load modules.
 type Info struct {
@@ -180,7 +186,7 @@ func (l *WalkLoader) Load(ctx context.Context, v vcs.VCS, rev string) (Result, e
 	}
 	var modDirs []string
 	for _, entry := range entries {
-		if path.Base(entry.Path) != "go.mod" {
+		if path.Base(entry.Path) != GoModFile {
 			continue
 		}
 		modDir := path.Dir(entry.Path)
@@ -283,9 +289,9 @@ func shouldSkipWalkDir(dir string) bool {
 
 func readModule(ctx context.Context, v vcs.VCS, rev, modDir string) (*modgraph.Module, error) {
 	modDir = path.Clean(modDir)
-	goModPath := "go.mod"
+	goModPath := GoModFile
 	if modDir != "." {
-		goModPath = path.Join(modDir, "go.mod")
+		goModPath = path.Join(modDir, GoModFile)
 	}
 	data, err := v.ReadFile(ctx, rev, goModPath)
 	if err != nil {

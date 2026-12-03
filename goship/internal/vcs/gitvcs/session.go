@@ -21,6 +21,7 @@ type preparedTag struct {
 type session struct {
 	repo    *Repo
 	dir     string
+	root    *os.Root
 	rev     vcs.Revision
 	head    string
 	tags    []preparedTag
@@ -29,11 +30,11 @@ type session struct {
 }
 
 func (s *session) FS() fs.FS {
-	return os.DirFS(s.dir)
+	return s.root.FS()
 }
 
 func (s *session) WriteFile(slashPath string, data []byte) error {
-	return vcs.WriteDirFile(s.dir, slashPath, data)
+	return vcs.WriteRootFile(s.root, slashPath, data)
 }
 
 func (s *session) Head(ctx context.Context) (string, error) {
@@ -189,7 +190,8 @@ func (s *session) Close() error {
 		return nil
 	}
 	s.closed = true
-	_, err := runGit(context.Background(), s.repo.program, s.repo.root, "worktree", "remove", "--force", s.dir)
+	rootErr := s.root.Close()
+	_, vcsErr := runGit(context.Background(), s.repo.program, s.repo.root, "worktree", "remove", "--force", s.dir)
 	rmErr := os.RemoveAll(s.dir)
-	return errors.Join(err, rmErr)
+	return errors.Join(rootErr, vcsErr, rmErr)
 }

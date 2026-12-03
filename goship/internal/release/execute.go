@@ -12,6 +12,7 @@ import (
 
 	"go.pact.im/x/goship/internal/modsum"
 	"go.pact.im/x/goship/internal/vcs"
+	"go.pact.im/x/goship/internal/workspace"
 )
 
 // ExecuteOptions configures two-phase execution of a validated Plan across
@@ -74,7 +75,7 @@ type CommitRecord struct {
 // them across repository boundaries. If any operation in Phase 1 fails, all
 // sessions are closed with zero local mutations. Phase 2 publishes all sessions
 // locally and optionally pushes repositories in plan.PushOrder.
-func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (*Result, error) {
+func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (_ *Result, retErr error) {
 	repoByName := make(map[string]Repo, len(opts.Repos))
 	for _, r := range opts.Repos {
 		repoByName[r.Name] = r
@@ -87,8 +88,10 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (*Result, err
 	// Open isolated sessions for every repository touched by plan.Ops.
 	sessions := make(map[string]vcs.Session, len(plan.PushOrder))
 	defer func() {
-		for _, sess := range sessions {
-			_ = sess.Close()
+		for _, repoName := range plan.PushOrder {
+			if sess, ok := sessions[repoName]; ok {
+				retErr = errors.Join(retErr, sess.Close())
+			}
 		}
 	}()
 	for _, repoName := range plan.PushOrder {
@@ -258,8 +261,8 @@ func commitUpdates(
 			continue
 		}
 
-		goModPath := joinModulePath(u.Dir, "go.mod")
-		goSumPath := joinModulePath(u.Dir, "go.sum")
+		goModPath := joinModulePath(u.Dir, workspace.GoModFile)
+		goSumPath := joinModulePath(u.Dir, workspace.GoSumFile)
 
 		modBytes, err := fs.ReadFile(sessFS, goModPath)
 		if err != nil {

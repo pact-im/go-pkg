@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	modzip "golang.org/x/mod/zip"
 
 	"go.pact.im/x/goship/internal/vcs"
+	"go.pact.im/x/goship/internal/workspace"
 )
 
 // licenseFile is the repository-root license filename that Go’s module zip
@@ -56,7 +56,7 @@ func ComputeFS(fsys fs.FS, modDir, modPath, ver string, tracked []vcs.FileEntry)
 	nestedSubmods := make(map[string]bool)
 	for _, entry := range tracked {
 		rel, ok := trimModulePrefix(entry.Path, prefix)
-		if ok && path.Base(rel) == "go.mod" && rel != "go.mod" {
+		if ok && path.Base(rel) == workspace.GoModFile && rel != workspace.GoModFile {
 			nestedSubmods[path.Dir(rel)] = true
 		}
 	}
@@ -113,8 +113,8 @@ func ComputeFS(fsys fs.FS, modDir, modPath, ver string, tracked []vcs.FileEntry)
 		return Checksums{}, fmt.Errorf("hash module zip for %s@%s: %w", modPath, ver, err)
 	}
 
-	goModFSPath := path.Join(modDir, "go.mod")
-	modHash, err := dirhash.Hash1([]string{"go.mod"}, func(string) (io.ReadCloser, error) {
+	goModFSPath := path.Join(modDir, workspace.GoModFile)
+	modHash, err := dirhash.Hash1([]string{workspace.GoModFile}, func(string) (io.ReadCloser, error) {
 		return fsys.Open(goModFSPath)
 	})
 	if err != nil {
@@ -127,11 +127,6 @@ func ComputeFS(fsys fs.FS, modDir, modPath, ver string, tracked []vcs.FileEntry)
 		ZipHash: zipHash,
 		ModHash: modHash,
 	}, nil
-}
-
-// Compute is a convenience wrapper around ComputeFS backed by os.DirFS(rootDir).
-func Compute(rootDir, modDir, modPath, ver string, tracked []vcs.FileEntry) (Checksums, error) {
-	return ComputeFS(os.DirFS(rootDir), modDir, modPath, ver, tracked)
 }
 
 func hashZipBytes(data []byte) (string, error) {
@@ -158,10 +153,7 @@ func trimModulePrefix(entryPath, prefix string) (string, bool) {
 	if prefix == "" {
 		return entryPath, true
 	}
-	if !strings.HasPrefix(entryPath, prefix) {
-		return "", false
-	}
-	return strings.TrimPrefix(entryPath, prefix), true
+	return strings.CutPrefix(entryPath, prefix)
 }
 
 func isInsideNestedSubmod(rel string, nested map[string]bool) bool {

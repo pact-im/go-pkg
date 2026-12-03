@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -124,14 +124,15 @@ func (r *Repo) ResolveRev(ctx context.Context, rev string) (vcs.Revision, error)
 	if err != nil {
 		return vcs.Revision{}, fmt.Errorf("resolve jj revision %q: %w", rev, err)
 	}
-	lines := strings.Split(strings.TrimRight(out, "\r\n"), "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) == "" {
+	commitLine, bmLine, hasBM := strings.Cut(strings.TrimRight(out, "\r\n"), "\n")
+	commitID := strings.TrimSpace(commitLine)
+	if commitID == "" {
 		return vcs.Revision{}, fmt.Errorf("resolve jj revision %q: empty output", rev)
 	}
-	res := vcs.Revision{ID: strings.TrimSpace(lines[0])}
-	if len(lines) > 1 {
+	res := vcs.Revision{ID: commitID}
+	if hasBM {
 		var first string
-		for bm := range strings.SplitSeq(strings.TrimSpace(lines[1]), ",") {
+		for bm := range strings.SplitSeq(strings.TrimSpace(bmLine), ",") {
 			bm = strings.TrimSpace(bm)
 			if bm == "" {
 				continue
@@ -232,32 +233,50 @@ func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
 	}
 	extractErr := vcs.ExtractTar(stdout, destDir, "")
 	waitErr := cmd.Wait()
-	if extractErr != nil {
-		return fmt.Errorf("jj git archive %s: %w", rev, extractErr)
-	}
 	if waitErr != nil {
-		return fmt.Errorf("jj git archive %s: %w: %s", rev, waitErr, strings.TrimSpace(stderr.String()))
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			waitErr = fmt.Errorf("%w: %s", waitErr, msg)
+		}
+	}
+	if err := errors.Join(extractErr, waitErr); err != nil {
+		return fmt.Errorf("jj git archive %s: %w", rev, err)
 	}
 	return nil
 }
 
 // Begin creates an isolated temporary Jujutsu workspace rooted at rev.ID.
-func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error) {
+func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (_ vcs.Session, retErr error) {
 	tmpDir, err := os.MkdirTemp("", "goship-jj-ws-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp jj workspace dir: %w", err)
 	}
 	wsName := filepath.Base(tmpDir)
+	wsAdded := false
+	defer func() {
+		if retErr == nil {
+			return
+		}
+		var vcsErr error
+		if wsAdded {
+			_, vcsErr = runJJ(context.Background(), r.program, r.root, "workspace", "forget", wsName)
+		}
+		retErr = errors.Join(retErr, vcsErr, os.RemoveAll(tmpDir))
+	}()
 	_, err = runJJ(ctx, r.program, r.root,
 		"workspace", "add", "--name", wsName, "--revision", rev.ID, tmpDir,
 	)
 	if err != nil {
-		_ = os.RemoveAll(tmpDir)
 		return nil, fmt.Errorf("jj workspace add: %w", err)
+	}
+	wsAdded = true
+	root, err := os.OpenRoot(tmpDir)
+	if err != nil {
+		return nil, fmt.Errorf("open jj workspace root: %w", err)
 	}
 	return &session{
 		repo:   r,
 		dir:    tmpDir,
+		root:   root,
 		wsName: wsName,
 		rev:    rev,
 		head:   rev.ID,
@@ -322,7 +341,7 @@ func listFiles(ctx context.Context, program, dir, rev, subDir string) ([]vcs.Fil
 		if p := filepath.ToSlash(strings.TrimSpace(line)); p != "" {
 			entries = append(entries, vcs.FileEntry{
 				Path: p,
-				Mode: fs.FileMode(0o644),
+				Mode: vcs.FilePerm,
 			})
 		}
 	}

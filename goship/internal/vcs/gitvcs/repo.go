@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -198,21 +198,34 @@ func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
 	}
 	extractErr := vcs.ExtractTar(stdout, destDir, "")
 	waitErr := cmd.Wait()
-	if extractErr != nil {
-		return fmt.Errorf("git archive %s: %w", rev, extractErr)
-	}
 	if waitErr != nil {
-		return fmt.Errorf("git archive %s: %w: %s", rev, waitErr, strings.TrimSpace(stderr.String()))
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			waitErr = fmt.Errorf("%w: %s", waitErr, msg)
+		}
+	}
+	if err := errors.Join(extractErr, waitErr); err != nil {
+		return fmt.Errorf("git archive %s: %w", rev, err)
 	}
 	return nil
 }
 
 // Begin starts an isolated release session using a temporary detached git worktree.
-func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error) {
+func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (_ vcs.Session, retErr error) {
 	tmpDir, err := os.MkdirTemp("", "goship-git-worktree-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp worktree dir: %w", err)
 	}
+	worktreeAdded := false
+	defer func() {
+		if retErr == nil {
+			return
+		}
+		var vcsErr error
+		if worktreeAdded {
+			_, vcsErr = runGit(context.Background(), r.program, r.root, "worktree", "remove", "--force", tmpDir)
+		}
+		retErr = errors.Join(retErr, vcsErr, os.RemoveAll(tmpDir))
+	}()
 	// Disable CRLF conversion on checkout so module zip checksums hashed from
 	// the temporary worktree match Git’s stored blobs on Windows.
 	// See https://cs.opensource.google/go/x/mod/+/refs/tags/v0.42.0:zip/zip.go;l=660.
@@ -221,12 +234,17 @@ func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error)
 		"-c", "core.eol=lf",
 		"worktree", "add", "--detach", tmpDir, rev.ID,
 	); err != nil {
-		_ = os.RemoveAll(tmpDir)
 		return nil, fmt.Errorf("create git worktree at %s: %w", rev.ID, err)
+	}
+	worktreeAdded = true
+	root, err := os.OpenRoot(tmpDir)
+	if err != nil {
+		return nil, fmt.Errorf("open git worktree root: %w", err)
 	}
 	return &session{
 		repo:    r,
 		dir:     tmpDir,
+		root:    root,
 		rev:     rev,
 		head:    rev.ID,
 		signing: r.defaultTagSign(ctx),
@@ -301,9 +319,9 @@ func listFiles(ctx context.Context, program, dir, rev, subDir string) ([]vcs.Fil
 		if modeVal&0o170000 == 0o120000 {
 			continue
 		}
-		mode := fs.FileMode(0o644)
+		mode := vcs.FilePerm
 		if modeVal&0o111 != 0 {
-			mode = 0o755
+			mode = vcs.ExecPerm
 		}
 		entries = append(entries, vcs.FileEntry{
 			Path: string(filePath),

@@ -270,7 +270,7 @@ func listFromMap(files map[string][]byte, dir string) []vcs.FileEntry {
 		}
 		entries = append(entries, vcs.FileEntry{
 			Path: p,
-			Mode: fs.FileMode(0o644),
+			Mode: vcs.FilePerm,
 		})
 	}
 	slices.SortFunc(entries, func(a, b vcs.FileEntry) int {

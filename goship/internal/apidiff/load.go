@@ -3,6 +3,7 @@ package apidiff
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"golang.org/x/tools/go/packages"
 
 	"go.pact.im/x/goship/internal/vcs"
+	"go.pact.im/x/goship/internal/workspace"
 )
 
 const loadMode = packages.NeedName |
@@ -181,19 +183,21 @@ func loadCommitModulesWithPeers(
 	modDirs []string,
 	allRepos map[string]RepoSource,
 	workspaceByRepo map[string][]string,
-) (map[string][]*packages.Package, error) {
+) (_ map[string][]*packages.Package, retErr error) {
 	tmpRoot, err := os.MkdirTemp("", "goship-apidiff-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(tmpRoot) }()
+	defer func() {
+		retErr = errors.Join(retErr, os.RemoveAll(tmpRoot))
+	}()
 
 	if realRoot, err := filepath.EvalSymlinks(tmpRoot); err == nil {
 		tmpRoot = realRoot
 	}
 
 	selfRoot := filepath.Join(tmpRoot, "self")
-	if err := os.MkdirAll(selfRoot, 0o755); err != nil {
+	if err := os.MkdirAll(selfRoot, vcs.DirPerm); err != nil {
 		return nil, err
 	}
 	if err := materializeCommit(ctx, v, rev, selfRoot, modDirs, workspaceByRepo[repoName]); err != nil {
@@ -209,9 +213,9 @@ func loadCommitModulesWithPeers(
 				continue
 			}
 			seen[clean] = true
-			goModPath := filepath.Join(subRoot, filepath.FromSlash(clean), "go.mod")
+			goModPath := filepath.Join(subRoot, filepath.FromSlash(clean), workspace.GoModFile)
 			if clean == "." {
-				goModPath = filepath.Join(subRoot, "go.mod")
+				goModPath = filepath.Join(subRoot, workspace.GoModFile)
 			}
 			if _, err := os.Stat(goModPath); err == nil {
 				if clean == "." {
@@ -229,7 +233,7 @@ func loadCommitModulesWithPeers(
 			continue
 		}
 		peerRoot := filepath.Join(tmpRoot, "peers", peerName)
-		if err := os.MkdirAll(peerRoot, 0o755); err != nil {
+		if err := os.MkdirAll(peerRoot, vcs.DirPerm); err != nil {
 			return nil, err
 		}
 		if err := materializeCommit(ctx, peerSrc.VCS, peerSrc.NewRev, peerRoot, nil, workspaceByRepo[peerName]); err != nil {
@@ -241,7 +245,7 @@ func loadCommitModulesWithPeers(
 
 	env := append(os.Environ(), "GOWORK=off")
 	if len(presentDirs) > 0 {
-		workPath := filepath.Join(tmpRoot, "go.work")
+		workPath := filepath.Join(tmpRoot, workspace.DefaultWorkFile)
 		var buf bytes.Buffer
 		if goVer := maxWorkspaceGoVersion(tmpRoot, presentDirs); goVer != "" {
 			fmt.Fprintf(&buf, "go %s\n\n", goVer)
@@ -251,7 +255,7 @@ func loadCommitModulesWithPeers(
 			fmt.Fprintf(&buf, "\t./%s\n", d)
 		}
 		buf.WriteString(")\n")
-		if err := os.WriteFile(workPath, buf.Bytes(), 0o644); err == nil {
+		if err := os.WriteFile(workPath, buf.Bytes(), vcs.FilePerm); err == nil {
 			env = append(os.Environ(), "GOWORK="+workPath)
 		}
 	}
@@ -262,7 +266,7 @@ func loadCommitModulesWithPeers(
 		if modDir != "." {
 			targetDir = filepath.Join(selfRoot, filepath.FromSlash(modDir))
 		}
-		if _, err := os.Stat(filepath.Join(targetDir, "go.mod")); err != nil {
+		if _, err := os.Stat(filepath.Join(targetDir, workspace.GoModFile)); err != nil {
 			out[modDir] = nil
 			continue
 		}
@@ -415,12 +419,14 @@ func loadCommitModules(
 	rev string,
 	modDirs []string,
 	workspaceDirs []string,
-) (map[string][]*packages.Package, error) {
+) (_ map[string][]*packages.Package, retErr error) {
 	tmpRoot, err := os.MkdirTemp("", "goship-apidiff-*")
 	if err != nil {
 		return nil, fmt.Errorf("create temp dir: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(tmpRoot) }()
+	defer func() {
+		retErr = errors.Join(retErr, os.RemoveAll(tmpRoot))
+	}()
 
 	if realRoot, err := filepath.EvalSymlinks(tmpRoot); err == nil {
 		tmpRoot = realRoot
@@ -439,9 +445,9 @@ func loadCommitModules(
 			continue
 		}
 		seenDir[clean] = true
-		goModPath := filepath.Join(tmpRoot, filepath.FromSlash(clean), "go.mod")
+		goModPath := filepath.Join(tmpRoot, filepath.FromSlash(clean), workspace.GoModFile)
 		if clean == "." {
-			goModPath = filepath.Join(tmpRoot, "go.mod")
+			goModPath = filepath.Join(tmpRoot, workspace.GoModFile)
 		}
 		if _, err := os.Stat(goModPath); err == nil {
 			presentDirs = append(presentDirs, clean)
@@ -452,7 +458,7 @@ func loadCommitModules(
 	env := append(os.Environ(), "GOWORK=off")
 	workDir := tmpRoot
 	if len(presentDirs) > 0 {
-		workPath := filepath.Join(tmpRoot, "go.work")
+		workPath := filepath.Join(tmpRoot, workspace.DefaultWorkFile)
 		var buf bytes.Buffer
 		if goVer := maxWorkspaceGoVersion(tmpRoot, presentDirs); goVer != "" {
 			fmt.Fprintf(&buf, "go %s\n\n", goVer)
@@ -466,7 +472,7 @@ func loadCommitModules(
 			}
 		}
 		buf.WriteString(")\n")
-		if err := os.WriteFile(workPath, buf.Bytes(), 0o644); err == nil {
+		if err := os.WriteFile(workPath, buf.Bytes(), vcs.FilePerm); err == nil {
 			env = append(os.Environ(), "GOWORK="+workPath)
 		}
 	}
@@ -512,13 +518,21 @@ func materializeCommit(
 	v vcs.VCS,
 	rev, tmpRoot string,
 	modDirs, workspaceDirs []string,
-) error {
+) (retErr error) {
 	if exp, ok := v.(vcs.Exporter); ok {
 		return exp.Export(ctx, rev, tmpRoot)
 	}
 
+	root, err := os.OpenRoot(tmpRoot)
+	if err != nil {
+		return fmt.Errorf("open temp workspace root: %w", err)
+	}
+	defer func() {
+		retErr = errors.Join(retErr, root.Close())
+	}()
+
 	seenDir := make(map[string]bool)
-	for _, d := range append(slices.Clone(modDirs), workspaceDirs...) {
+	for _, d := range slices.Concat(modDirs, workspaceDirs) {
 		clean := vcs.CleanRelPath(d)
 		if seenDir[clean] {
 			continue
@@ -533,7 +547,7 @@ func materializeCommit(
 			if err != nil {
 				return fmt.Errorf("read %s@%s: %w", e.Path, rev, err)
 			}
-			if err := vcs.WriteDirFile(tmpRoot, e.Path, data); err != nil {
+			if err := vcs.WriteRootFile(root, e.Path, data); err != nil {
 				return fmt.Errorf("materialize %s: %w", e.Path, err)
 			}
 		}
@@ -544,9 +558,9 @@ func materializeCommit(
 func maxWorkspaceGoVersion(tmpRoot string, dirs []string) string {
 	var best string
 	for _, d := range dirs {
-		goModPath := filepath.Join(tmpRoot, filepath.FromSlash(d), "go.mod")
+		goModPath := filepath.Join(tmpRoot, filepath.FromSlash(d), workspace.GoModFile)
 		if d == "." {
-			goModPath = filepath.Join(tmpRoot, "go.mod")
+			goModPath = filepath.Join(tmpRoot, workspace.GoModFile)
 		}
 		data, err := os.ReadFile(goModPath)
 		if err != nil {
