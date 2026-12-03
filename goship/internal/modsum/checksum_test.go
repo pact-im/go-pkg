@@ -1,0 +1,129 @@
+package modsum
+
+import (
+	"io/fs"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"go.pact.im/x/goship/internal/vcs"
+)
+
+func TestComputeFSAndRewriteModule(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/go.mod": &fstest.MapFile{Data: []byte("module example.com/a\n\ngo 1.27.0\n")},
+		"a/a.go":   &fstest.MapFile{Data: []byte("package a\n")},
+		"a/nested/go.mod": &fstest.MapFile{
+			Data: []byte("module example.com/a/nested\n\ngo 1.27.0\n"),
+		},
+		"a/nested/nested.go": &fstest.MapFile{Data: []byte("package nested\n")},
+	}
+	tracked := []vcs.FileEntry{
+		{Path: "a/go.mod", Mode: fs.FileMode(0o644)},
+		{Path: "a/a.go", Mode: fs.FileMode(0o644)},
+		{Path: "a/nested/go.mod", Mode: fs.FileMode(0o644)},
+		{Path: "a/nested/nested.go", Mode: fs.FileMode(0o644)},
+	}
+
+	cs, err := ComputeFS(fsys, "a", "example.com/a", "v0.1.0", tracked)
+	if err != nil {
+		t.Fatalf("ComputeFS failed: %v", err)
+	}
+	if !strings.HasPrefix(cs.ZipHash, "h1:") || !strings.HasPrefix(cs.ModHash, "h1:") {
+		t.Fatalf("unexpected checksums: %+v", cs)
+	}
+
+	// Verify nested submodule files do not affect module a’s zip hash.
+	fsys["a/nested/nested.go"] = &fstest.MapFile{Data: []byte("package nested\n// edited\n")}
+	cs2, err := ComputeFS(fsys, "a", "example.com/a", "v0.1.0", tracked)
+	if err != nil {
+		t.Fatalf("ComputeFS second call failed: %v", err)
+	}
+	if cs2.ZipHash != cs.ZipHash {
+		t.Fatalf("nested submodule leaked into zip hash: %s != %s", cs2.ZipHash, cs.ZipHash)
+	}
+
+	tests := []struct {
+		name          string
+		initialMod    string
+		initialSum    string
+		wantModChange bool
+		wantSumChange bool
+		wantModSub    string
+		wantSumSub    []string
+		wantSumAbsent []string
+	}{
+		{
+			name: "updates require and prunes old checksums",
+			initialMod: "module example.com/b\n\ngo 1.27.0\n\nrequire (\n" +
+				"\texample.com/a v0.0.1\n" +
+				"\texample.com/other v1.0.0 // indirect\n" +
+				")\n",
+			initialSum: "example.com/a v0.0.1 h1:oldzip=\n" +
+				"example.com/a v0.0.1/go.mod h1:oldmod=\n" +
+				"example.com/other v1.0.0 h1:keepme=\n",
+			wantModChange: true,
+			wantSumChange: true,
+			wantModSub:    "example.com/a v0.1.0",
+			wantSumSub: []string{
+				"example.com/a v0.1.0 " + cs.ZipHash,
+				"example.com/a v0.1.0/go.mod " + cs.ModHash,
+				"example.com/other v1.0.0 h1:keepme=",
+			},
+			wantSumAbsent: []string{"v0.0.1"},
+		},
+		{
+			name: "creates go.sum when absent",
+			initialMod: "module example.com/c\n\ngo 1.27.0\n\n" +
+				"require example.com/a v0.0.1\n",
+			wantModChange: true,
+			wantSumChange: true,
+			wantModSub:    "example.com/a v0.1.0",
+			wantSumSub: []string{
+				"example.com/a v0.1.0 " + cs.ZipHash,
+				"example.com/a v0.1.0/go.mod " + cs.ModHash,
+			},
+		},
+		{
+			name: "no-op when module does not require updated dep",
+			initialMod: "module example.com/d\n\ngo 1.27.0\n\n" +
+				"require example.com/other v1.0.0\n",
+			initialSum:    "example.com/other v1.0.0 h1:keepme=\n",
+			wantModChange: false,
+			wantSumChange: false,
+			wantModSub:    "example.com/other v1.0.0",
+			wantSumSub:    []string{"example.com/other v1.0.0 h1:keepme="},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := RewriteModule(
+				"go.mod",
+				[]byte(tc.initialMod),
+				[]byte(tc.initialSum),
+				map[string]Checksums{"example.com/a": cs},
+			)
+			if err != nil {
+				t.Fatalf("RewriteModule failed: %v", err)
+			}
+			if res.ModChanged != tc.wantModChange || res.SumChanged != tc.wantSumChange {
+				t.Fatalf("changed = (mod:%v, sum:%v), want (%v, %v)", res.ModChanged, res.SumChanged, tc.wantModChange, tc.wantSumChange)
+			}
+			if !strings.Contains(string(res.GoMod), tc.wantModSub) {
+				t.Fatalf("go.mod missing %q:\n%s", tc.wantModSub, res.GoMod)
+			}
+			sumStr := string(res.GoSum)
+			for _, sub := range tc.wantSumSub {
+				if !strings.Contains(sumStr, sub) {
+					t.Fatalf("go.sum missing %q:\n%s", sub, sumStr)
+				}
+			}
+			for _, sub := range tc.wantSumAbsent {
+				if strings.Contains(sumStr, sub) {
+					t.Fatalf("go.sum unexpectedly contains %q:\n%s", sub, sumStr)
+				}
+			}
+		})
+	}
+}
