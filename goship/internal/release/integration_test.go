@@ -18,7 +18,7 @@ import (
 
 func TestReleaseIntegration(t *testing.T) {
 	vcstest.SkipIfShort(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	policy := release.RepoPolicy{Tag: true, Exclude: []string{"_tools"}}
 	ws := &workspace.WorkLoader{}
 
@@ -117,7 +117,7 @@ func TestReleaseIntegration(t *testing.T) {
 
 func TestSingleModuleIntegration(t *testing.T) {
 	vcstest.SkipIfShort(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	ws := &workspace.AutoLoader{}
 
 	for _, h := range vcstest.RealHarnesses() {
@@ -189,7 +189,7 @@ func TestSingleModuleIntegration(t *testing.T) {
 func TestMixedVCSMultiRepoIntegration(t *testing.T) {
 	vcstest.SkipIfShort(t)
 	vcstest.RequireBinaries(t, "git", "fossil")
-	ctx := context.Background()
+	ctx := t.Context()
 
 	// Upstream library repo in Git, downstream consumer-only app repo in Fossil.
 	libVCS := vcstest.GitHarness().Setup(t, "single.txtar").VCS
@@ -262,7 +262,7 @@ func TestMixedVCSMultiRepoIntegration(t *testing.T) {
 func TestMixedVCSPingPongIntegration(t *testing.T) {
 	vcstest.SkipIfShort(t)
 	vcstest.RequireBinaries(t, "git", "fossil")
-	ctx := context.Background()
+	ctx := t.Context()
 
 	// Cross-repo ping-pong across real VCS backends:
 	// example.com/base (Git, L0) -> example.com/mid (Fossil, L1) -> example.com/top (Git, L2).
@@ -363,7 +363,7 @@ func TestMixedVCSPingPongIntegration(t *testing.T) {
 // and are preserved in the working tree.
 func TestWorkingTreeIsolation(t *testing.T) {
 	vcstest.SkipIfShort(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	policy := release.RepoPolicy{Tag: true, Exclude: []string{"_tools"}}
 	spec, err := version.ParseSpec("v0.1.0")
 	if err != nil {
@@ -414,7 +414,7 @@ func TestWorkingTreeIsolation(t *testing.T) {
 // without moving main.
 func TestNonCurrentBranchRelease(t *testing.T) {
 	vcstest.SkipIfShort(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	policy := release.RepoPolicy{Tag: true, Exclude: []string{"_tools"}}
 	spec, err := version.ParseSpec("v0.1.0")
 	if err != nil {
@@ -478,7 +478,7 @@ type layoutVerifyFunc func(t *testing.T, v vcs.VCS, res *release.Result)
 func TestGitRepositoryLayouts(t *testing.T) {
 	vcstest.SkipIfShort(t)
 	vcstest.RequireBinaries(t, "git")
-	ctx := context.Background()
+	ctx := t.Context()
 	policy := release.RepoPolicy{Tag: true, Exclude: []string{"_tools"}}
 	spec, err := version.ParseSpec("v0.1.0")
 	if err != nil {

@@ -1,7 +1,6 @@
 package workspace
 
 import (
-	"context"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -129,7 +128,7 @@ func TestLoadModes(t *testing.T) {
 		},
 	}
 
-	ctx := context.Background()
+	ctx := t.Context()
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

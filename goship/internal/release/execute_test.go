@@ -80,7 +80,7 @@ func checkFiles(ctx context.Context, t *testing.T, repos map[string]*memvcs.Repo
 }
 
 func TestExecute(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	tests := []struct {
 		name        string
@@ -229,7 +229,7 @@ func TestExecute(t *testing.T) {
 }
 
 func TestExecuteLifecycle(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	type step struct {
 		name         string
@@ -425,7 +425,7 @@ func TestExecuteLifecycle(t *testing.T) {
 }
 
 func TestExecuteMultiRepo(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 
 	t.Run("polyrepo lib + consumer-only app bumps app without tagging", func(t *testing.T) {
 		lib := memvcs.New(map[string][]byte{

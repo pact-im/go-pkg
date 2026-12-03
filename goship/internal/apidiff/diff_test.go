@@ -1,7 +1,6 @@
 package apidiff
 
 import (
-	"context"
 	"path/filepath"
 	"testing"
 
@@ -114,7 +113,7 @@ func TestSuggestedBumpAndCheckCompatibility(t *testing.T) {
 }
 
 func TestCompareViaMemVCS(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	ar, err := txtar.ParseFile(filepath.Join("testdata", "base.txtar"))
 	if err != nil {
 		t.Fatalf("parse base fixture: %v", err)

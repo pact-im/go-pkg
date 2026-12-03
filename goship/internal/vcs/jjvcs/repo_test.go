@@ -1,7 +1,6 @@
 package jjvcs_test
 
 import (
-	"context"
 	"testing"
 
 	"go.pact.im/x/goship/internal/vcs/vcstest"
@@ -19,7 +18,7 @@ func TestResolveNonCurrentBookmark(t *testing.T) {
 	fx := h.Setup(t, "workspace.txtar")
 	fx.CreateBranch(t, "release-branch")
 
-	rev, err := fx.VCS.ResolveRev(context.Background(), "release-branch")
+	rev, err := fx.VCS.ResolveRev(t.Context(), "release-branch")
 	if err != nil {
 		t.Fatalf("ResolveRev(release-branch): %v", err)
 	}

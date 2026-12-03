@@ -3,7 +3,6 @@
 package vcstest
 
 import (
-	"context"
 	"embed"
 	"os"
 	"os/exec"
@@ -127,7 +126,7 @@ func GitHarness() Harness {
 			RunCmd(t, dir, nil, "git", "add", ".")
 			RunCmd(t, dir, nil, "git", "commit", "-m", "initial commit")
 
-			v, err := gitvcs.Open(context.Background(), dir, gitvcs.Config{})
+			v, err := gitvcs.Open(t.Context(), dir, gitvcs.Config{})
 			if err != nil {
 				t.Fatalf("gitvcs.Open: %v", err)
 			}
@@ -162,7 +161,7 @@ func HgHarness() Harness {
 			RunCmd(t, dir, hgEnv, "hg", "add")
 			RunCmd(t, dir, hgEnv, "hg", "commit", "-m", "initial commit")
 
-			v, err := hgvcs.Open(context.Background(), dir, hgvcs.Config{})
+			v, err := hgvcs.Open(t.Context(), dir, hgvcs.Config{})
 			if err != nil {
 				t.Fatalf("hgvcs.Open: %v", err)
 			}
@@ -187,7 +186,7 @@ func FossilHarness() Harness {
 			base := t.TempDir()
 			repoDB := filepath.Join(base, "repo.fossil")
 			dir := filepath.Join(base, "work")
-			if err := os.MkdirAll(dir, 0o755); err != nil {
+			if err := os.MkdirAll(dir, vcs.DirPerm); err != nil {
 				t.Fatal(err)
 			}
 			RunCmd(t, base, nil, "fossil", "init", "--admin-user", "tester", repoDB)
@@ -197,7 +196,7 @@ func FossilHarness() Harness {
 			RunCmd(t, dir, nil, "fossil", "add", ".")
 			RunCmd(t, dir, nil, "fossil", "commit", "--no-warnings", "-m", "initial commit")
 
-			v, err := fossilvcs.Open(context.Background(), dir, fossilvcs.Config{})
+			v, err := fossilvcs.Open(t.Context(), dir, fossilvcs.Config{})
 			if err != nil {
 				t.Fatalf("fossilvcs.Open: %v", err)
 			}
@@ -235,7 +234,7 @@ func JJHarness() Harness {
 			RunCmd(t, dir, nil, "jj", "bookmark", "create", "main", "-r", "@-")
 			RunCmd(t, dir, nil, "jj", "edit", "main")
 
-			v, err := jjvcs.Open(context.Background(), dir, jjvcs.Config{})
+			v, err := jjvcs.Open(t.Context(), dir, jjvcs.Config{})
 			if err != nil {
 				t.Fatalf("jjvcs.Open: %v", err)
 			}
@@ -265,7 +264,7 @@ func TestContract(t *testing.T, h Harness) {
 		RequireBinaries(t, h.Binaries...)
 	}
 
-	ctx := context.Background()
+	ctx := t.Context()
 	fx := h.Setup(t, "workspace.txtar")
 	v := fx.VCS
 
@@ -395,10 +394,10 @@ func AddGitSymlink(t *testing.T, dir string, extraEnv []string, relPath, target 
 // WriteFile writes content to p, creating parent directories as needed.
 func WriteFile(t *testing.T, p, content string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(p), vcs.DirPerm); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(content), vcs.FilePerm); err != nil {
 		t.Fatal(err)
 	}
 }
