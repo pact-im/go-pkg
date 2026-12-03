@@ -201,8 +201,10 @@ func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
 	if err != nil {
 		return err
 	}
+	// Prevent Git on Windows from rewriting LF to CRLF when archiving.
+	// See https://cs.opensource.google/go/x/mod/+/refs/tags/v0.42.0:zip/zip.go;l=660.
 	cmd := exec.CommandContext(ctx, r.gitProgram,
-		"-c", "core.autocrlf=false",
+		"-c", "core.autocrlf=input",
 		"-c", "core.eol=lf",
 		"--git-dir", r.gitDir, "archive", "--format=tar", resolved.ID,
 	)

@@ -18,6 +18,12 @@ import (
 	"go.pact.im/x/goship/internal/vcs"
 )
 
+// licenseFile is the repository-root license filename that Go’s module zip
+// builder copies into submodules that do not contain one of their own.
+// See https://go.googlesource.com/go/+/refs/tags/go1.20.4/src/cmd/go/internal/modfetch/coderepo.go#1118
+// and https://cs.opensource.google/go/x/mod/+/refs/tags/v0.42.0:zip/zip.go;l=712.
+const licenseFile = "LICENSE"
+
 // Checksums holds the canonical Go module zip and go.mod h1 checksums for a
 // single module version.
 type Checksums struct {
@@ -60,14 +66,14 @@ func ComputeFS(fsys fs.FS, modDir, modPath, ver string, tracked []vcs.FileEntry)
 	hasRootLicense := false
 	for _, entry := range tracked {
 		cleanPath := path.Clean(strings.TrimPrefix(entry.Path, "./"))
-		if cleanPath == "LICENSE" {
+		if cleanPath == licenseFile {
 			hasRootLicense = true
 		}
 		rel, ok := trimModulePrefix(cleanPath, prefix)
 		if !ok || isInsideNestedSubmod(rel, nestedSubmods) {
 			continue
 		}
-		if rel == "LICENSE" {
+		if rel == licenseFile {
 			haveLicense = true
 		}
 		files = append(files, fsZipFile{
@@ -76,14 +82,13 @@ func ComputeFS(fsys fs.FS, modDir, modPath, ver string, tracked []vcs.FileEntry)
 			fsPath:  cleanPath,
 		})
 	}
-	// Match golang.org/x/mod/zip.CreateFromVCS and cmd/go/internal/modfetch:
-	// when a submodule has no LICENSE of its own, copy the repository root’s
-	// LICENSE into the module zip.
+	// When a submodule has no LICENSE of its own, copy the repository root’s
+	// LICENSE into the module zip so checksums match cmd/go and x/mod/zip.
 	if modDir != "." && !haveLicense && hasRootLicense {
 		files = append(files, fsZipFile{
-			zipPath: "LICENSE",
+			zipPath: licenseFile,
 			fsys:    fsys,
-			fsPath:  "LICENSE",
+			fsPath:  licenseFile,
 		})
 	}
 	if len(files) == 0 {

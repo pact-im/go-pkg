@@ -163,8 +163,12 @@ func (r *Repo) ReadFile(ctx context.Context, rev, slashPath string) ([]byte, err
 // Export extracts the tracked tree at rev into destDir using a single
 // "git archive" invocation.
 func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
+	// Prevent Git on Windows from rewriting LF to CRLF on archive/checkout so
+	// exported files and module zip checksums match cmd/go and x/mod/zip.
+	// See https://go.googlesource.com/go/+/refs/tags/go1.16.5/src/cmd/go/internal/modfetch/codehost/git.go#826
+	// and https://cs.opensource.google/go/x/mod/+/refs/tags/v0.42.0:zip/zip.go;l=660.
 	cmd := exec.CommandContext(ctx, r.program,
-		"-c", "core.autocrlf=false",
+		"-c", "core.autocrlf=input",
 		"-c", "core.eol=lf",
 		"archive", "--format=tar", rev,
 	)
@@ -195,8 +199,11 @@ func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error)
 	if err != nil {
 		return nil, fmt.Errorf("create temp worktree dir: %w", err)
 	}
+	// Disable CRLF conversion on checkout so module zip checksums hashed from
+	// the temporary worktree match Git’s stored blobs on Windows.
+	// See https://cs.opensource.google/go/x/mod/+/refs/tags/v0.42.0:zip/zip.go;l=660.
 	if _, err := runGit(ctx, r.program, r.root,
-		"-c", "core.autocrlf=false",
+		"-c", "core.autocrlf=input",
 		"-c", "core.eol=lf",
 		"worktree", "add", "--detach", tmpDir, rev.ID,
 	); err != nil {
