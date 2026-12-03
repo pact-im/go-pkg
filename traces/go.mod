@@ -8,8 +8,8 @@ require (
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
 	go.opentelemetry.io/proto/otlp v1.11.1
-	go.pact.im/x/clock v0.0.24
-	go.pact.im/x/httpclient v0.0.24
+	go.pact.im/x/clock v0.0.25
+	go.pact.im/x/httpclient v0.0.25
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 )
