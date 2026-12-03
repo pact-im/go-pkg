@@ -143,14 +143,14 @@ func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
 
 	dir := t.TempDir()
 	files := map[string]string{
-		"LICENSE":       "MIT License\n",
-		"sub/go.mod":    "module example.com/sub\n\ngo 1.27.0\n",
-		"sub/sub.go":    "package sub\n\nfunc Value() int { return 1 }\n",
-		"own/LICENSE":   "Apache-2.0\n",
-		"own/go.mod":    "module example.com/own\n\ngo 1.27.0\n",
-		"own/own.go":    "package own\n",
-		"sub/n/go.mod":  "module example.com/sub/n\n\ngo 1.27.0\n",
-		"sub/n/n.go":    "package n\n",
+		"LICENSE":      "MIT License\n",
+		"sub/go.mod":   "module example.com/sub\n\ngo 1.27.0\n",
+		"sub/sub.go":   "package sub\n\nfunc Value() int { return 1 }\n",
+		"own/LICENSE":  "Apache-2.0\n",
+		"own/go.mod":   "module example.com/own\n\ngo 1.27.0\n",
+		"own/own.go":   "package own\n",
+		"sub/n/go.mod": "module example.com/sub/n\n\ngo 1.27.0\n",
+		"sub/n/n.go":   "package n\n",
 	}
 	var tracked []vcs.FileEntry
 	for rel, content := range files {
