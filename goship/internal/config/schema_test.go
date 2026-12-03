@@ -93,14 +93,14 @@ func TestParse(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:       "umbrella repos map parses with consumer-only tag false",
-			input:      `{"repos": {"lib": {"dir": "../lib"}, "app": {"dir": "../app", "tag": false}}}`,
+			name:       "consumer-only repo config with tag false",
+			input:      `{"tag": false}`,
 			wantVCS:    "auto",
 			wantWSMode: workspace.ModeAuto,
 		},
 		{
-			name:    "umbrella repo missing dir fails",
-			input:   `{"repos": {"lib": {}}}`,
+			name:    "use field is rejected in per-repo goship.json",
+			input:   `{"use": {"lib": "../lib"}}`,
 			wantErr: true,
 		},
 		{
@@ -156,6 +156,49 @@ func TestParse(t *testing.T) {
 			}
 			if roundTripped.VCS.Name() != cfg.VCS.Name() || roundTripped.Workspace.Mode() != cfg.Workspace.Mode() {
 				t.Fatalf("round-trip mismatch: got %+v, want %+v", roundTripped, cfg)
+			}
+		})
+	}
+}
+
+func TestParseWorkFile(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		wantErr bool
+	}{
+		{
+			name:  "valid work file",
+			input: `{"use": {"go-pkg": "./go-pkg", "pact-go": "./pact-go"}, "check": "warn"}`,
+		},
+		{
+			name:    "empty use map fails",
+			input:   `{}`,
+			wantErr: true,
+		},
+		{
+			name:    "empty dir in use fails",
+			input:   `{"use": {"lib": ""}}`,
+			wantErr: true,
+		},
+		{
+			name:    "unknown field rejected",
+			input:   `{"use": {"lib": "./lib"}, "exclude": ["_tools"]}`,
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			wf, err := ParseWorkFile([]byte(tc.input))
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("ParseWorkFile() = %+v, want error", wf)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseWorkFile() unexpected error: %v", err)
 			}
 		})
 	}

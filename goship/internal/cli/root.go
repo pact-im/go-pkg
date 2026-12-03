@@ -154,29 +154,49 @@ func loadRuntime(ctx context.Context, fs *flag.FlagSet, cf *commonFlags, stdout 
 	revOverrides := parseKeyValFlags(cf.revs)
 
 	var cfg config.Config
-	var cfgDir string
+	var workFile config.WorkFile
+	var workDir string
+
 	if cf.configPath != "" {
-		var err error
-		cfg, err = readConfigFile(cf.configPath)
-		if err != nil {
-			return nil, err
-		}
 		absCfg, err := filepath.Abs(cf.configPath)
 		if err != nil {
 			return nil, err
 		}
-		cfgDir = filepath.Dir(absCfg)
+		if isWorkConfigPath(absCfg) {
+			workFile, err = readWorkConfigFile(absCfg)
+			if err != nil {
+				return nil, err
+			}
+			workDir = filepath.Dir(absCfg)
+			cfg.Check = workFile.Check
+			cfg.CommitTemplate = workFile.CommitTemplate
+			cfg.TagTemplate = workFile.TagTemplate
+		} else {
+			cfg, err = readConfigFile(absCfg)
+			if err != nil {
+				return nil, err
+			}
+		}
 	} else if len(dirs) == 1 {
 		absDir, err := filepath.Abs(dirs[0])
 		if err != nil {
 			return nil, fmt.Errorf("resolve directory %q: %w", dirs[0], err)
 		}
-		if p, ok := findConfigFile(absDir, config.DefaultFileName); ok {
+		workPath := filepath.Join(absDir, config.DefaultWorkFileName)
+		if info, err := os.Stat(workPath); err == nil && !info.IsDir() {
+			workFile, err = readWorkConfigFile(workPath)
+			if err != nil {
+				return nil, err
+			}
+			workDir = absDir
+			cfg.Check = workFile.Check
+			cfg.CommitTemplate = workFile.CommitTemplate
+			cfg.TagTemplate = workFile.TagTemplate
+		} else if p, ok := findConfigFile(absDir, config.DefaultFileName); ok {
 			cfg, err = readConfigFile(p)
 			if err != nil {
 				return nil, err
 			}
-			cfgDir = filepath.Dir(p)
 		}
 	}
 
@@ -192,46 +212,46 @@ func loadRuntime(ctx context.Context, fs *flag.FlagSet, cf *commonFlags, stdout 
 			}
 			name := filepath.Base(absDir)
 			if seenNames[name] {
-				return nil, fmt.Errorf("duplicate repository basename %q from -dir flags (use an umbrella goship.json with distinct repo names)", name)
+				return nil, fmt.Errorf(
+					"duplicate repository basename %q from -dir flags (use %s with distinct names)",
+					name, config.DefaultWorkFileName,
+				)
 			}
 			seenNames[name] = true
 
-			var repoLocal config.Config
+			var repoCfg config.Config
 			if p, ok := findConfigFile(absDir, config.DefaultFileName); ok {
-				repoLocal, err = readConfigFile(p)
+				repoCfg, err = readConfigFile(p)
 				if err != nil {
 					return nil, err
 				}
 			}
-			merged := config.MergeRepo(cfg, repoLocal, config.RepoConfig{Dir: absDir})
-			r, err := openRepo(ctx, name, absDir, merged, cf, setFlags, revOverrides)
+			r, err := openRepo(ctx, name, absDir, repoCfg, cf, setFlags, revOverrides)
 			if err != nil {
 				return nil, err
 			}
 			repos = append(repos, r)
 		}
 
-	case len(cfg.Repos) > 0:
-		// Umbrella goship.json multi-repo mode.
-		for _, name := range slices.Sorted(maps.Keys(cfg.Repos)) {
-			rc := cfg.Repos[name]
-			repoDir := rc.Dir
+	case len(workFile.Use) > 0:
+		// Multi-repo mode via goship.work.json (flat, non-recursive).
+		for _, name := range slices.Sorted(maps.Keys(workFile.Use)) {
+			repoDir := workFile.Use[name]
 			if !filepath.IsAbs(repoDir) {
-				repoDir = filepath.Join(cfgDir, filepath.FromSlash(repoDir))
+				repoDir = filepath.Join(workDir, filepath.FromSlash(repoDir))
 			}
 			absDir, err := filepath.Abs(repoDir)
 			if err != nil {
 				return nil, fmt.Errorf("resolve directory for repo %q: %w", name, err)
 			}
-			var repoLocal config.Config
+			var repoCfg config.Config
 			if p, ok := findConfigFile(absDir, config.DefaultFileName); ok {
-				repoLocal, err = readConfigFile(p)
+				repoCfg, err = readConfigFile(p)
 				if err != nil {
 					return nil, err
 				}
 			}
-			merged := config.MergeRepo(cfg, repoLocal, rc)
-			r, err := openRepo(ctx, name, absDir, merged, cf, setFlags, revOverrides)
+			r, err := openRepo(ctx, name, absDir, repoCfg, cf, setFlags, revOverrides)
 			if err != nil {
 				return nil, err
 			}
@@ -244,16 +264,7 @@ func loadRuntime(ctx context.Context, fs *flag.FlagSet, cf *commonFlags, stdout 
 		if err != nil {
 			return nil, fmt.Errorf("resolve directory %q: %w", dirs[0], err)
 		}
-		rc := config.RepoConfig{
-			Dir:             absDir,
-			VCS:             cfg.VCS,
-			Workspace:       cfg.Workspace,
-			Include:         cfg.Include,
-			Exclude:         cfg.Exclude,
-			ExcludeVersions: cfg.ExcludeVersions,
-			Remote:          cfg.Remote,
-		}
-		r, err := openRepo(ctx, "", absDir, rc, cf, setFlags, revOverrides)
+		r, err := openRepo(ctx, "", absDir, cfg, cf, setFlags, revOverrides)
 		if err != nil {
 			return nil, err
 		}
@@ -277,7 +288,7 @@ func openRepo(
 	ctx context.Context,
 	name string,
 	absDir string,
-	rc config.RepoConfig,
+	rc config.Config,
 	cf *commonFlags,
 	setFlags map[string]bool,
 	revOverrides map[string]string,
@@ -346,6 +357,23 @@ func parseKeyValFlags(vals []string) map[string]string {
 		}
 	}
 	return out
+}
+
+func isWorkConfigPath(p string) bool {
+	base := filepath.Base(p)
+	return base == config.DefaultWorkFileName || strings.HasSuffix(base, ".work.json")
+}
+
+func readWorkConfigFile(path string) (config.WorkFile, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return config.WorkFile{}, fmt.Errorf("read work config %q: %w", path, err)
+	}
+	wf, err := config.ParseWorkFile(data)
+	if err != nil {
+		return config.WorkFile{}, fmt.Errorf("work config %q: %w", path, err)
+	}
+	return wf, nil
 }
 
 func readConfigFile(path string) (config.Config, error) {

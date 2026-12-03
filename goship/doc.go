@@ -72,22 +72,28 @@
 //
 // # Multiple Repositories
 //
-// Multi-repo releases can be run ad-hoc by repeating -dir (each directory
-// inherits its own goship.json) or configured via an umbrella goship.json.
+// Just like go.mod and go.work, goship separates per-repository configuration
+// (goship.json, committed in each repository) from multi-repository workspace
+// composition (goship.work.json, kept locally in a parent workspace directory
+// or passed via -config). Multi-repo releases can also be run ad-hoc by
+// repeating -dir. Each repository’s own goship.json is the sole source of
+// truth for that repository.
+//
 // Targets and overrides match by full module path (go.pact.im/x/traces),
 // repo:dir (pact-go:.), unambiguous bare dir (traces), or repository name
 // (go-pkg=patch).
 //
-// Excluded modules and repositories marked "tag": false act as consumers: they
-// are never tagged, but their non-locally-replaced dependencies on released
-// modules are updated in a single commit per repository. When -push is set,
-// repositories are pushed in dependency order.
+// Excluded modules and repositories with "tag": false in their goship.json act
+// as consumers: they are never tagged, but their non-locally-replaced
+// dependencies on released modules are updated in a single commit per
+// repository. When -push is set, repositories are pushed in dependency order.
 //
 // # Configuration
 //
-// Goship automatically loads goship.json from the repository root (or -config).
+// Goship loads goship.work.json from -dir if present, or otherwise loads
+// goship.json from the repository root (overridable via -config).
 //
-// Single-repo example:
+// Per-repository goship.json example:
 //
 //	{
 //	  "workspace": { "work": { "file": "go.work.example" } },
@@ -96,12 +102,13 @@
 //	  "excludeVersions": ["v0.0.0-00010101000000-000000000000"]
 //	}
 //
-// Umbrella multi-repo example (library monorepo + consumer-only service repo):
+// Multi-repository goship.work.json example (each listed directory uses its
+// own goship.json, e.g. pact-go/goship.json setting "tag": false):
 //
 //	{
-//	  "repos": {
-//	    "go-pkg": { "dir": "../go-pkg" },
-//	    "pact-go": { "dir": "../pact-go", "tag": false }
+//	  "use": {
+//	    "go-pkg": "./go-pkg",
+//	    "pact-go": "./pact-go"
 //	  }
 //	}
 //

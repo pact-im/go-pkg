@@ -1,14 +1,17 @@
 package config
 
 import (
-	"cmp"
 	"encoding/json/v2"
 	"fmt"
-	"slices"
 )
 
-// DefaultFileName is the configuration file loaded from the repository root.
+// DefaultFileName is the per-repository configuration file loaded from the
+// repository root.
 const DefaultFileName = "goship.json"
+
+// DefaultWorkFileName is the multi-repository workspace configuration file
+// (analogous to go.work).
+const DefaultWorkFileName = "goship.work.json"
 
 // DefaultCommitTemplate is the default Go text/template used for dependency
 // update commit messages.
@@ -47,13 +50,9 @@ func ParseCheckMode(raw string) (CheckMode, error) {
 	}
 }
 
-// RepoConfig configures a single repository inside an umbrella goship.json.
-// Unset fields inherit from the repository’s own goship.json (if present) and
-// then from the umbrella Config’s top-level defaults.
-type RepoConfig struct {
-	// Dir is the repository directory (relative to the umbrella config’s directory).
-	Dir string `json:"dir,omitzero"`
-
+// Config holds per-repository configuration for goship (goship.json). The zero
+// value uses defaults for all fields.
+type Config struct {
 	// VCS selects and configures the version control backend.
 	VCS VCSConfig `json:"vcs,omitzero"`
 
@@ -64,40 +63,6 @@ type RepoConfig struct {
 	// Set to false for consumer-only repositories that only receive go.mod/go.sum
 	// dependency bumps.
 	Tag *bool `json:"tag,omitzero"`
-
-	// Include restricts selection to modules matching at least one glob pattern.
-	Include []string `json:"include,omitzero"`
-
-	// Exclude skips modules matching any glob pattern.
-	Exclude []string `json:"exclude,omitzero"`
-
-	// ExcludeVersions skips modules requiring any of these exact versions.
-	ExcludeVersions []string `json:"excludeVersions,omitzero"`
-
-	// Remote overrides the VCS’s default remote used by -push.
-	Remote string `json:"remote,omitzero"`
-}
-
-// ShouldTag reports whether modules in this repository should be tagged (default true).
-func (r RepoConfig) ShouldTag() bool {
-	if r.Tag == nil {
-		return true
-	}
-	return *r.Tag
-}
-
-// Config holds repository-level or umbrella multi-repository configuration for
-// goship. The zero value uses defaults for all fields.
-type Config struct {
-	// Repos defines a multi-repository topology keyed by repository name.
-	// When empty, goship operates on the single repository at -dir.
-	Repos map[string]RepoConfig `json:"repos,omitzero"`
-
-	// VCS selects and configures the version control backend.
-	VCS VCSConfig `json:"vcs,omitzero"`
-
-	// Workspace selects and configures how Go modules are loaded.
-	Workspace WorkspaceConfig `json:"workspace,omitzero"`
 
 	// Check controls apidiff semver compatibility checks ("off", "warn", "error").
 	Check CheckMode `json:"check,omitzero"`
@@ -125,38 +90,15 @@ type Config struct {
 	Remote string `json:"remote,omitzero"`
 }
 
-// MergeRepo layers umbrella defaults, per-repo goship.json, and umbrella
-// repos[name] overrides into an effective RepoConfig.
-func MergeRepo(umbrella, repoLocal Config, override RepoConfig) RepoConfig {
-	vcsCfg := umbrella.VCS
-	if !repoLocal.VCS.IsZero() {
-		vcsCfg = repoLocal.VCS
+// ShouldTag reports whether modules in this repository should be tagged (default true).
+func (c Config) ShouldTag() bool {
+	if c.Tag == nil {
+		return true
 	}
-	if !override.VCS.IsZero() {
-		vcsCfg = override.VCS
-	}
-
-	wsCfg := umbrella.Workspace
-	if !repoLocal.Workspace.IsZero() {
-		wsCfg = repoLocal.Workspace
-	}
-	if !override.Workspace.IsZero() {
-		wsCfg = override.Workspace
-	}
-
-	return RepoConfig{
-		Dir:             override.Dir,
-		VCS:             vcsCfg,
-		Workspace:       wsCfg,
-		Tag:             override.Tag,
-		Include:         slices.Concat(umbrella.Include, repoLocal.Include, override.Include),
-		Exclude:         slices.Concat(umbrella.Exclude, repoLocal.Exclude, override.Exclude),
-		ExcludeVersions: slices.Concat(umbrella.ExcludeVersions, repoLocal.ExcludeVersions, override.ExcludeVersions),
-		Remote:          cmp.Or(override.Remote, repoLocal.Remote, umbrella.Remote),
-	}
+	return *c.Tag
 }
 
-// Parse strictly parses JSON configuration bytes using encoding/json/v2.
+// Parse strictly parses per-repository goship.json bytes using encoding/json/v2.
 func Parse(data []byte) (Config, error) {
 	var cfg Config
 	if err := json.Unmarshal(data, &cfg, json.RejectUnknownMembers(true)); err != nil {
@@ -168,16 +110,44 @@ func Parse(data []byte) (Config, error) {
 	if _, err := cfg.Workspace.Loader(); err != nil {
 		return Config{}, fmt.Errorf("parse config: %w", err)
 	}
-	for name, rc := range cfg.Repos {
+	return cfg, nil
+}
+
+// WorkFile holds multi-repository workspace configuration (goship.work.json),
+// analogous to go.work. Each listed directory loads its own goship.json.
+type WorkFile struct {
+	// Use maps repository names to directories (relative to goship.work.json).
+	Use map[string]string `json:"use"`
+
+	// Check optionally sets the default apidiff compatibility check mode.
+	Check CheckMode `json:"check,omitzero"`
+
+	// CommitTemplate optionally sets the default commit message template.
+	CommitTemplate string `json:"commitTemplate,omitzero"`
+
+	// TagTemplate optionally sets the default tag message template.
+	TagTemplate string `json:"tagTemplate,omitzero"`
+}
+
+// ParseWorkFile strictly parses goship.work.json bytes using encoding/json/v2.
+func ParseWorkFile(data []byte) (WorkFile, error) {
+	var wf WorkFile
+	if err := json.Unmarshal(data, &wf, json.RejectUnknownMembers(true)); err != nil {
+		return WorkFile{}, fmt.Errorf("parse work config: %w", err)
+	}
+	if _, err := ParseCheckMode(string(wf.Check)); err != nil {
+		return WorkFile{}, fmt.Errorf("parse work config: %w", err)
+	}
+	if len(wf.Use) == 0 {
+		return WorkFile{}, fmt.Errorf("parse work config: use must not be empty")
+	}
+	for name, dir := range wf.Use {
 		if name == "" {
-			return Config{}, fmt.Errorf("parse config: repos key must not be empty")
+			return WorkFile{}, fmt.Errorf("parse work config: use key must not be empty")
 		}
-		if rc.Dir == "" {
-			return Config{}, fmt.Errorf("parse config: repos.%s.dir must not be empty", name)
-		}
-		if _, err := rc.Workspace.Loader(); err != nil {
-			return Config{}, fmt.Errorf("parse config: repos.%s: %w", name, err)
+		if dir == "" {
+			return WorkFile{}, fmt.Errorf("parse work config: use.%s must not be empty", name)
 		}
 	}
-	return cfg, nil
+	return wf, nil
 }
