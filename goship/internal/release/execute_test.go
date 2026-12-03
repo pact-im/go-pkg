@@ -51,6 +51,88 @@ func TestExecute(t *testing.T) {
 		wantFiles      []fileCheck
 	}{
 		{
+			name:        "single-module repo without go.work",
+			fixture:     "single.txtar",
+			spec:        "v0.1.0",
+			wantLayers:  1,
+			wantCommits: 0,
+			wantTags:    []string{"v0.1.0"},
+		},
+		{
+			name:        "major-branch v2 single-module repo",
+			fixture:     "major_branch_v2.txtar",
+			spec:        "patch",
+			wantLayers:  1,
+			wantCommits: 0,
+			wantTags:    []string{"v2.0.0"},
+		},
+		{
+			name:    "root module with nested submodule and excluded example",
+			fixture: "root_nested.txtar",
+			spec:    "v0.1.0",
+			filter: modgraph.FilterOptions{
+				Exclude: []string{"example"},
+			},
+			wantLayers:     2,
+			wantCommits:    2,
+			wantTags:       []string{"v0.1.0", "sub/v0.1.0"},
+			wantPostUpdate: 1,
+			wantFiles: []fileCheck{
+				{
+					path:    "sub/go.mod",
+					contain: []string{"example.com/root v0.1.0"},
+				},
+				{
+					path:    "sub/go.sum",
+					contain: []string{"example.com/root v0.1.0 h1:"},
+				},
+				{
+					path:    "example/go.mod",
+					contain: []string{"example.com/root v0.1.0"},
+				},
+				{
+					path:    "example/go.sum",
+					contain: []string{"example.com/root v0.1.0 h1:"},
+				},
+			},
+		},
+		{
+			name:        "indirect intra-workspace dependency is bumped",
+			fixture:     "indirect_dep.txtar",
+			spec:        "v0.1.0",
+			wantLayers:  3,
+			wantCommits: 2,
+			wantTags:    []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"},
+			wantFiles: []fileCheck{
+				{
+					path:    "c/go.mod",
+					contain: []string{"example.com/b v0.1.0", "example.com/a v0.1.0 // indirect"},
+				},
+				{
+					path:    "c/go.sum",
+					contain: []string{"example.com/a v0.1.0 h1:", "example.com/b v0.1.0 h1:"},
+				},
+			},
+		},
+		{
+			name:        "submodule sub and sub/v2 simultaneous release",
+			fixture:     "sub_v2.txtar",
+			spec:        "patch",
+			wantLayers:  2,
+			wantCommits: 1,
+			wantTags:    []string{"sub/v0.0.1", "sub/v2.0.0", "app/v0.0.1"},
+			wantFiles: []fileCheck{
+				{
+					path:    "app/go.mod",
+					contain: []string{"example.com/repo/sub/v2 v2.0.0"},
+				},
+				{
+					path:    "app/go.sum",
+					contain: []string{"example.com/repo/sub/v2 v2.0.0 h1:"},
+				},
+			},
+		},
+		{
 			name:        "layered 3-module release",
 			fixture:     "layered.txtar",
 			spec:        "v0.1.0",
@@ -164,127 +246,220 @@ func TestExecute(t *testing.T) {
 	}
 }
 
-func TestExecuteDuplicateTagAndChangedOnly(t *testing.T) {
+func TestExecuteLifecycle(t *testing.T) {
 	ctx := context.Background()
-	repo := loadMemRepo(t, "layered.txtar")
-	ws := &workspace.AutoLoader{}
-	spec, err := version.ParseSpec("v0.1.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	plan, err := release.BuildPlan(ctx, release.PlanOptions{
-		VCS:       repo,
-		Workspace: ws,
-		Spec:      spec,
-	})
-	if err != nil {
-		t.Fatalf("BuildPlan: %v", err)
-	}
-	if _, err := release.Execute(ctx, plan, release.ExecuteOptions{VCS: repo}); err != nil {
-		t.Fatalf("Execute: %v", err)
-	}
-
-	if _, err := release.BuildPlan(ctx, release.PlanOptions{
-		VCS:       repo,
-		Workspace: ws,
-		Spec:      spec,
-	}); err == nil {
-		t.Fatal("expected tag conflict error on duplicate version")
-	}
-
-	repo.CommitFiles("update b", map[string][]byte{
-		"b/b.go": []byte("package b\n\nconst V = 2\n"),
-	})
-	patchSpec, err := version.ParseSpec("patch")
-	if err != nil {
-		t.Fatal(err)
-	}
-	changedPlan, err := release.BuildPlan(ctx, release.PlanOptions{
-		VCS:            repo,
-		Workspace:      ws,
-		Spec:           patchSpec,
-		ChangedOnly:    true,
-		WithDependents: true,
-	})
-	if err != nil {
-		t.Fatalf("BuildPlan changed-only: %v", err)
-	}
-	if changedPlan.TotalModules != 2 || len(changedPlan.Layers) != 2 {
-		t.Fatalf("changed plan modules=%d layers=%d, want 2/2", changedPlan.TotalModules, len(changedPlan.Layers))
-	}
-	if changedPlan.Layers[0].Modules[0].Tag != "b/v0.1.1" || changedPlan.Layers[1].Modules[0].Tag != "c/v0.1.1" {
-		t.Fatalf("unexpected changed tags: %+v", changedPlan.Layers)
-	}
-}
-
-func TestMultiMajorSimultaneousRelease(t *testing.T) {
-	ctx := context.Background()
-	repo := loadMemRepo(t, "multimajor.txtar")
 	ws := &workspace.AutoLoader{}
 
-	// 1. Initial release with patch starts root at v0.0.1, v2/ at v2.0.0 (tagged
-	// at root as "v2.0.0"), and consumer at v0.0.1.
-	patchSpec, err := version.ParseSpec("patch")
-	if err != nil {
-		t.Fatal(err)
+	type fileCheck struct {
+		path    string
+		contain []string
+		absent  []string
 	}
-	plan1, err := release.BuildPlan(ctx, release.PlanOptions{
-		VCS:       repo,
-		Workspace: ws,
-		Spec:      patchSpec,
-	})
-	if err != nil {
-		t.Fatalf("BuildPlan initial: %v", err)
-	}
-	res1, err := release.Execute(ctx, plan1, release.ExecuteOptions{VCS: repo})
-	if err != nil {
-		t.Fatalf("Execute initial: %v", err)
-	}
-	wantTags := []string{"consumer/v0.0.1", "v0.0.1", "v2.0.0"}
-	gotTags := slices.Clone(res1.Publish.Tags)
-	slices.Sort(gotTags)
-	if !slices.Equal(gotTags, wantTags) {
-		t.Fatalf("initial tags = %v, want %v", gotTags, wantTags)
+	type step struct {
+		name         string
+		commitMsg    string
+		editFiles    map[string][]byte
+		spec         string
+		changedOnly  bool
+		skipExisting bool
+		wantPlanErr  bool
+		wantCommits  int
+		wantTags     []string
+		wantFiles    []fileCheck
 	}
 
-	// 2. Edit only v2/foo.go: root "." must NOT be marked changed (nested v2/
-	// boundary excluded), only v2 (v2.0.1) and its dependent consumer (v0.0.2).
-	repo.CommitFiles("update v2", map[string][]byte{
-		"v2/foo.go": []byte("package foo\n\nfunc V2() int { return 22 }\n"),
-	})
+	tests := []struct {
+		name    string
+		fixture string
+		steps   []step
+	}{
+		{
+			name:    "single-module patch -> minor-rc -> pre -> release",
+			fixture: "single.txtar",
+			steps: []step{
+				{
+					name:        "initial patch",
+					spec:        "patch",
+					wantCommits: 0,
+					wantTags:    []string{"v0.0.1"},
+				},
+				{
+					name:        "start minor rc",
+					commitMsg:   "add feature",
+					editFiles:   map[string][]byte{"single.go": []byte("package single\n\nfunc Hello() string { return \"hi\" }\n")},
+					spec:        "minor-rc",
+					changedOnly: true,
+					wantCommits: 0,
+					wantTags:    []string{"v0.1.0-rc.1"},
+				},
+				{
+					name:        "bump rc counter",
+					commitMsg:   "tweak feature",
+					editFiles:   map[string][]byte{"single.go": []byte("package single\n\nfunc Hello() string { return \"hey\" }\n")},
+					spec:        "pre",
+					changedOnly: true,
+					wantCommits: 0,
+					wantTags:    []string{"v0.1.0-rc.2"},
+				},
+				{
+					name:        "graduate release",
+					spec:        "release",
+					wantCommits: 0,
+					wantTags:    []string{"v0.1.0"},
+				},
+			},
+		},
+		{
+			name:    "layered prerelease lifecycle updates dependent go.mod",
+			fixture: "layered.txtar",
+			steps: []step{
+				{
+					name:        "minor-rc across layers",
+					spec:        "minor-rc",
+					wantCommits: 2,
+					wantTags:    []string{"a/v0.1.0-rc.1", "b/v0.1.0-rc.1", "c/v0.1.0-rc.1"},
+					wantFiles: []fileCheck{
+						{path: "c/go.mod", contain: []string{"example.com/a v0.1.0-rc.1", "example.com/b v0.1.0-rc.1"}},
+					},
+				},
+				{
+					name:        "pre bumps rc counter across layers",
+					spec:        "pre",
+					wantCommits: 2,
+					wantTags:    []string{"a/v0.1.0-rc.2", "b/v0.1.0-rc.2", "c/v0.1.0-rc.2"},
+					wantFiles: []fileCheck{
+						{path: "c/go.mod", contain: []string{"example.com/a v0.1.0-rc.2", "example.com/b v0.1.0-rc.2"}},
+					},
+				},
+				{
+					name:        "release graduates all layers",
+					spec:        "release",
+					wantCommits: 2,
+					wantTags:    []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"},
+					wantFiles: []fileCheck{
+						{path: "c/go.mod", contain: []string{"example.com/a v0.1.0", "example.com/b v0.1.0"}},
+					},
+				},
+			},
+		},
+		{
+			name:    "duplicate tag error, skip-existing, and changed-only dependents",
+			fixture: "layered.txtar",
+			steps: []step{
+				{
+					name:        "initial v0.1.0",
+					spec:        "v0.1.0",
+					wantCommits: 2,
+					wantTags:    []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"},
+				},
+				{
+					name:        "duplicate tag fails without skip-existing",
+					spec:        "v0.1.0",
+					wantPlanErr: true,
+				},
+				{
+					name:         "all skipped fails with ErrNoModules",
+					spec:         "v0.1.0",
+					skipExisting: true,
+					wantPlanErr:  true,
+				},
+				{
+					name:        "edit b triggers b and dependent c only",
+					commitMsg:   "update b",
+					editFiles:   map[string][]byte{"b/b.go": []byte("package b\n\nconst V = 2\n")},
+					spec:        "patch",
+					changedOnly: true,
+					wantCommits: 1,
+					wantTags:    []string{"b/v0.1.1", "c/v0.1.1"},
+				},
+			},
+		},
+		{
+			name:    "multi-major v1+v2 simultaneous release and nested change isolation",
+			fixture: "multimajor.txtar",
+			steps: []step{
+				{
+					name:        "initial release starts root at v0.0.1 and v2 at v2.0.0",
+					spec:        "patch",
+					wantCommits: 1,
+					wantTags:    []string{"consumer/v0.0.1", "v0.0.1", "v2.0.0"},
+				},
+				{
+					name:        "edit v2 only leaves root unchanged",
+					commitMsg:   "update v2",
+					editFiles:   map[string][]byte{"v2/foo.go": []byte("package foo\n\nfunc V2() int { return 22 }\n")},
+					spec:        "patch",
+					changedOnly: true,
+					wantCommits: 1,
+					wantTags:    []string{"consumer/v0.0.2", "v2.0.1"},
+					wantFiles: []fileCheck{
+						{path: "consumer/go.mod", contain: []string{"example.com/foo v0.0.1", "example.com/foo/v2 v2.0.1"}},
+					},
+				},
+			},
+		},
+	}
 
-	plan2, err := release.BuildPlan(ctx, release.PlanOptions{
-		VCS:            repo,
-		Workspace:      ws,
-		Spec:           patchSpec,
-		ChangedOnly:    true,
-		WithDependents: true,
-	})
-	if err != nil {
-		t.Fatalf("BuildPlan v2 change: %v", err)
-	}
-	res2, err := release.Execute(ctx, plan2, release.ExecuteOptions{VCS: repo})
-	if err != nil {
-		t.Fatalf("Execute v2 change: %v", err)
-	}
-	wantTags2 := []string{"consumer/v0.0.2", "v2.0.1"}
-	gotTags2 := slices.Clone(res2.Publish.Tags)
-	slices.Sort(gotTags2)
-	if !slices.Equal(gotTags2, wantTags2) {
-		t.Fatalf("v2-change tags = %v, want %v", gotTags2, wantTags2)
-	}
-
-	rev, err := repo.ResolveRev(ctx, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	consumerMod, err := repo.ReadFile(ctx, rev.ID, "consumer/go.mod")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(consumerMod), "example.com/foo v0.0.1") ||
-		!strings.Contains(string(consumerMod), "example.com/foo/v2 v2.0.1") {
-		t.Fatalf("unexpected consumer/go.mod:\n%s", consumerMod)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := loadMemRepo(t, tc.fixture)
+			for _, st := range tc.steps {
+				if len(st.editFiles) > 0 {
+					repo.CommitFiles(st.commitMsg, st.editFiles)
+				}
+				spec, err := version.ParseSpec(st.spec)
+				if err != nil {
+					t.Fatalf("%s: ParseSpec(%q): %v", st.name, st.spec, err)
+				}
+				plan, err := release.BuildPlan(ctx, release.PlanOptions{
+					VCS:            repo,
+					Workspace:      ws,
+					Spec:           spec,
+					ChangedOnly:    st.changedOnly,
+					WithDependents: true,
+					SkipExisting:   st.skipExisting,
+				})
+				if st.wantPlanErr {
+					if err == nil {
+						t.Fatalf("%s: BuildPlan succeeded, want error", st.name)
+					}
+					continue
+				}
+				if err != nil {
+					t.Fatalf("%s: BuildPlan: %v", st.name, err)
+				}
+				res, err := release.Execute(ctx, plan, release.ExecuteOptions{VCS: repo})
+				if err != nil {
+					t.Fatalf("%s: Execute: %v", st.name, err)
+				}
+				if len(res.Commits) != st.wantCommits {
+					t.Fatalf("%s: commits = %d, want %d", st.name, len(res.Commits), st.wantCommits)
+				}
+				gotTags := slices.Clone(res.Publish.Tags)
+				wantTags := slices.Clone(st.wantTags)
+				slices.Sort(gotTags)
+				slices.Sort(wantTags)
+				if !slices.Equal(gotTags, wantTags) {
+					t.Fatalf("%s: tags = %v, want %v", st.name, gotTags, wantTags)
+				}
+				for _, fc := range st.wantFiles {
+					data, err := repo.ReadFile(ctx, res.Publish.FinalID, fc.path)
+					if err != nil {
+						t.Fatalf("%s: ReadFile %s: %v", st.name, fc.path, err)
+					}
+					content := string(data)
+					for _, sub := range fc.contain {
+						if !strings.Contains(content, sub) {
+							t.Errorf("%s: %s missing %q:\n%s", st.name, fc.path, sub, content)
+						}
+					}
+					for _, sub := range fc.absent {
+						if strings.Contains(content, sub) {
+							t.Errorf("%s: %s unexpectedly contains %q:\n%s", st.name, fc.path, sub, content)
+						}
+					}
+				}
+			}
+		})
 	}
 }

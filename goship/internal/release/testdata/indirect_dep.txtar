@@ -1,0 +1,43 @@
+-- go.work --
+go 1.27.0
+
+use (
+	./a
+	./b
+	./c
+)
+-- a/go.mod --
+module example.com/a
+
+go 1.27.0
+-- a/a.go --
+package a
+
+func A() string { return "a" }
+-- b/go.mod --
+module example.com/b
+
+go 1.27.0
+
+require example.com/a v0.0.0
+-- b/b.go --
+package b
+
+import "example.com/a"
+
+func B() string { return a.A() }
+-- c/go.mod --
+module example.com/c
+
+go 1.27.0
+
+require (
+	example.com/b v0.0.0
+	example.com/a v0.0.0 // indirect
+)
+-- c/c.go --
+package c
+
+import "example.com/b"
+
+func C() string { return b.B() }

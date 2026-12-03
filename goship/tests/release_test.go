@@ -24,7 +24,7 @@ func TestReleaseIntegration(t *testing.T) {
 				t.Skipf("%s binary not found in PATH: %v", h.binary, err)
 			}
 
-			v, editB := h.setup(t)
+			v, commitFile := h.setup(t, "workspace.txtar")
 
 			// 1. Inspect discovers 3 layers and skips _tools.
 			ins, err := release.Inspect(ctx, release.InspectOptions{
@@ -95,7 +95,7 @@ func TestReleaseIntegration(t *testing.T) {
 			}
 
 			// 3. Edit only b, then run a changed-only patch release.
-			editB(t)
+			commitFile(t, "b/b.go", "package b\n\nconst V = 2\n")
 			patchSpec, err := version.ParseSpec("patch")
 			if err != nil {
 				t.Fatal(err)
@@ -126,6 +126,71 @@ func TestReleaseIntegration(t *testing.T) {
 				if !slices.Contains(tags, want) {
 					t.Fatalf("missing patch tag %q in %v", want, tags)
 				}
+			}
+		})
+	}
+}
+
+func TestSingleModuleIntegration(t *testing.T) {
+	ctx := context.Background()
+	ws := &workspace.AutoLoader{}
+
+	for _, h := range allHarnesses() {
+		t.Run(h.name, func(t *testing.T) {
+			if _, err := exec.LookPath(h.binary); err != nil {
+				t.Skipf("%s binary not found in PATH: %v", h.binary, err)
+			}
+
+			v, commitFile := h.setup(t, "single.txtar")
+
+			// 1. Initial release with no go.work creates 0 commits and 1 tag.
+			spec, err := version.ParseSpec("v0.1.0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan, err := release.BuildPlan(ctx, release.PlanOptions{
+				VCS:       v,
+				Workspace: ws,
+				Spec:      spec,
+			})
+			if err != nil {
+				t.Fatalf("BuildPlan initial: %v", err)
+			}
+			if plan.Workspace.Mode != workspace.ModeWalk {
+				t.Fatalf("Workspace = %+v, want walk", plan.Workspace)
+			}
+			if plan.TotalCommits != 0 || plan.TotalTags != 1 {
+				t.Fatalf("plan commits=%d tags=%d, want 0/1", plan.TotalCommits, plan.TotalTags)
+			}
+			res, err := release.Execute(ctx, plan, release.ExecuteOptions{VCS: v})
+			if err != nil {
+				t.Fatalf("Execute initial: %v", err)
+			}
+			if len(res.Commits) != 0 || !slices.Equal(res.Publish.Tags, []string{"v0.1.0"}) {
+				t.Fatalf("initial result commits=%d tags=%v", len(res.Commits), res.Publish.Tags)
+			}
+
+			// 2. Edit single.go and run a changed-only patch release -> v0.1.1.
+			commitFile(t, "single.go", "package single\n\nfunc Hello() string { return \"updated\" }\n")
+			patchSpec, err := version.ParseSpec("patch")
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan2, err := release.BuildPlan(ctx, release.PlanOptions{
+				VCS:         v,
+				Workspace:   ws,
+				Spec:        patchSpec,
+				ChangedOnly: true,
+			})
+			if err != nil {
+				t.Fatalf("BuildPlan patch: %v", err)
+			}
+			res2, err := release.Execute(ctx, plan2, release.ExecuteOptions{VCS: v})
+			if err != nil {
+				t.Fatalf("Execute patch: %v", err)
+			}
+			if len(res2.Commits) != 0 || !slices.Equal(res2.Publish.Tags, []string{"v0.1.1"}) {
+				t.Fatalf("patch result commits=%d tags=%v", len(res2.Commits), res2.Publish.Tags)
 			}
 		})
 	}

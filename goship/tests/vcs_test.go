@@ -21,7 +21,7 @@ func TestVCSContract(t *testing.T) {
 				t.Skipf("%s binary not found in PATH: %v", h.binary, err)
 			}
 
-			v, editB := h.setup(t)
+			v, commitFile := h.setup(t, "workspace.txtar")
 
 			if v.Name() != h.name {
 				t.Fatalf("Name() = %q, want %q", v.Name(), h.name)
@@ -86,7 +86,7 @@ func TestVCSContract(t *testing.T) {
 			}
 
 			// Verify ChangedFiles detects edits scoped to a subdirectory.
-			editB(t)
+			commitFile(t, "b/b.go", "package b\n\nconst V = 2\n")
 			rev2, err := v.ResolveRev(ctx, "")
 			if err != nil {
 				t.Fatalf("ResolveRev after edit: %v", err)

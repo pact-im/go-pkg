@@ -179,15 +179,19 @@ func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
 	run("commit", "-m", "initial")
 
 	for _, tc := range []struct {
+		name    string
 		subdir  string
 		modPath string
+		ver     string
 	}{
-		{subdir: "sub", modPath: "example.com/sub"},
-		{subdir: "own", modPath: "example.com/own"},
+		{name: "root", subdir: "", modPath: "example.com/root", ver: "v1.0.0"},
+		{name: "v2", subdir: "v2", modPath: "example.com/root/v2", ver: "v2.0.0"},
+		{name: "sub", subdir: "sub", modPath: "example.com/sub", ver: "v0.1.0"},
+		{name: "own", subdir: "own", modPath: "example.com/own", ver: "v0.1.0"},
 	} {
-		t.Run(tc.subdir, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			var wantZip bytes.Buffer
-			mv := module.Version{Path: tc.modPath, Version: "v0.1.0"}
+			mv := module.Version{Path: tc.modPath, Version: tc.ver}
 			if err := modzip.CreateFromVCS(&wantZip, mv, dir, "HEAD", tc.subdir); err != nil {
 				t.Fatalf("CreateFromVCS: %v", err)
 			}
@@ -196,7 +200,11 @@ func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
 				t.Fatalf("hashZipBytes: %v", err)
 			}
 
-			got, err := Compute(dir, tc.subdir, tc.modPath, "v0.1.0", tracked)
+			modDir := tc.subdir
+			if modDir == "" {
+				modDir = "."
+			}
+			got, err := Compute(dir, modDir, tc.modPath, tc.ver, tracked)
 			if err != nil {
 				t.Fatalf("Compute: %v", err)
 			}

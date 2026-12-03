@@ -19,7 +19,7 @@ import (
 type vcsHarness struct {
 	name   string
 	binary string
-	setup  func(t *testing.T) (v vcs.VCS, editB func(t *testing.T))
+	setup  func(t *testing.T, fixture string) (v vcs.VCS, commitFile func(t *testing.T, relPath, content string))
 }
 
 func allHarnesses() []vcsHarness {
@@ -31,11 +31,11 @@ func allHarnesses() []vcsHarness {
 	}
 }
 
-func seedWorkspace(t *testing.T, dstDir string) {
+func seedFixture(t *testing.T, fixture, dstDir string) {
 	t.Helper()
-	ar, err := txtar.ParseFile(filepath.Join("testdata", "workspace.txtar"))
+	ar, err := txtar.ParseFile(filepath.Join("testdata", fixture))
 	if err != nil {
-		t.Fatalf("parse testdata/workspace.txtar: %v", err)
+		t.Fatalf("parse testdata/%s: %v", fixture, err)
 	}
 	for _, f := range ar.Files {
 		writeFile(t, filepath.Join(dstDir, filepath.FromSlash(f.Name)), string(f.Data))
@@ -46,14 +46,14 @@ func gitHarness() vcsHarness {
 	return vcsHarness{
 		name:   "git",
 		binary: "git",
-		setup: func(t *testing.T) (vcs.VCS, func(*testing.T)) {
+		setup: func(t *testing.T, fixture string) (vcs.VCS, func(*testing.T, string, string)) {
 			dir := t.TempDir()
 			runCmd(t, dir, nil, "git", "init", "-b", "main")
 			runCmd(t, dir, nil, "git", "config", "user.name", "Test User")
 			runCmd(t, dir, nil, "git", "config", "user.email", "test@example.com")
 			runCmd(t, dir, nil, "git", "config", "commit.gpgsign", "false")
 			runCmd(t, dir, nil, "git", "config", "tag.gpgsign", "false")
-			seedWorkspace(t, dir)
+			seedFixture(t, fixture, dir)
 			runCmd(t, dir, nil, "git", "add", ".")
 			runCmd(t, dir, nil, "git", "commit", "-m", "initial commit")
 
@@ -61,12 +61,12 @@ func gitHarness() vcsHarness {
 			if err != nil {
 				t.Fatalf("gitvcs.Open: %v", err)
 			}
-			editB := func(t *testing.T) {
-				writeFile(t, filepath.Join(dir, "b", "b.go"), "package b\n\nconst V = 2\n")
-				runCmd(t, dir, nil, "git", "add", "b/b.go")
-				runCmd(t, dir, nil, "git", "commit", "-m", "update b")
+			commitFile := func(t *testing.T, relPath, content string) {
+				writeFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
+				runCmd(t, dir, nil, "git", "add", relPath)
+				runCmd(t, dir, nil, "git", "commit", "-m", "update "+relPath)
 			}
-			return v, editB
+			return v, commitFile
 		},
 	}
 }
@@ -76,11 +76,11 @@ func hgHarness() vcsHarness {
 	return vcsHarness{
 		name:   "hg",
 		binary: "hg",
-		setup: func(t *testing.T) (vcs.VCS, func(*testing.T)) {
+		setup: func(t *testing.T, fixture string) (vcs.VCS, func(*testing.T, string, string)) {
 			dir := t.TempDir()
 			runCmd(t, dir, hgEnv, "hg", "init")
 			writeFile(t, filepath.Join(dir, ".hg", "hgrc"), "[ui]\nusername = Test User <test@example.com>\n")
-			seedWorkspace(t, dir)
+			seedFixture(t, fixture, dir)
 			runCmd(t, dir, hgEnv, "hg", "add")
 			runCmd(t, dir, hgEnv, "hg", "commit", "-m", "initial commit")
 
@@ -88,11 +88,11 @@ func hgHarness() vcsHarness {
 			if err != nil {
 				t.Fatalf("hgvcs.Open: %v", err)
 			}
-			editB := func(t *testing.T) {
-				writeFile(t, filepath.Join(dir, "b", "b.go"), "package b\n\nconst V = 2\n")
-				runCmd(t, dir, hgEnv, "hg", "commit", "-m", "update b", "b/b.go")
+			commitFile := func(t *testing.T, relPath, content string) {
+				writeFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
+				runCmd(t, dir, hgEnv, "hg", "commit", "-m", "update "+relPath, relPath)
 			}
-			return v, editB
+			return v, commitFile
 		},
 	}
 }
@@ -101,7 +101,7 @@ func fossilHarness() vcsHarness {
 	return vcsHarness{
 		name:   "fossil",
 		binary: "fossil",
-		setup: func(t *testing.T) (vcs.VCS, func(*testing.T)) {
+		setup: func(t *testing.T, fixture string) (vcs.VCS, func(*testing.T, string, string)) {
 			base := t.TempDir()
 			repoDB := filepath.Join(base, "repo.fossil")
 			dir := filepath.Join(base, "work")
@@ -111,7 +111,7 @@ func fossilHarness() vcsHarness {
 			runCmd(t, base, nil, "fossil", "init", "--admin-user", "tester", repoDB)
 			runCmd(t, dir, nil, "fossil", "open", repoDB)
 			runCmd(t, dir, nil, "fossil", "user", "default", "tester")
-			seedWorkspace(t, dir)
+			seedFixture(t, fixture, dir)
 			runCmd(t, dir, nil, "fossil", "add", ".")
 			runCmd(t, dir, nil, "fossil", "commit", "--no-warnings", "-m", "initial commit")
 
@@ -119,12 +119,12 @@ func fossilHarness() vcsHarness {
 			if err != nil {
 				t.Fatalf("fossilvcs.Open: %v", err)
 			}
-			editB := func(t *testing.T) {
+			commitFile := func(t *testing.T, relPath, content string) {
 				runCmd(t, dir, nil, "fossil", "update")
-				writeFile(t, filepath.Join(dir, "b", "b.go"), "package b\n\nconst V = 2\n")
-				runCmd(t, dir, nil, "fossil", "commit", "--no-warnings", "--hash", "--nosync", "-m", "update b", "b/b.go")
+				writeFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
+				runCmd(t, dir, nil, "fossil", "commit", "--no-warnings", "--hash", "--nosync", "-m", "update "+relPath, relPath)
 			}
-			return v, editB
+			return v, commitFile
 		},
 	}
 }
@@ -133,14 +133,14 @@ func jjHarness() vcsHarness {
 	return vcsHarness{
 		name:   "jj",
 		binary: "jj",
-		setup: func(t *testing.T) (vcs.VCS, func(*testing.T)) {
+		setup: func(t *testing.T, fixture string) (vcs.VCS, func(*testing.T, string, string)) {
 			dir := t.TempDir()
 			runCmd(t, dir, nil, "jj", "git", "init", "--colocate")
 			runCmd(t, dir, nil, "jj", "config", "set", "--repo", "user.name", "Test User")
 			runCmd(t, dir, nil, "jj", "config", "set", "--repo", "user.email", "test@example.com")
 			runCmd(t, dir, nil, "git", "config", "user.name", "Test User")
 			runCmd(t, dir, nil, "git", "config", "user.email", "test@example.com")
-			seedWorkspace(t, dir)
+			seedFixture(t, fixture, dir)
 			runCmd(t, dir, nil, "jj", "commit", "-m", "initial commit")
 			runCmd(t, dir, nil, "jj", "bookmark", "create", "main", "-r", "@-")
 			runCmd(t, dir, nil, "jj", "edit", "main")
@@ -149,14 +149,14 @@ func jjHarness() vcsHarness {
 			if err != nil {
 				t.Fatalf("jjvcs.Open: %v", err)
 			}
-			editB := func(t *testing.T) {
+			commitFile := func(t *testing.T, relPath, content string) {
 				runCmd(t, dir, nil, "jj", "new", "main")
-				writeFile(t, filepath.Join(dir, "b", "b.go"), "package b\n\nconst V = 2\n")
-				runCmd(t, dir, nil, "jj", "commit", "-m", "update b")
+				writeFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
+				runCmd(t, dir, nil, "jj", "commit", "-m", "update "+relPath)
 				runCmd(t, dir, nil, "jj", "bookmark", "set", "main", "-r", "@-")
 				runCmd(t, dir, nil, "jj", "edit", "main")
 			}
-			return v, editB
+			return v, commitFile
 		},
 	}
 }
