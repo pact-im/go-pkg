@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
 )
 
 // RewriteResult holds the pure output of RewriteModule.
@@ -149,7 +150,7 @@ func mergeGoSum(orig []byte, replaced map[string]string, applied map[string]Chec
 	slices.SortFunc(entries, func(a, b sumEntry) int {
 		return cmp.Or(
 			cmp.Compare(a.mod, b.mod),
-			cmp.Compare(a.ver, b.ver),
+			compareSumVersion(a.ver, b.ver),
 			cmp.Compare(a.hash, b.hash),
 		)
 	})
@@ -160,4 +161,19 @@ func mergeGoSum(orig []byte, replaced map[string]string, applied map[string]Chec
 		fmt.Fprintf(&buf, "%s %s %s\n", e.mod, e.ver, e.hash)
 	}
 	return buf.Bytes()
+}
+
+func compareSumVersion(a, b string) int {
+	aBase, aMod := strings.CutSuffix(a, "/go.mod")
+	bBase, bMod := strings.CutSuffix(b, "/go.mod")
+	if c := semver.Compare(aBase, bBase); c != 0 {
+		return c
+	}
+	if aMod != bMod {
+		if aMod {
+			return 1
+		}
+		return -1
+	}
+	return cmp.Compare(a, b)
 }

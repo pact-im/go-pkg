@@ -204,3 +204,46 @@ func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
 		})
 	}
 }
+
+func TestRewriteModuleSortsGoSumBySemver(t *testing.T) {
+	initialMod := "module example.com/b\n\ngo 1.27.0\n\nrequire example.com/a v0.0.1\n"
+	initialSum := strings.Join([]string{
+		"example.com/a v0.0.1 h1:oldzip=",
+		"example.com/a v0.0.1/go.mod h1:oldmod=",
+		"github.com/stretchr/testify v1.12.1 h1:zip12=",
+		"github.com/stretchr/testify v1.12.1/go.mod h1:mod12=",
+		"github.com/stretchr/testify v1.3.0/go.mod h1:mod3=",
+		"github.com/stretchr/testify v1.7.0/go.mod h1:mod7=",
+		"",
+	}, "\n")
+
+	res, err := RewriteModule(
+		"go.mod",
+		[]byte(initialMod),
+		[]byte(initialSum),
+		map[string]Checksums{
+			"example.com/a": {
+				Module:  "example.com/a",
+				Version: "v0.1.0",
+				ZipHash: "h1:newzip=",
+				ModHash: "h1:newmod=",
+			},
+		},
+	)
+	if err != nil {
+		t.Fatalf("RewriteModule: %v", err)
+	}
+
+	wantSum := strings.Join([]string{
+		"example.com/a v0.1.0 h1:newzip=",
+		"example.com/a v0.1.0/go.mod h1:newmod=",
+		"github.com/stretchr/testify v1.3.0/go.mod h1:mod3=",
+		"github.com/stretchr/testify v1.7.0/go.mod h1:mod7=",
+		"github.com/stretchr/testify v1.12.1 h1:zip12=",
+		"github.com/stretchr/testify v1.12.1/go.mod h1:mod12=",
+		"",
+	}, "\n")
+	if string(res.GoSum) != wantSum {
+		t.Fatalf("go.sum mismatch:\ngot:\n%s\nwant:\n%s", res.GoSum, wantSum)
+	}
+}
