@@ -130,12 +130,24 @@ func (r *Repo) ResolveRev(ctx context.Context, rev string) (vcs.Revision, error)
 	}
 	res := vcs.Revision{ID: strings.TrimSpace(lines[0])}
 	if len(lines) > 1 {
+		var first string
 		for bm := range strings.SplitSeq(strings.TrimSpace(lines[1]), ",") {
-			if bm = strings.TrimSpace(bm); bm != "" {
+			bm = strings.TrimSpace(bm)
+			if bm == "" {
+				continue
+			}
+			if first == "" {
+				first = bm
+			}
+			if bm == rev {
 				res.Ref = bm
 				res.Label = bm
 				break
 			}
+		}
+		if res.Ref == "" && rev == defaultRev && first != "" {
+			res.Ref = first
+			res.Label = first
 		}
 	}
 	return res, nil
@@ -236,7 +248,10 @@ func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error)
 		return nil, fmt.Errorf("create temp jj workspace dir: %w", err)
 	}
 	wsName := filepath.Base(tmpDir)
-	if _, err := runJJ(ctx, r.program, r.root, "workspace", "add", "--name", wsName, "--revision", rev.ID, tmpDir); err != nil {
+	_, err = runJJ(ctx, r.program, r.root,
+		"workspace", "add", "--name", wsName, "--revision", rev.ID, tmpDir,
+	)
+	if err != nil {
 		_ = os.RemoveAll(tmpDir)
 		return nil, fmt.Errorf("jj workspace add: %w", err)
 	}

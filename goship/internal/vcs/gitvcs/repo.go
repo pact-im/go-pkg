@@ -52,27 +52,41 @@ func Opener(cfg Config) vcs.Opener {
 	}
 }
 
-// Repo implements vcs.VCS for a Git repository.
+// Repo implements vcs.VCS for a Git repository (working tree or bare).
 type Repo struct {
 	root    string
 	program string
 	cfg     Config
+	bare    bool
 }
 
-// Open locates the Git repository containing dir.
+// Open locates the Git repository containing dir (including linked worktrees
+// and bare repositories).
 func Open(ctx context.Context, dir string, cfg Config) (vcs.VCS, error) {
 	prog, err := exec.LookPath(cmp.Or(cfg.Program, Name))
 	if err != nil {
 		return nil, fmt.Errorf("git binary not found: %w", err)
 	}
-	out, err := runGit(ctx, prog, dir, "rev-parse", "--show-toplevel")
-	if err != nil {
+	if out, err := runGit(ctx, prog, dir, "rev-parse", "--show-toplevel"); err == nil {
+		return &Repo{
+			root:    filepath.Clean(strings.TrimSpace(out)),
+			program: prog,
+			cfg:     cfg,
+		}, nil
+	}
+	isBare, err := runGit(ctx, prog, dir, "rev-parse", "--is-bare-repository")
+	if err != nil || strings.TrimSpace(isBare) != "true" {
 		return nil, fmt.Errorf("not a git repository: %w", err)
 	}
+	gitDir, err := runGit(ctx, prog, dir, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return nil, fmt.Errorf("resolve bare git repository: %w", err)
+	}
 	return &Repo{
-		root:    filepath.Clean(strings.TrimSpace(out)),
+		root:    filepath.Clean(strings.TrimSpace(gitDir)),
 		program: prog,
 		cfg:     cfg,
+		bare:    true,
 	}, nil
 }
 
@@ -281,6 +295,10 @@ func listFiles(ctx context.Context, program, dir, rev, subDir string) ([]vcs.Fil
 		}
 		modeVal, err := strconv.ParseUint(fields[0], 8, 32)
 		if err != nil {
+			continue
+		}
+		// Skip symlinks (mode 120000): Go module zips ignore symlinks.
+		if modeVal&0o170000 == 0o120000 {
 			continue
 		}
 		mode := fs.FileMode(0o644)

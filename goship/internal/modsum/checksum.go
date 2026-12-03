@@ -73,6 +73,13 @@ func ComputeFS(fsys fs.FS, modDir, modPath, ver string, tracked []vcs.FileEntry)
 		if !ok || isInsideNestedSubmod(rel, nestedSubmods) {
 			continue
 		}
+		// Skip non-regular files (e.g. symlinks), matching x/mod/zip.CreateFromVCS.
+		if info, err := fs.Stat(fsys, cleanPath); err == nil && !info.Mode().IsRegular() {
+			continue
+		}
+		if entry.Mode&fs.ModeSymlink != 0 {
+			continue
+		}
 		if rel == licenseFile {
 			haveLicense = true
 		}

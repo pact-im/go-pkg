@@ -95,8 +95,10 @@ func (s *session) Publish(ctx context.Context) (vcs.PublishResult, error) {
 	var signedTags []preparedTag
 
 	checkedOutBranch := ""
-	if sym, err := runGit(ctx, s.repo.program, s.repo.root, "symbolic-ref", "-q", "HEAD"); err == nil {
-		checkedOutBranch = strings.TrimSpace(sym)
+	if !s.repo.bare {
+		if sym, err := runGit(ctx, s.repo.program, s.repo.root, "symbolic-ref", "-q", "HEAD"); err == nil {
+			checkedOutBranch = strings.TrimSpace(sym)
+		}
 	}
 
 	hasNewCommits := s.rev.Ref != "" && finalID != s.rev.ID
