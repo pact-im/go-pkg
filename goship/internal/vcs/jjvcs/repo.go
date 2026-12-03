@@ -201,7 +201,11 @@ func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, r.gitProgram, "-c", "core.autocrlf=false", "--git-dir", r.gitDir, "archive", "--format=tar", resolved.ID)
+	cmd := exec.CommandContext(ctx, r.gitProgram,
+		"-c", "core.autocrlf=false",
+		"-c", "core.eol=lf",
+		"--git-dir", r.gitDir, "archive", "--format=tar", resolved.ID,
+	)
 	cmd.Dir = r.root
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

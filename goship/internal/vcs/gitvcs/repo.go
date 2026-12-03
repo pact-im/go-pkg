@@ -163,7 +163,11 @@ func (r *Repo) ReadFile(ctx context.Context, rev, slashPath string) ([]byte, err
 // Export extracts the tracked tree at rev into destDir using a single
 // "git archive" invocation.
 func (r *Repo) Export(ctx context.Context, rev, destDir string) error {
-	cmd := exec.CommandContext(ctx, r.program, "-c", "core.autocrlf=false", "archive", "--format=tar", rev)
+	cmd := exec.CommandContext(ctx, r.program,
+		"-c", "core.autocrlf=false",
+		"-c", "core.eol=lf",
+		"archive", "--format=tar", rev,
+	)
 	cmd.Dir = r.root
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -191,7 +195,11 @@ func (r *Repo) Begin(ctx context.Context, rev vcs.Revision) (vcs.Session, error)
 	if err != nil {
 		return nil, fmt.Errorf("create temp worktree dir: %w", err)
 	}
-	if _, err := runGit(ctx, r.program, r.root, "worktree", "add", "--detach", tmpDir, rev.ID); err != nil {
+	if _, err := runGit(ctx, r.program, r.root,
+		"-c", "core.autocrlf=false",
+		"-c", "core.eol=lf",
+		"worktree", "add", "--detach", tmpDir, rev.ID,
+	); err != nil {
 		_ = os.RemoveAll(tmpDir)
 		return nil, fmt.Errorf("create git worktree at %s: %w", rev.ID, err)
 	}

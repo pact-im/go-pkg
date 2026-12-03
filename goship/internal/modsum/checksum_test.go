@@ -1,10 +1,17 @@
 package modsum
 
 import (
+	"bytes"
 	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"golang.org/x/mod/module"
+	modzip "golang.org/x/mod/zip"
 
 	"go.pact.im/x/goship/internal/vcs"
 )
@@ -123,6 +130,82 @@ func TestComputeFSAndRewriteModule(t *testing.T) {
 				if strings.Contains(sumStr, sub) {
 					t.Fatalf("go.sum unexpectedly contains %q:\n%s", sub, sumStr)
 				}
+			}
+		})
+	}
+}
+
+func TestComputeFSMatchesCreateFromVCSWithRootLicense(t *testing.T) {
+	gitBin, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git not found in PATH")
+	}
+
+	dir := t.TempDir()
+	files := map[string]string{
+		"LICENSE":       "MIT License\n",
+		"sub/go.mod":    "module example.com/sub\n\ngo 1.27.0\n",
+		"sub/sub.go":    "package sub\n\nfunc Value() int { return 1 }\n",
+		"own/LICENSE":   "Apache-2.0\n",
+		"own/go.mod":    "module example.com/own\n\ngo 1.27.0\n",
+		"own/own.go":    "package own\n",
+		"sub/n/go.mod":  "module example.com/sub/n\n\ngo 1.27.0\n",
+		"sub/n/n.go":    "package n\n",
+	}
+	var tracked []vcs.FileEntry
+	for rel, content := range files {
+		dst := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dst, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		tracked = append(tracked, vcs.FileEntry{Path: rel, Mode: 0o644})
+	}
+
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command(gitBin, args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Test",
+			"GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=Test",
+			"GIT_COMMITTER_EMAIL=test@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, out)
+		}
+	}
+	run("init")
+	run("add", ".")
+	run("commit", "-m", "initial")
+
+	for _, tc := range []struct {
+		subdir  string
+		modPath string
+	}{
+		{subdir: "sub", modPath: "example.com/sub"},
+		{subdir: "own", modPath: "example.com/own"},
+	} {
+		t.Run(tc.subdir, func(t *testing.T) {
+			var wantZip bytes.Buffer
+			mv := module.Version{Path: tc.modPath, Version: "v0.1.0"}
+			if err := modzip.CreateFromVCS(&wantZip, mv, dir, "HEAD", tc.subdir); err != nil {
+				t.Fatalf("CreateFromVCS: %v", err)
+			}
+			wantHash, err := hashZipBytes(wantZip.Bytes())
+			if err != nil {
+				t.Fatalf("hashZipBytes: %v", err)
+			}
+
+			got, err := Compute(dir, tc.subdir, tc.modPath, "v0.1.0", tracked)
+			if err != nil {
+				t.Fatalf("Compute: %v", err)
+			}
+			if got.ZipHash != wantHash {
+				t.Fatalf("ZipHash = %s, want %s", got.ZipHash, wantHash)
 			}
 		})
 	}

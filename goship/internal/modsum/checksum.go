@@ -56,15 +56,34 @@ func ComputeFS(fsys fs.FS, modDir, modPath, ver string, tracked []vcs.FileEntry)
 	}
 
 	var files []modzip.File
+	haveLicense := false
+	hasRootLicense := false
 	for _, entry := range tracked {
-		rel, ok := trimModulePrefix(entry.Path, prefix)
+		cleanPath := path.Clean(strings.TrimPrefix(entry.Path, "./"))
+		if cleanPath == "LICENSE" {
+			hasRootLicense = true
+		}
+		rel, ok := trimModulePrefix(cleanPath, prefix)
 		if !ok || isInsideNestedSubmod(rel, nestedSubmods) {
 			continue
+		}
+		if rel == "LICENSE" {
+			haveLicense = true
 		}
 		files = append(files, fsZipFile{
 			zipPath: rel,
 			fsys:    fsys,
-			fsPath:  path.Clean(strings.TrimPrefix(entry.Path, "./")),
+			fsPath:  cleanPath,
+		})
+	}
+	// Match golang.org/x/mod/zip.CreateFromVCS and cmd/go/internal/modfetch:
+	// when a submodule has no LICENSE of its own, copy the repository root’s
+	// LICENSE into the module zip.
+	if modDir != "." && !haveLicense && hasRootLicense {
+		files = append(files, fsZipFile{
+			zipPath: "LICENSE",
+			fsys:    fsys,
+			fsPath:  "LICENSE",
 		})
 	}
 	if len(files) == 0 {
