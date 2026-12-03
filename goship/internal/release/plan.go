@@ -81,7 +81,7 @@ type ConsumerUpdate struct {
 // Plan is the immutable, validated release execution plan.
 type Plan struct {
 	VCS               string           `json:"vcs"`
-	Discovery         string           `json:"discovery"`
+	Workspace         workspace.Info   `json:"workspace"`
 	Revision          vcs.Revision     `json:"revision"`
 	Layers            []LayerPlan      `json:"layers"`
 	PostCommitMessage string           `json:"postCommitMessage,omitzero"`
@@ -247,7 +247,7 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 
 	plan := &Plan{
 		VCS:       snap.VCS,
-		Discovery: snap.Discovery,
+		Workspace: snap.Workspace,
 		Revision:  snap.Revision,
 		Skipped:   skippedInfo,
 	}

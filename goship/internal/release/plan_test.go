@@ -8,12 +8,13 @@ import (
 	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/vcs"
 	"go.pact.im/x/goship/internal/version"
+	"go.pact.im/x/goship/internal/workspace"
 )
 
 func TestPlanFromSnapshot(t *testing.T) {
 	baseSnap := &Snapshot{
 		VCS:       "mem",
-		Discovery: "work",
+		Workspace: workspace.Info{Mode: workspace.ModeWork, File: workspace.DefaultWorkFile},
 		Revision:  vcs.Revision{ID: "abc1234567", Label: "main"},
 		Modules: []*modgraph.Module{
 			{Path: "example.com/a", Dir: "a"},

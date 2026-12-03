@@ -1,10 +1,11 @@
 // Package workspace loads Go modules from a VCS repository revision via
-// go.work files or VCS tree walks.
+// go.work files, VCS tree walks, or explicit module directory lists.
 package workspace
 
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -29,69 +30,125 @@ const (
 	ModeWork Mode = "work"
 	// ModeWalk loads all tracked go.mod files in the VCS tree.
 	ModeWalk Mode = "walk"
+	// ModeModules loads an explicit list of repo-relative module directories.
+	ModeModules Mode = "modules"
 )
 
 // DefaultWorkFile is the default Go workspace filename.
 const DefaultWorkFile = "go.work"
 
-// Loader loads Go modules at a given VCS revision.
-type Loader interface {
-	Name() string
-	Load(ctx context.Context, v vcs.VCS, rev string) ([]*modgraph.Module, error)
+// Info describes the resolved workspace source used to load modules.
+type Info struct {
+	Mode Mode     `json:"mode"`
+	File string   `json:"file,omitzero"`
+	Dirs []string `json:"dirs,omitzero"`
 }
 
-// New returns a Loader for mode (ModeAuto, ModeWork, or ModeWalk).
-// If workFile is non-empty, ModeWork and ModeAuto read that repo-relative work
-// file instead of DefaultWorkFile.
-func New(mode Mode, workFile string) (Loader, error) {
-	switch mode {
-	case "", ModeAuto:
-		return &AutoLoader{WorkFile: workFile}, nil
+// String returns a concise human-readable description of the resolved workspace.
+func (i Info) String() string {
+	switch i.Mode {
 	case ModeWork:
-		return &WorkLoader{WorkFile: workFile}, nil
-	case ModeWalk:
-		return &WalkLoader{}, nil
+		if i.File != "" {
+			return string(ModeWork) + ":" + i.File
+		}
+		return string(ModeWork)
 	default:
-		return nil, fmt.Errorf("unknown workspace mode %q (expected auto, work, or walk)", mode)
+		return string(i.Mode)
 	}
 }
 
-// AutoLoader uses WorkLoader when a work file exists at the target revision and
-// falls back to WalkLoader otherwise.
-type AutoLoader struct {
-	WorkFile string
+// Result holds the resolved workspace metadata and loaded modules.
+type Result struct {
+	Info    Info
+	Modules []*modgraph.Module
 }
 
-// Name returns "auto".
-func (l *AutoLoader) Name() string { return string(ModeAuto) }
+// Loader loads Go modules at a given VCS revision.
+type Loader interface {
+	Load(ctx context.Context, v vcs.VCS, rev string) (Result, error)
+}
 
-// Load delegates to WorkLoader if a go.work file is present, else WalkLoader.
-func (l *AutoLoader) Load(ctx context.Context, v vcs.VCS, rev string) ([]*modgraph.Module, error) {
-	workFile := cmp.Or(l.WorkFile, DefaultWorkFile)
-	if data, err := v.ReadFile(ctx, rev, workFile); err == nil {
-		return loadWorkBytes(ctx, v, rev, workFile, data)
-	} else if l.WorkFile != "" {
-		return nil, fmt.Errorf("configured work file %q not found at %s: %w", workFile, rev, err)
+// Parse parses a workspace specification string:
+//   - "", "auto"
+//   - "walk"
+//   - "work" or "work:<file>"
+//   - "modules:<dir1>,<dir2>,..."
+func Parse(spec string) (Loader, error) {
+	if spec == "" {
+		return &AutoLoader{}, nil
+	}
+	modeStr, arg, hasArg := strings.Cut(spec, ":")
+	switch Mode(modeStr) {
+	case ModeAuto:
+		if hasArg {
+			return nil, fmt.Errorf("workspace mode %q does not accept an argument", ModeAuto)
+		}
+		return &AutoLoader{}, nil
+	case ModeWalk:
+		if hasArg {
+			return nil, fmt.Errorf("workspace mode %q does not accept an argument", ModeWalk)
+		}
+		return &WalkLoader{}, nil
+	case ModeWork:
+		if hasArg && arg == "" {
+			return nil, fmt.Errorf("workspace mode %q requires a non-empty file path after ':'", ModeWork)
+		}
+		return &WorkLoader{File: arg}, nil
+	case ModeModules:
+		if !hasArg || arg == "" {
+			return nil, fmt.Errorf("workspace mode %q requires comma-separated module dirs (e.g. modules:a,b)", ModeModules)
+		}
+		rawDirs := strings.Split(arg, ",")
+		for _, d := range rawDirs {
+			if strings.TrimSpace(d) == "" {
+				return nil, fmt.Errorf("workspace mode %q contains an empty directory entry", ModeModules)
+			}
+		}
+		return &ModulesLoader{Dirs: rawDirs}, nil
+	default:
+		return nil, fmt.Errorf("invalid workspace %q (expected auto, walk, work[:file], or modules:dir,...)", spec)
+	}
+}
+
+// AutoLoader uses WorkLoader when DefaultWorkFile exists at the target revision
+// and falls back to WalkLoader otherwise.
+type AutoLoader struct{}
+
+// Load delegates to WorkLoader if go.work is present, else WalkLoader.
+func (l *AutoLoader) Load(ctx context.Context, v vcs.VCS, rev string) (Result, error) {
+	if data, err := v.ReadFile(ctx, rev, DefaultWorkFile); err == nil {
+		mods, err := loadWorkBytes(ctx, v, rev, DefaultWorkFile, data)
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{
+			Info:    Info{Mode: ModeWork, File: DefaultWorkFile},
+			Modules: mods,
+		}, nil
 	}
 	return (&WalkLoader{}).Load(ctx, v, rev)
 }
 
 // WorkLoader loads modules listed in a go.work file.
 type WorkLoader struct {
-	WorkFile string
+	File string
 }
 
-// Name returns "work".
-func (l *WorkLoader) Name() string { return string(ModeWork) }
-
-// Load parses WorkFile (default "go.work") at rev and loads each used module.
-func (l *WorkLoader) Load(ctx context.Context, v vcs.VCS, rev string) ([]*modgraph.Module, error) {
-	workFile := cmp.Or(l.WorkFile, DefaultWorkFile)
+// Load parses File (default "go.work") at rev and loads each used module.
+func (l *WorkLoader) Load(ctx context.Context, v vcs.VCS, rev string) (Result, error) {
+	workFile := cmp.Or(l.File, DefaultWorkFile)
 	data, err := v.ReadFile(ctx, rev, workFile)
 	if err != nil {
-		return nil, fmt.Errorf("read %s at %s: %w", workFile, rev, err)
+		return Result{}, fmt.Errorf("read %s at %s: %w", workFile, rev, err)
 	}
-	return loadWorkBytes(ctx, v, rev, workFile, data)
+	mods, err := loadWorkBytes(ctx, v, rev, workFile, data)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{
+		Info:    Info{Mode: ModeWork, File: workFile},
+		Modules: mods,
+	}, nil
 }
 
 func loadWorkBytes(ctx context.Context, v vcs.VCS, rev, workFile string, data []byte) ([]*modgraph.Module, error) {
@@ -115,14 +172,11 @@ func loadWorkBytes(ctx context.Context, v vcs.VCS, rev, workFile string, data []
 // WalkLoader loads all tracked go.mod files in the VCS tree at rev.
 type WalkLoader struct{}
 
-// Name returns "walk".
-func (l *WalkLoader) Name() string { return string(ModeWalk) }
-
 // Load lists tracked files at rev and parses every non-ignored go.mod file.
-func (l *WalkLoader) Load(ctx context.Context, v vcs.VCS, rev string) ([]*modgraph.Module, error) {
+func (l *WalkLoader) Load(ctx context.Context, v vcs.VCS, rev string) (Result, error) {
 	entries, err := v.ListFiles(ctx, rev, "")
 	if err != nil {
-		return nil, fmt.Errorf("list files at %s: %w", rev, err)
+		return Result{}, fmt.Errorf("list files at %s: %w", rev, err)
 	}
 	var modDirs []string
 	for _, entry := range entries {
@@ -135,7 +189,42 @@ func (l *WalkLoader) Load(ctx context.Context, v vcs.VCS, rev string) ([]*modgra
 		}
 		modDirs = append(modDirs, modDir)
 	}
-	return readModules(ctx, v, rev, modDirs)
+	mods, err := readModules(ctx, v, rev, modDirs)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{
+		Info:    Info{Mode: ModeWalk},
+		Modules: mods,
+	}, nil
+}
+
+// ModulesLoader loads an explicit list of repo-relative module directories.
+type ModulesLoader struct {
+	Dirs []string
+}
+
+// Load validates Dirs and reads go.mod from each directory at rev.
+func (l *ModulesLoader) Load(ctx context.Context, v vcs.VCS, rev string) (Result, error) {
+	if len(l.Dirs) == 0 {
+		return Result{}, errors.New("workspace modules requires at least one directory")
+	}
+	modDirs := make([]string, 0, len(l.Dirs))
+	for _, raw := range l.Dirs {
+		rel := filepath.ToSlash(raw)
+		if !filepath.IsLocal(filepath.FromSlash(rel)) {
+			return Result{}, fmt.Errorf("non-local module dir %q", raw)
+		}
+		modDirs = append(modDirs, path.Clean(rel))
+	}
+	mods, err := readModules(ctx, v, rev, modDirs)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{
+		Info:    Info{Mode: ModeModules, Dirs: modDirs},
+		Modules: mods,
+	}, nil
 }
 
 func readModules(ctx context.Context, v vcs.VCS, rev string, modDirs []string) ([]*modgraph.Module, error) {

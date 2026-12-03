@@ -89,5 +89,8 @@ func Parse(data []byte) (Config, error) {
 	if _, err := ParseCheckMode(string(cfg.Check)); err != nil {
 		return Config{}, fmt.Errorf("parse config: %w", err)
 	}
+	if _, err := cfg.Workspace.Loader(); err != nil {
+		return Config{}, fmt.Errorf("parse config: %w", err)
+	}
 	return cfg, nil
 }

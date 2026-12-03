@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json/v2"
+	"slices"
 	"testing"
 
 	"go.pact.im/x/goship/internal/workspace"
@@ -16,6 +17,7 @@ func TestParse(t *testing.T) {
 		wantGitSign    *bool
 		wantWSMode     workspace.Mode
 		wantWorkFile   string
+		wantModDirs    []string
 		wantErr        bool
 	}{
 		{
@@ -47,6 +49,23 @@ func TestParse(t *testing.T) {
 			wantGitSign:    new(true),
 			wantWSMode:     workspace.ModeWork,
 			wantWorkFile:   "go.work.example",
+		},
+		{
+			name:        "explicit modules workspace",
+			input:       `{"workspace": {"modules": {"dirs": ["./a", "sub/b"]}}}`,
+			wantVCS:     "auto",
+			wantWSMode:  workspace.ModeModules,
+			wantModDirs: []string{"./a", "sub/b"},
+		},
+		{
+			name:    "auto workspace rejects file option",
+			input:   `{"workspace": {"auto": {"file": "go.work"}}}`,
+			wantErr: true,
+		},
+		{
+			name:    "modules workspace rejects empty dirs",
+			input:   `{"workspace": {"modules": {}}}`,
+			wantErr: true,
 		},
 		{
 			name:    "unknown nested backend field is rejected at parse time",
@@ -106,8 +125,14 @@ func TestParse(t *testing.T) {
 			if cfg.Workspace.Mode() != tc.wantWSMode {
 				t.Fatalf("Workspace.Mode() = %q, want %q", cfg.Workspace.Mode(), tc.wantWSMode)
 			}
-			if cfg.Workspace.WorkFile() != tc.wantWorkFile {
-				t.Fatalf("Workspace.WorkFile() = %q, want %q", cfg.Workspace.WorkFile(), tc.wantWorkFile)
+			if cfg.Workspace.Work.File != tc.wantWorkFile {
+				t.Fatalf("Workspace.Work.File = %q, want %q", cfg.Workspace.Work.File, tc.wantWorkFile)
+			}
+			if !slices.Equal(cfg.Workspace.Modules.Dirs, tc.wantModDirs) {
+				t.Fatalf("Workspace.Modules.Dirs = %v, want %v", cfg.Workspace.Modules.Dirs, tc.wantModDirs)
+			}
+			if _, err := cfg.Workspace.Loader(); err != nil {
+				t.Fatalf("Workspace.Loader() unexpected error: %v", err)
 			}
 
 			encoded, err := json.Marshal(cfg)

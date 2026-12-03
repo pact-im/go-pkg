@@ -25,7 +25,7 @@ type ModuleChange struct {
 // Snapshot is an immutable, I/O-free capture of repository state at a revision.
 type Snapshot struct {
 	VCS       string
-	Discovery string
+	Workspace workspace.Info
 	Revision  vcs.Revision
 	Modules   []*modgraph.Module
 	Tags      []string
@@ -48,10 +48,11 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 	if err != nil {
 		return nil, err
 	}
-	modules, err := opts.Workspace.Load(ctx, opts.VCS, rev.ID)
+	wsRes, err := opts.Workspace.Load(ctx, opts.VCS, rev.ID)
 	if err != nil {
 		return nil, err
 	}
+	modules := wsRes.Modules
 	tags, err := opts.VCS.Tags(ctx)
 	if err != nil {
 		return nil, err
@@ -137,7 +138,7 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 
 	return &Snapshot{
 		VCS:       opts.VCS.Name(),
-		Discovery: opts.Workspace.Name(),
+		Workspace: wsRes.Info,
 		Revision:  rev,
 		Modules:   modules,
 		Tags:      tags,
@@ -178,7 +179,7 @@ type SkippedInfo struct {
 // Inspection holds the result of inspecting a repository’s Go modules.
 type Inspection struct {
 	VCS       string           `json:"vcs"`
-	Discovery string           `json:"discovery"`
+	Workspace workspace.Info   `json:"workspace"`
 	Revision  vcs.Revision     `json:"revision"`
 	Layers    [][]ModuleStatus `json:"layers"`
 	Skipped   []SkippedInfo    `json:"skipped,omitzero"`
@@ -239,7 +240,7 @@ func InspectSnapshot(snap *Snapshot, filter modgraph.FilterOptions) (*Inspection
 
 	return &Inspection{
 		VCS:       snap.VCS,
-		Discovery: snap.Discovery,
+		Workspace: snap.Workspace,
 		Revision:  snap.Revision,
 		Layers:    layers,
 		Skipped:   toSkippedInfo(skipped),

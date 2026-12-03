@@ -29,7 +29,7 @@ func (r *Renderer) renderListText(ins *release.Inspection) error {
 	}
 	_, _ = fmt.Fprintf(r.out, "%s %s\n\n",
 		r.styles.title.Render("Modules"),
-		r.styles.subtle.Render(fmt.Sprintf("(%s, %s, %s)", ins.VCS, ins.Discovery, revLabel)),
+		r.styles.subtle.Render(fmt.Sprintf("(%s, %s, %s)", ins.VCS, ins.Workspace, revLabel)),
 	)
 
 	var rows [][]string

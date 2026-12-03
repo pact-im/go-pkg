@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -15,6 +16,9 @@ import (
 	"go.pact.im/x/goship/internal/workspace"
 )
 
+// AutoConfig configures automatic workspace loading (go.work if present, else walk).
+type AutoConfig struct{}
+
 // WorkConfig configures go.work-based workspace loading.
 type WorkConfig struct {
 	File string `json:"file,omitzero"`
@@ -22,6 +26,11 @@ type WorkConfig struct {
 
 // WalkConfig configures VCS tree-walk workspace loading.
 type WalkConfig struct{}
+
+// ModulesConfig configures explicit module-directory workspace loading.
+type ModulesConfig struct {
+	Dirs []string `json:"dirs,omitzero"`
+}
 
 // VCSConfig is an externally tagged VCS configuration.
 type VCSConfig struct {
@@ -105,10 +114,11 @@ func (c VCSConfig) MarshalJSONTo(enc *jsontext.Encoder) error {
 
 // WorkspaceConfig is an externally tagged workspace configuration.
 type WorkspaceConfig struct {
-	Type workspace.Mode
-	Auto WorkConfig
-	Work WorkConfig
-	Walk WalkConfig
+	Type    workspace.Mode
+	Auto    AutoConfig
+	Work    WorkConfig
+	Walk    WalkConfig
+	Modules ModulesConfig
 }
 
 // IsZero reports whether no workspace variant is selected.
@@ -117,15 +127,22 @@ func (c WorkspaceConfig) IsZero() bool { return c.Type == "" }
 // Mode returns the selected workspace mode (workspace.ModeAuto when unset).
 func (c WorkspaceConfig) Mode() workspace.Mode { return cmp.Or(c.Type, workspace.ModeAuto) }
 
-// WorkFile returns the configured go.work file path, if any.
-func (c WorkspaceConfig) WorkFile() string {
+// Loader constructs the workspace.Loader described by this configuration.
+func (c WorkspaceConfig) Loader() (workspace.Loader, error) {
 	switch c.Type {
+	case "", workspace.ModeAuto:
+		return &workspace.AutoLoader{}, nil
 	case workspace.ModeWork:
-		return c.Work.File
-	case workspace.ModeAuto:
-		return c.Auto.File
+		return &workspace.WorkLoader{File: c.Work.File}, nil
+	case workspace.ModeWalk:
+		return &workspace.WalkLoader{}, nil
+	case workspace.ModeModules:
+		if len(c.Modules.Dirs) == 0 {
+			return nil, errors.New("workspace.modules.dirs must not be empty")
+		}
+		return &workspace.ModulesLoader{Dirs: c.Modules.Dirs}, nil
 	default:
-		return ""
+		return nil, fmt.Errorf("unknown workspace mode %q", c.Type)
 	}
 }
 
@@ -157,6 +174,11 @@ func (c *WorkspaceConfig) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := json.UnmarshalDecode(dec, &c.Walk, json.RejectUnknownMembers(true)); err != nil {
 			return err
 		}
+	case workspace.ModeModules:
+		c.Type = workspace.ModeModules
+		if err := json.UnmarshalDecode(dec, &c.Modules, json.RejectUnknownMembers(true)); err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("unknown workspace mode %q", strings.Clone(name))
 	}
@@ -174,6 +196,8 @@ func (c WorkspaceConfig) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return marshalExternalTag(enc, string(workspace.ModeWork), c.Work)
 	case workspace.ModeWalk:
 		return marshalExternalTag(enc, string(workspace.ModeWalk), c.Walk)
+	case workspace.ModeModules:
+		return marshalExternalTag(enc, string(workspace.ModeModules), c.Modules)
 	default:
 		return marshalExternalTag(enc, string(workspace.ModeAuto), c.Auto)
 	}

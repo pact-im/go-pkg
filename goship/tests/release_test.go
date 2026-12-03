@@ -16,10 +16,7 @@ import (
 func TestReleaseIntegration(t *testing.T) {
 	ctx := context.Background()
 	filter := modgraph.FilterOptions{Exclude: []string{"_tools"}}
-	ws, err := workspace.New(workspace.ModeWork, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	ws := &workspace.WorkLoader{}
 
 	for _, h := range allHarnesses() {
 		t.Run(h.name, func(t *testing.T) {

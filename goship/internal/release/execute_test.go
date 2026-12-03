@@ -31,10 +31,7 @@ func loadMemRepo(t *testing.T, fixture string) *memvcs.Repo {
 
 func TestExecute(t *testing.T) {
 	ctx := context.Background()
-	ws, err := workspace.New(workspace.ModeAuto, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	ws := &workspace.AutoLoader{}
 
 	type fileCheck struct {
 		path    string
@@ -170,10 +167,7 @@ func TestExecute(t *testing.T) {
 func TestExecuteDuplicateTagAndChangedOnly(t *testing.T) {
 	ctx := context.Background()
 	repo := loadMemRepo(t, "layered.txtar")
-	ws, err := workspace.New(workspace.ModeAuto, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	ws := &workspace.AutoLoader{}
 	spec, err := version.ParseSpec("v0.1.0", "")
 	if err != nil {
 		t.Fatal(err)

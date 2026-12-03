@@ -22,6 +22,14 @@ func TestLoadModes(t *testing.T) {
 	}
 	mv := memvcs.New(files)
 
+	filesNoWork := make(map[string][]byte, len(files))
+	for k, v := range files {
+		if k != DefaultWorkFile {
+			filesNoWork[k] = v
+		}
+	}
+	mvNoWork := memvcs.New(filesNoWork)
+
 	wantAll := []string{
 		"example.com/_tools",
 		"example.com/a",
@@ -29,59 +37,117 @@ func TestLoadModes(t *testing.T) {
 	}
 
 	tests := []struct {
-		name     string
-		mode     Mode
-		workFile string
-		want     []string
-		wantErr  bool
+		name       string
+		repo       *memvcs.Repo
+		spec       string
+		want       []string
+		wantInfo   Info
+		wantString string
+		wantErr    bool
 	}{
 		{
-			name: "auto uses go.work",
-			mode: ModeAuto,
-			want: wantAll,
+			name:       "auto uses go.work",
+			repo:       mv,
+			spec:       "auto",
+			want:       wantAll,
+			wantInfo:   Info{Mode: ModeWork, File: DefaultWorkFile},
+			wantString: "work:go.work",
 		},
 		{
-			name: "work reads go.work",
-			mode: ModeWork,
-			want: wantAll,
+			name:       "auto falls back to walk without go.work",
+			repo:       mvNoWork,
+			spec:       "",
+			want:       wantAll,
+			wantInfo:   Info{Mode: ModeWalk},
+			wantString: "walk",
 		},
 		{
-			name: "walk skips vendor",
-			mode: ModeWalk,
-			want: wantAll,
+			name:       "work reads go.work",
+			repo:       mv,
+			spec:       "work",
+			want:       wantAll,
+			wantInfo:   Info{Mode: ModeWork, File: DefaultWorkFile},
+			wantString: "work:go.work",
 		},
 		{
-			name:     "missing explicit work file fails",
-			mode:     ModeAuto,
-			workFile: "missing.work",
-			wantErr:  true,
+			name:       "walk skips vendor",
+			repo:       mv,
+			spec:       "walk",
+			want:       wantAll,
+			wantInfo:   Info{Mode: ModeWalk},
+			wantString: "walk",
+		},
+		{
+			name:       "modules loads explicit dirs",
+			repo:       mv,
+			spec:       "modules:./a,sub/tests",
+			want:       []string{"example.com/a", "example.com/sub/tests"},
+			wantInfo:   Info{Mode: ModeModules, Dirs: []string{"a", "sub/tests"}},
+			wantString: "modules",
+		},
+		{
+			name:    "missing explicit work file fails",
+			repo:    mv,
+			spec:    "work:missing.work",
+			wantErr: true,
+		},
+		{
+			name:    "auto rejects argument",
+			repo:    mv,
+			spec:    "auto:go.work",
+			wantErr: true,
+		},
+		{
+			name:    "walk rejects argument",
+			repo:    mv,
+			spec:    "walk:extra",
+			wantErr: true,
+		},
+		{
+			name:    "work rejects empty file after colon",
+			repo:    mv,
+			spec:    "work:",
+			wantErr: true,
+		},
+		{
+			name:    "modules requires dirs",
+			repo:    mv,
+			spec:    "modules",
+			wantErr: true,
+		},
+		{
+			name:    "modules rejects non-local dir",
+			repo:    mv,
+			spec:    "modules:../outside",
+			wantErr: true,
 		},
 		{
 			name:    "unknown mode fails",
-			mode:    Mode("invalid"),
+			repo:    mv,
+			spec:    "invalid",
 			wantErr: true,
 		},
 	}
 
 	ctx := context.Background()
-	rev, err := mv.ResolveRev(ctx, "")
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			l, err := New(tc.mode, tc.workFile)
+			rev, err := tc.repo.ResolveRev(ctx, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			l, err := Parse(tc.spec)
 			if err != nil {
 				if !tc.wantErr {
-					t.Fatalf("New(%q, %q) unexpected error: %v", tc.mode, tc.workFile, err)
+					t.Fatalf("Parse(%q) unexpected error: %v", tc.spec, err)
 				}
 				return
 			}
-			mods, err := l.Load(ctx, mv, rev.ID)
+			res, err := l.Load(ctx, tc.repo, rev.ID)
 			if tc.wantErr {
 				if err == nil {
-					t.Fatalf("Load() = %+v, want error", mods)
+					t.Fatalf("Load() = %+v, want error", res)
 				}
 				return
 			}
@@ -89,11 +155,19 @@ func TestLoadModes(t *testing.T) {
 				t.Fatalf("Load() unexpected error: %v", err)
 			}
 			var got []string
-			for _, m := range mods {
+			for _, m := range res.Modules {
 				got = append(got, m.Path)
 			}
 			if !slices.Equal(got, tc.want) {
-				t.Fatalf("Load() = %v, want %v", got, tc.want)
+				t.Fatalf("Load() modules = %v, want %v", got, tc.want)
+			}
+			if res.Info.Mode != tc.wantInfo.Mode ||
+				res.Info.File != tc.wantInfo.File ||
+				!slices.Equal(res.Info.Dirs, tc.wantInfo.Dirs) {
+				t.Fatalf("Load() info = %+v, want %+v", res.Info, tc.wantInfo)
+			}
+			if res.Info.String() != tc.wantString {
+				t.Fatalf("Info.String() = %q, want %q", res.Info.String(), tc.wantString)
 			}
 		})
 	}

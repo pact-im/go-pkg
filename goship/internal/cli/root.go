@@ -98,8 +98,7 @@ type commonFlags struct {
 	dir             string
 	configPath      string
 	vcsName         string
-	discovery       string
-	workFile        string
+	workspace       string
 	rev             string
 	include         stringListFlag
 	exclude         stringListFlag
@@ -112,8 +111,7 @@ func (c *commonFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&c.dir, "dir", ".", "Repository directory")
 	fs.StringVar(&c.configPath, "config", "", "JSON config file (default: goship.json)")
 	fs.StringVar(&c.vcsName, "vcs", "", "VCS backend (auto, git, hg, fossil, jj)")
-	fs.StringVar(&c.discovery, "discovery", "", "Workspace mode (auto, work, walk)")
-	fs.StringVar(&c.workFile, "work", "", "Repo-relative go.work file (e.g. go.work.example)")
+	fs.StringVar(&c.workspace, "workspace", "", "Workspace source (auto, walk, work[:file], modules:dir,...)")
 	fs.StringVar(&c.rev, "rev", "", "Target VCS revision (default: current working revision)")
 	fs.Var(&c.include, "include", "Include glob pattern for module path or dir")
 	fs.Var(&c.exclude, "exclude", "Exclude glob pattern for module path or dir")
@@ -173,13 +171,14 @@ func loadRuntime(ctx context.Context, fs *flag.FlagSet, cf *commonFlags, stdout 
 		return nil, err
 	}
 
-	wsMode := cfg.Workspace.Mode()
-	workFile := cfg.Workspace.WorkFile()
-	if setFlags["discovery"] {
-		wsMode = workspace.Mode(cf.discovery)
+	var ws workspace.Loader
+	if setFlags["workspace"] {
+		ws, err = workspace.Parse(cf.workspace)
+	} else {
+		ws, err = cfg.Workspace.Loader()
 	}
-	if setFlags["work"] {
-		workFile = cf.workFile
+	if err != nil {
+		return nil, err
 	}
 	if setFlags["include"] {
 		cfg.Include = append(cfg.Include, cf.include...)
@@ -189,11 +188,6 @@ func loadRuntime(ctx context.Context, fs *flag.FlagSet, cf *commonFlags, stdout 
 	}
 	if setFlags["exclude-version"] {
 		cfg.ExcludeVersions = append(cfg.ExcludeVersions, cf.excludeVersions...)
-	}
-
-	ws, err := workspace.New(wsMode, workFile)
-	if err != nil {
-		return nil, err
 	}
 
 	colorMode, err := ui.ParseColorMode(cf.color)
