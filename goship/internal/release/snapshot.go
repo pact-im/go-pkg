@@ -31,13 +31,13 @@ type Snapshot struct {
 	Changes map[string]ModuleChange // keyed by module path
 }
 
-func (s *Snapshot) repoByName(name string) (RepoSnapshot, bool) {
+func (s *Snapshot) repoByName(name string) RepoSnapshot {
 	for _, r := range s.Repos {
 		if r.Info.Name == name {
-			return r, true
+			return r
 		}
 	}
-	return RepoSnapshot{}, false
+	return RepoSnapshot{}
 }
 
 // SnapshotOptions configures VCS and workspace I/O for CollectSnapshot.
@@ -110,7 +110,7 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 
 	needDiffRepos := make(map[string]bool)
 	for i, m := range kept {
-		rs, _ := snap.repoByName(m.Repo)
+		rs := snap.repoByName(m.Repo)
 		lt, lv := version.LatestTag(rs.Tags, m.Path, m.Dir)
 		results[i] = ModuleChange{
 			LatestTag: lt,
@@ -125,7 +125,7 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 	allModDirsByRepo := make(map[string]map[string]bool, len(needDiffRepos))
 	for repoName := range needDiffRepos {
 		r := repoByName[repoName]
-		rs, _ := snap.repoByName(repoName)
+		rs := snap.repoByName(repoName)
 		dirs, err := listModuleDirs(ctx, r.VCS, rs.Info.Revision.ID)
 		if err != nil {
 			return nil, err
@@ -144,7 +144,7 @@ func CollectSnapshot(ctx context.Context, opts SnapshotOptions) (*Snapshot, erro
 			continue
 		}
 		r := repoByName[m.Repo]
-		rs, _ := snap.repoByName(m.Repo)
+		rs := snap.repoByName(m.Repo)
 		allModDirs := allModDirsByRepo[m.Repo]
 		wg.Go(func() {
 			select {
@@ -303,11 +303,7 @@ type Inspection struct {
 
 // Inspect collects a Snapshot and delegates to the pure InspectSnapshot.
 func Inspect(ctx context.Context, opts InspectOptions) (*Inspection, error) {
-	snap, err := CollectSnapshot(ctx, SnapshotOptions{
-		Repos:   opts.Repos,
-		Targets: opts.Targets,
-		APIDiff: opts.APIDiff,
-	})
+	snap, err := CollectSnapshot(ctx, SnapshotOptions(opts))
 	if err != nil {
 		return nil, err
 	}
@@ -376,7 +372,7 @@ func changeFor(snap *Snapshot, m *modgraph.Module) ModuleChange {
 			return ch
 		}
 	}
-	rs, _ := snap.repoByName(m.Repo)
+	rs := snap.repoByName(m.Repo)
 	lt, lv := version.LatestTag(rs.Tags, m.Path, m.Dir)
 	return ModuleChange{
 		LatestTag: lt,

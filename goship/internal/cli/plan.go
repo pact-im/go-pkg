@@ -57,7 +57,7 @@ func runPlan(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	if err != nil {
 		return err
 	}
-	plan, _, err := buildPlan(ctx, env, &cf, &rf, fs.Args())
+	plan, _, err := buildPlan(ctx, env, &rf, fs.Args())
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,6 @@ func runPlan(ctx context.Context, args []string, stdout, stderr io.Writer) error
 func buildPlan(
 	ctx context.Context,
 	env *runtimeEnv,
-	cf *commonFlags,
 	rf *releaseFlags,
 	posArgs []string,
 ) (*release.Plan, release.ExecuteOptions, error) {

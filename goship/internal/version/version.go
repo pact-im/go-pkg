@@ -385,9 +385,9 @@ func incrementPre(label string, num int, hasNum bool) string {
 // splitPreNumber splits a prerelease identifier at its trailing numeric dot-segment.
 // Examples: "rc.1" -> ("rc", 1, true), "rc" -> ("rc", 0, false), "1" -> ("", 1, true).
 func splitPreNumber(pre string) (label string, num int, ok bool) {
-	if idx := strings.LastIndexByte(pre, '.'); idx >= 0 {
-		if n, err := strconv.Atoi(pre[idx+1:]); err == nil && n >= 0 {
-			return pre[:idx], n, true
+	if before, after, found := strings.CutLast(pre, "."); found {
+		if n, err := strconv.Atoi(after); err == nil && n >= 0 {
+			return before, n, true
 		}
 		return pre, 0, false
 	}

@@ -361,7 +361,7 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 
 		for _, m := range layer {
 			ch := changeFor(snap, m)
-			rs, _ := snap.repoByName(m.Repo)
+			rs := snap.repoByName(m.Repo)
 			var deps []string
 			for _, dep := range graph.DepsOf(m.Path) {
 				deps = append(deps, dep.Path)
@@ -486,7 +486,7 @@ func renderCommitMessage(
 	resolvedVer map[string]string,
 	resolvedTag map[string]string,
 ) (string, error) {
-	rs, _ := snap.repoByName(repoName)
+	rs := snap.repoByName(repoName)
 	var modNames []string
 	bumpedSet := make(map[string]bool)
 	for _, u := range updates {

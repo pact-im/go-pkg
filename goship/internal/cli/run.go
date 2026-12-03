@@ -41,7 +41,7 @@ func runExecute(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	if err != nil {
 		return err
 	}
-	plan, execBase, err := buildPlan(ctx, env, &cf, &rf, fs.Args())
+	plan, execBase, err := buildPlan(ctx, env, &rf, fs.Args())
 	if err != nil {
 		return err
 	}

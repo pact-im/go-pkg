@@ -52,7 +52,7 @@ type fileCheck struct {
 	absent  []string
 }
 
-func checkFiles(t *testing.T, ctx context.Context, repos map[string]*memvcs.Repo, res *release.Result, checks []fileCheck) {
+func checkFiles(ctx context.Context, t *testing.T, repos map[string]*memvcs.Repo, res *release.Result, checks []fileCheck) {
 	t.Helper()
 	finalID := make(map[string]string, len(res.Repos))
 	for _, rr := range res.Repos {
@@ -223,7 +223,7 @@ func TestExecute(t *testing.T) {
 			if !slices.Equal(tags, tc.wantTags) {
 				t.Fatalf("tags = %v, want %v", tags, tc.wantTags)
 			}
-			checkFiles(t, ctx, map[string]*memvcs.Repo{"": repo}, res, tc.wantFiles)
+			checkFiles(ctx, t, map[string]*memvcs.Repo{"": repo}, res, tc.wantFiles)
 		})
 	}
 }
@@ -418,7 +418,7 @@ func TestExecuteLifecycle(t *testing.T) {
 				if !slices.Equal(gotTags, wantTags) {
 					t.Fatalf("%s: tags = %v, want %v", st.name, gotTags, wantTags)
 				}
-				checkFiles(t, ctx, map[string]*memvcs.Repo{"": repo}, res, st.wantFiles)
+				checkFiles(ctx, t, map[string]*memvcs.Repo{"": repo}, res, st.wantFiles)
 			}
 		})
 	}
@@ -463,7 +463,7 @@ func TestExecuteMultiRepo(t *testing.T) {
 		if commits != 1 || !slices.Equal(tags, []string{"v0.1.0"}) {
 			t.Fatalf("commits=%d tags=%v, want 1/[v0.1.0]", commits, tags)
 		}
-		checkFiles(t, ctx, map[string]*memvcs.Repo{"lib": lib, "app": app}, res, []fileCheck{
+		checkFiles(ctx, t, map[string]*memvcs.Repo{"lib": lib, "app": app}, res, []fileCheck{
 			{repo: "app", path: "go.mod", contain: []string{"example.com/lib v0.1.0"}},
 			{repo: "app", path: "go.sum", contain: []string{"example.com/lib v0.1.0 h1:"}},
 		})
@@ -517,7 +517,7 @@ func TestExecuteMultiRepo(t *testing.T) {
 		if !slices.Equal(tags, wantTags) {
 			t.Fatalf("tags = %v, want %v", tags, wantTags)
 		}
-		checkFiles(t, ctx, map[string]*memvcs.Repo{"repoA": repoA, "repoB": repoB}, res, []fileCheck{
+		checkFiles(ctx, t, map[string]*memvcs.Repo{"repoA": repoA, "repoB": repoB}, res, []fileCheck{
 			{repo: "repoB", path: "go.mod", contain: []string{"example.com/base v0.0.1"}},
 			{repo: "repoB", path: "go.sum", contain: []string{"example.com/base v0.0.1 h1:"}},
 			{repo: "repoA", path: "top/go.mod", contain: []string{"example.com/mid v0.1.0"}},

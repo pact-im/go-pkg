@@ -63,7 +63,7 @@ func TestReleaseIntegration(t *testing.T) {
 				t.Fatalf("Execute repos = %+v, want 1 repo with 2 commits", res.Repos)
 			}
 
-			assertHasTags(t, ctx, v, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
+			assertHasTags(ctx, t, v, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
 
 			finalID := res.Repos[0].Publish.FinalID
 			cMod, err := v.ReadFile(ctx, finalID, "c/go.mod")
@@ -110,7 +110,7 @@ func TestReleaseIntegration(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Execute changed: %v", err)
 			}
-			assertHasTags(t, ctx, v, []string{"b/v0.1.1", "c/v0.1.1"})
+			assertHasTags(ctx, t, v, []string{"b/v0.1.1", "c/v0.1.1"})
 		})
 	}
 }
@@ -233,7 +233,7 @@ func TestMixedVCSMultiRepoIntegration(t *testing.T) {
 		t.Fatalf("result repos = %d, want 2", len(res.Repos))
 	}
 
-	assertHasTags(t, ctx, libVCS, []string{"v0.2.0"})
+	assertHasTags(ctx, t, libVCS, []string{"v0.2.0"})
 	appTags, err := appVCS.Tags(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -319,8 +319,8 @@ func TestMixedVCSPingPongIntegration(t *testing.T) {
 		t.Fatalf("result repos = %d, want 2", len(res.Repos))
 	}
 
-	assertHasTags(t, ctx, repoAVCS, []string{"base/v0.0.1", "top/v0.0.1"})
-	assertHasTags(t, ctx, repoBVCS, []string{"v0.1.0"})
+	assertHasTags(ctx, t, repoAVCS, []string{"base/v0.0.1", "top/v0.0.1"})
+	assertHasTags(ctx, t, repoBVCS, []string{"v0.1.0"})
 
 	finalByRepo := make(map[string]string, len(res.Repos))
 	for _, rr := range res.Repos {
@@ -396,7 +396,7 @@ func TestWorkingTreeIsolation(t *testing.T) {
 				t.Fatalf("Execute: %v", err)
 			}
 
-			assertHasTags(t, ctx, fx.VCS, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
+			assertHasTags(ctx, t, fx.VCS, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
 			gotA, err := os.ReadFile(dirtyA)
 			if err != nil || !strings.Contains(string(gotA), "uncommitted edit") {
 				t.Fatalf("dirty a/a.go was lost: %q (%v)", gotA, err)
@@ -465,7 +465,7 @@ func TestNonCurrentBranchRelease(t *testing.T) {
 			if endRel.ID != res.Repos[0].Publish.FinalID {
 				t.Fatalf("release-branch = %s, want %s", endRel.ID, res.Repos[0].Publish.FinalID)
 			}
-			assertHasTags(t, ctx, fx.VCS, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
+			assertHasTags(ctx, t, fx.VCS, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
 		})
 	}
 }
@@ -605,7 +605,7 @@ func TestGitRepositoryLayouts(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Execute: %v", err)
 			}
-			assertHasTags(t, ctx, v, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
+			assertHasTags(ctx, t, v, []string{"a/v0.1.0", "b/v0.1.0", "c/v0.1.0"})
 			if verify != nil {
 				verify(t, v, res)
 			}
@@ -613,7 +613,7 @@ func TestGitRepositoryLayouts(t *testing.T) {
 	}
 }
 
-func assertHasTags(t *testing.T, ctx context.Context, v vcs.VCS, want []string) {
+func assertHasTags(ctx context.Context, t *testing.T, v vcs.VCS, want []string) {
 	t.Helper()
 	tags, err := v.Tags(ctx)
 	if err != nil {
