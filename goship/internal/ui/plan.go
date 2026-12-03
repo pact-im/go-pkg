@@ -65,7 +65,7 @@ func (r *Renderer) renderPlanText(plan *release.Plan) error {
 		for _, op := range ops {
 			repoBadge := ""
 			if multiRepo && op.Repo != "" {
-				repoBadge = r.styles.subtle.Render("["+op.Repo+"] ")
+				repoBadge = r.styles.subtle.Render("[" + op.Repo + "] ")
 			}
 			switch op.Kind {
 			case release.OpCommit:

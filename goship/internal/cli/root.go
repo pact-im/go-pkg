@@ -22,14 +22,14 @@ import (
 	"go.pact.im/x/goship/internal/workspace"
 )
 
-const rootUsage = `goship — layered multi-module Go release tool
+const rootUsage = `goship — layered Go module release tool
 
 Usage:
   goship <command> [flags] [args...]
 
 Commands:
-  plan   Preview a layered release plan without mutating the repository
-  run    Execute a layered release locally (use -push to publish to remote)
+  plan   Preview layers, operations, commits, and tags without mutating repos
+  run    Execute a layered release locally (use -push to publish to remotes)
   diff   Show exported Go API changes since each module's latest tag
   list   List loaded modules, latest tags, and change status
   graph  Render the layered module dependency graph (text, json, dot, mermaid)
