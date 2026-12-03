@@ -9,6 +9,8 @@ import (
 	"slices"
 	"text/template"
 
+	"golang.org/x/mod/semver"
+
 	"go.pact.im/x/goship/internal/apidiff"
 	"go.pact.im/x/goship/internal/config"
 	"go.pact.im/x/goship/internal/modgraph"
@@ -23,7 +25,7 @@ type PlanOptions struct {
 	Workspace      workspace.Loader
 	Rev            string
 	Spec           version.Spec
-	Overrides      map[string]string
+	Overrides      map[string]version.Spec
 	Filter         modgraph.FilterOptions
 	ChangedOnly    bool
 	WithDependents bool
@@ -36,7 +38,7 @@ type PlanOptions struct {
 // PlanSpec holds all pure parameters needed to compute a Plan from a Snapshot.
 type PlanSpec struct {
 	Spec           version.Spec
-	Overrides      map[string]string
+	Overrides      map[string]version.Spec
 	Filter         modgraph.FilterOptions
 	ChangedOnly    bool
 	WithDependents bool
@@ -126,6 +128,7 @@ type TagTemplateData struct {
 // BuildPlan collects a Snapshot and delegates to the pure PlanFromSnapshot.
 func BuildPlan(ctx context.Context, opts PlanOptions) (*Plan, error) {
 	needAPIDiff := opts.Spec.Bump == version.BumpAuto ||
+		hasAutoOverride(opts.Overrides) ||
 		opts.Check == config.CheckWarn ||
 		opts.Check == config.CheckError
 	snap, err := CollectSnapshot(ctx, SnapshotOptions{
@@ -194,18 +197,22 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 
 	for _, m := range graph.Modules() {
 		ch := changeFor(snap, m)
-		modSpec := opts.Spec
+		modSpec := version.ResolveSpec(m.Path, m.Dir, opts.Spec, opts.Overrides)
 		if modSpec.Bump == version.BumpAuto {
 			switch {
+			case ch.LatestVer != "" && semver.Prerelease(ch.LatestVer) != "":
+				if modSpec.Prerelease != "" {
+					modSpec.Bump = version.BumpPre
+				} else {
+					modSpec.Bump = version.BumpRelease
+				}
 			case ch.APIDiff != nil:
 				modSpec.Bump = ch.APIDiff.SuggestedBump(ch.LatestVer)
-			case ch.LatestVer == "":
-				modSpec.Bump = version.BumpMinor
 			default:
 				modSpec.Bump = version.BumpPatch
 			}
 		}
-		ver, err := version.Resolve(m.Path, m.Dir, ch.LatestVer, modSpec, opts.Overrides)
+		ver, err := version.Resolve(m.Path, m.Dir, ch.LatestVer, modSpec, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -279,6 +286,15 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 	}
 
 	return plan, nil
+}
+
+func hasAutoOverride(overrides map[string]version.Spec) bool {
+	for _, spec := range overrides {
+		if spec.Bump == version.BumpAuto {
+			return true
+		}
+	}
+	return false
 }
 
 func buildPostUpdates(

@@ -23,7 +23,7 @@ func runExecute(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	fs.BoolVar(&push, "push", false, "Push updated ref and tags to remote after release")
 	fs.StringVar(&remote, "remote", "", "VCS remote override for -push (default: VCS default)")
 	fs.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "Usage: goship run [flags] <version|auto|patch|minor|major> [targets|mod=ver...]")
+		_, _ = fmt.Fprintln(stderr, "Usage: goship run [flags] <version|auto|patch|minor|major|pre|release>[-pre] [targets|mod=spec...]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {

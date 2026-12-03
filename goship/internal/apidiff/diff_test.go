@@ -35,7 +35,23 @@ func TestSuggestedBumpAndCheckCompatibility(t *testing.T) {
 		wantWarnings int
 	}{
 		{
-			name:         "v0 breaking suggests minor and warns on patch",
+			name:         "v0.0.z breaking stays patch with no warnings",
+			diff:         breaking,
+			latest:       "v0.0.26",
+			target:       "v0.0.27",
+			wantBump:     version.BumpPatch,
+			wantWarnings: 0,
+		},
+		{
+			name:         "v0.0.z compatible stays patch with no warnings",
+			diff:         compatible,
+			latest:       "v0.0.26",
+			target:       "v0.0.27",
+			wantBump:     version.BumpPatch,
+			wantWarnings: 0,
+		},
+		{
+			name:         "v0.y.z breaking suggests minor and warns on patch",
 			diff:         breaking,
 			latest:       "v0.1.0",
 			target:       "v0.1.1",
@@ -43,15 +59,15 @@ func TestSuggestedBumpAndCheckCompatibility(t *testing.T) {
 			wantWarnings: 1,
 		},
 		{
-			name:         "v0 compatible suggests minor and passes on minor",
+			name:         "v0.y.z compatible suggests patch and passes on patch",
 			diff:         compatible,
 			latest:       "v0.1.0",
-			target:       "v0.2.0",
-			wantBump:     version.BumpMinor,
+			target:       "v0.1.1",
+			wantBump:     version.BumpPatch,
 			wantWarnings: 0,
 		},
 		{
-			name:         "v0 internal suggests patch",
+			name:         "v0.y.z internal suggests patch",
 			diff:         internalOnly,
 			latest:       "v0.1.0",
 			target:       "v0.1.1",

@@ -53,13 +53,17 @@ func (d ModuleDiff) IsEmpty() bool {
 	return !d.HasIncompatible() && !d.HasCompatible()
 }
 
-// SuggestedBump returns the semantic version bump recommended by Standard Go
-// semver rules given latestVer and this API diff:
-//   - v0.x.y: incompatible or compatible API changes -> minor; internal -> patch
-//   - v1+:    incompatible -> major; compatible -> minor; internal -> patch
+// SuggestedBump returns the semantic version bump recommended for latestVer
+// given this API diff:
+//   - unreleased / v0.0.z: always patch
+//   - v0.y.z (y >= 1):     incompatible -> minor; compatible or internal -> patch
+//   - v1+:                 incompatible -> major; compatible -> minor; internal -> patch
 func (d ModuleDiff) SuggestedBump(latestVer string) version.BumpKind {
-	if latestVer == "" || semver.Major(latestVer) == "v0" {
-		if d.HasIncompatible() || d.HasCompatible() {
+	if latestVer == "" || semver.MajorMinor(latestVer) == "v0.0" {
+		return version.BumpPatch
+	}
+	if semver.Major(latestVer) == "v0" {
+		if d.HasIncompatible() {
 			return version.BumpMinor
 		}
 		return version.BumpPatch
@@ -75,9 +79,12 @@ func (d ModuleDiff) SuggestedBump(latestVer string) version.BumpKind {
 }
 
 // CheckCompatibility checks whether bumping from latestVer to targetVer
-// satisfies Standard Go semver rules for the detected API changes.
+// satisfies the 3-tier semver compatibility rules for the detected API changes.
 func (d ModuleDiff) CheckCompatibility(latestVer, targetVer string) []string {
 	if latestVer == "" || !semver.IsValid(latestVer) || !semver.IsValid(targetVer) {
+		return nil
+	}
+	if semver.MajorMinor(latestVer) == "v0.0" {
 		return nil
 	}
 
@@ -101,10 +108,10 @@ func (d ModuleDiff) CheckCompatibility(latestVer, targetVer string) []string {
 		return warnings
 	}
 
-	// Pre-1.0 (v0.x.y): Standard Go semver expects a minor bump for API changes.
-	if (d.HasIncompatible() || d.HasCompatible()) && sameMinor {
+	// Pre-1.0 (v0.y.z, y >= 1): incompatible changes require a minor bump.
+	if d.HasIncompatible() && sameMinor {
 		warnings = append(warnings, fmt.Sprintf(
-			"API changes in %s require at least a minor version bump (%s -> %s)",
+			"incompatible API changes in %s require at least a minor version bump (%s -> %s)",
 			latestVer, latestVer, targetVer,
 		))
 	}

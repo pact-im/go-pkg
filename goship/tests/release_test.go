@@ -40,7 +40,7 @@ func TestReleaseIntegration(t *testing.T) {
 			}
 
 			// 2. Plan and execute v0.1.0 across all 3 layers (2 commits, 3 tags).
-			spec, err := version.ParseSpec("v0.1.0", "")
+			spec, err := version.ParseSpec("v0.1.0")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -96,7 +96,7 @@ func TestReleaseIntegration(t *testing.T) {
 
 			// 3. Edit only b, then run a changed-only patch release.
 			editB(t)
-			patchSpec, err := version.ParseSpec("patch", "")
+			patchSpec, err := version.ParseSpec("patch")
 			if err != nil {
 				t.Fatal(err)
 			}

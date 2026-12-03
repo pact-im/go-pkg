@@ -15,7 +15,6 @@ import (
 )
 
 type releaseFlags struct {
-	pre            string
 	changed        bool
 	withDependents bool
 	skipExisting   bool
@@ -25,7 +24,6 @@ type releaseFlags struct {
 }
 
 func (r *releaseFlags) register(fs *flag.FlagSet) {
-	fs.StringVar(&r.pre, "pre", "", "Prerelease suffix for bumps (e.g. rc.1)")
 	fs.BoolVar(&r.changed, "changed", false, "Only release modules changed since latest tag")
 	fs.BoolVar(&r.withDependents, "with-dependents", true, "Include dependents for -changed")
 	fs.BoolVar(&r.skipExisting, "skip-existing", false, "Skip modules whose tag exists")
@@ -42,7 +40,7 @@ func runPlan(ctx context.Context, args []string, stdout, stderr io.Writer) error
 	cf.register(fs)
 	rf.register(fs)
 	fs.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "Usage: goship plan [flags] <version|auto|patch|minor|major> [targets|mod=ver...]")
+		_, _ = fmt.Fprintln(stderr, "Usage: goship plan [flags] <version|auto|patch|minor|major|pre|release>[-pre] [targets|mod=spec...]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -74,7 +72,7 @@ func buildPlan(
 	rf *releaseFlags,
 	posArgs []string,
 ) (*release.Plan, release.ExecuteOptions, error) {
-	spec, err := version.ParseSpec(posArgs[0], rf.pre)
+	spec, err := version.ParseSpec(posArgs[0])
 	if err != nil {
 		return nil, release.ExecuteOptions{}, err
 	}

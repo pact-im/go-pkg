@@ -107,7 +107,7 @@ func TestExecute(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := loadMemRepo(t, tc.fixture)
-			spec, err := version.ParseSpec(tc.spec, "")
+			spec, err := version.ParseSpec(tc.spec)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -168,7 +168,7 @@ func TestExecuteDuplicateTagAndChangedOnly(t *testing.T) {
 	ctx := context.Background()
 	repo := loadMemRepo(t, "layered.txtar")
 	ws := &workspace.AutoLoader{}
-	spec, err := version.ParseSpec("v0.1.0", "")
+	spec, err := version.ParseSpec("v0.1.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestExecuteDuplicateTagAndChangedOnly(t *testing.T) {
 	repo.CommitFiles("update b", map[string][]byte{
 		"b/b.go": []byte("package b\n\nconst V = 2\n"),
 	})
-	patchSpec, err := version.ParseSpec("patch", "")
+	patchSpec, err := version.ParseSpec("patch")
 	if err != nil {
 		t.Fatal(err)
 	}

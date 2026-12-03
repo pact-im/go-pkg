@@ -8,7 +8,6 @@ func TestParseSpec(t *testing.T) {
 	tests := []struct {
 		name    string
 		raw     string
-		pre     string
 		want    Spec
 		wantErr bool
 	}{
@@ -18,20 +17,48 @@ func TestParseSpec(t *testing.T) {
 			want: Spec{Explicit: "v0.2.0"},
 		},
 		{
+			name: "explicit prerelease",
+			raw:  "v0.2.0-rc.1",
+			want: Spec{Explicit: "v0.2.0-rc.1"},
+		},
+		{
 			name: "patch bump",
 			raw:  "patch",
 			want: Spec{Bump: BumpPatch},
 		},
 		{
-			name: "minor bump with pre",
-			raw:  "minor",
-			pre:  "rc.1",
+			name: "minor bump with pre label",
+			raw:  "minor-rc",
+			want: Spec{Bump: BumpMinor, Prerelease: "rc"},
+		},
+		{
+			name: "minor bump with numbered pre",
+			raw:  "minor-rc.1",
 			want: Spec{Bump: BumpMinor, Prerelease: "rc.1"},
 		},
 		{
-			name:    "explicit with pre fails",
-			raw:     "v0.2.0",
-			pre:     "rc.1",
+			name: "pre bump bare",
+			raw:  "pre",
+			want: Spec{Bump: BumpPre},
+		},
+		{
+			name: "pre bump channel",
+			raw:  "pre-beta",
+			want: Spec{Bump: BumpPre, Prerelease: "beta"},
+		},
+		{
+			name: "release bump",
+			raw:  "release",
+			want: Spec{Bump: BumpRelease},
+		},
+		{
+			name:    "release with pre fails",
+			raw:     "release-rc",
+			wantErr: true,
+		},
+		{
+			name:    "empty pre suffix fails",
+			raw:     "minor-",
 			wantErr: true,
 		},
 		{
@@ -48,30 +75,51 @@ func TestParseSpec(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := ParseSpec(tc.raw, tc.pre)
+			got, err := ParseSpec(tc.raw)
 			if tc.wantErr {
 				if err == nil {
-					t.Fatalf("ParseSpec(%q, %q) = %+v, want error", tc.raw, tc.pre, got)
+					t.Fatalf("ParseSpec(%q) = %+v, want error", tc.raw, got)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("ParseSpec(%q, %q) unexpected error: %v", tc.raw, tc.pre, err)
+				t.Fatalf("ParseSpec(%q) unexpected error: %v", tc.raw, err)
 			}
 			if got != tc.want {
-				t.Fatalf("ParseSpec(%q, %q) = %+v, want %+v", tc.raw, tc.pre, got, tc.want)
+				t.Fatalf("ParseSpec(%q) = %+v, want %+v", tc.raw, got, tc.want)
 			}
 		})
 	}
 }
 
+func TestParseOverrides(t *testing.T) {
+	overrides, targets, err := ParseOverrides([]string{"a", "b=minor-rc", "c=v0.3.0", "d=release"})
+	if err != nil {
+		t.Fatalf("ParseOverrides unexpected error: %v", err)
+	}
+	if len(targets) != 1 || targets[0] != "a" {
+		t.Fatalf("targets = %v, want [a]", targets)
+	}
+	want := map[string]Spec{
+		"b": {Bump: BumpMinor, Prerelease: "rc"},
+		"c": {Explicit: "v0.3.0"},
+		"d": {Bump: BumpRelease},
+	}
+	for k, w := range want {
+		if overrides[k] != w {
+			t.Fatalf("overrides[%q] = %+v, want %+v", k, overrides[k], w)
+		}
+	}
+}
+
 func TestBump(t *testing.T) {
 	tests := []struct {
-		name   string
-		latest string
-		kind   BumpKind
-		pre    string
-		want   string
+		name    string
+		latest  string
+		kind    BumpKind
+		pre     string
+		want    string
+		wantErr bool
 	}{
 		{
 			name:   "initial patch",
@@ -110,17 +158,83 @@ func TestBump(t *testing.T) {
 			want:   "v1.2.3",
 		},
 		{
-			name:   "minor with prerelease",
+			name:   "prerelease graduation on release",
+			latest: "v1.2.3-rc.2",
+			kind:   BumpRelease,
+			want:   "v1.2.3",
+		},
+		{
+			name:    "release on stable fails",
+			latest:  "v1.2.3",
+			kind:    BumpRelease,
+			wantErr: true,
+		},
+		{
+			name:   "minor with prerelease label auto appends .1",
 			latest: "v1.2.3",
 			kind:   BumpMinor,
-			pre:    "beta.1",
+			pre:    "rc",
+			want:   "v1.3.0-rc.1",
+		},
+		{
+			name:   "minor with numbered prerelease kept verbatim",
+			latest: "v1.2.3",
+			kind:   BumpMinor,
+			pre:    "beta.0",
+			want:   "v1.3.0-beta.0",
+		},
+		{
+			name:   "pre increments trailing counter",
+			latest: "v1.3.0-rc.1",
+			kind:   BumpPre,
+			want:   "v1.3.0-rc.2",
+		},
+		{
+			name:   "pre with matching label increments counter",
+			latest: "v1.3.0-rc.1",
+			kind:   BumpPre,
+			pre:    "rc",
+			want:   "v1.3.0-rc.2",
+		},
+		{
+			name:   "pre switches channel on same core version",
+			latest: "v1.3.0-alpha.2",
+			kind:   BumpPre,
+			pre:    "beta",
 			want:   "v1.3.0-beta.1",
+		},
+		{
+			name:   "pre jumps to explicit higher counter",
+			latest: "v1.3.0-rc.1",
+			kind:   BumpPre,
+			pre:    "rc.5",
+			want:   "v1.3.0-rc.5",
+		},
+		{
+			name:    "pre rejects channel downgrade",
+			latest:  "v1.3.0-rc.1",
+			kind:    BumpPre,
+			pre:     "alpha",
+			wantErr: true,
+		},
+		{
+			name:    "pre on stable fails",
+			latest:  "v1.2.3",
+			kind:    BumpPre,
+			pre:     "rc",
+			wantErr: true,
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := Bump(tc.latest, tc.kind, tc.pre)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("Bump(%q, %q, %q) = %q, want error", tc.latest, tc.kind, tc.pre, got)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("Bump unexpected error: %v", err)
 			}
@@ -195,7 +309,7 @@ func TestResolve(t *testing.T) {
 		modDir    string
 		latest    string
 		spec      Spec
-		overrides map[string]string
+		overrides map[string]Spec
 		want      string
 		wantErr   bool
 	}{
@@ -216,13 +330,22 @@ func TestResolve(t *testing.T) {
 			want:    "v2.1.0",
 		},
 		{
-			name:      "override takes precedence",
+			name:      "explicit override takes precedence",
 			modPath:   "example.com/foo",
 			modDir:    "foo",
 			latest:    "v0.1.0",
 			spec:      Spec{Explicit: "v0.2.0"},
-			overrides: map[string]string{"foo": "v0.3.0"},
+			overrides: map[string]Spec{"foo": {Explicit: "v0.3.0"}},
 			want:      "v0.3.0",
+		},
+		{
+			name:      "relative bump override takes precedence",
+			modPath:   "example.com/foo",
+			modDir:    "foo",
+			latest:    "v0.1.0",
+			spec:      Spec{Bump: BumpPatch},
+			overrides: map[string]Spec{"foo": {Bump: BumpMinor, Prerelease: "rc"}},
+			want:      "v0.2.0-rc.1",
 		},
 	}
 

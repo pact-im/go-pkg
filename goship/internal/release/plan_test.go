@@ -95,7 +95,7 @@ func TestPlanFromSnapshot(t *testing.T) {
 			name: "per-module override with skip-existing",
 			spec: PlanSpec{
 				Spec:         version.Spec{Explicit: "v0.1.0"},
-				Overrides:    map[string]string{"b": "v0.2.0"},
+				Overrides:    map[string]version.Spec{"b": {Explicit: "v0.2.0"}},
 				SkipExisting: true,
 			},
 			wantLayers:  1,

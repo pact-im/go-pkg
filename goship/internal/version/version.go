@@ -25,7 +25,11 @@ const (
 	BumpMinor BumpKind = "minor"
 	// BumpMajor increments the major component (vX.Y.Z -> v(X+1).0.0).
 	BumpMajor BumpKind = "major"
-	// BumpAuto selects patch, minor, or major automatically from apidiff.
+	// BumpPre increments or switches the prerelease identifier on a prerelease version.
+	BumpPre BumpKind = "pre"
+	// BumpRelease strips the prerelease identifier to graduate a prerelease version.
+	BumpRelease BumpKind = "release"
+	// BumpAuto selects patch, minor, major, pre, or release automatically.
 	BumpAuto BumpKind = "auto"
 )
 
@@ -33,60 +37,72 @@ const (
 type Spec struct {
 	// Explicit is a concrete canonical semver (e.g. "v0.2.0") when Bump is BumpNone.
 	Explicit string
-	// Bump is a relative semver bump ("patch", "minor", "major") when Explicit is empty.
+	// Bump is a relative semver bump ("auto", "patch", "minor", "major", "pre",
+	// "release") when Explicit is empty.
 	Bump BumpKind
-	// Prerelease is an optional prerelease suffix (without leading "-", e.g. "rc.1").
+	// Prerelease is an optional prerelease suffix (without leading "-", e.g. "rc" or "rc.1").
 	Prerelease string
 }
 
-// ParseSpec parses either an explicit semver ("v1.2.3") or a relative bump keyword
-// ("patch", "minor", "major").
-func ParseSpec(raw, pre string) (Spec, error) {
+// ParseSpec parses either an explicit canonical semver ("v1.2.3", "v1.2.3-rc.1")
+// or a relative bump expression ("<auto|patch|minor|major|pre|release>[-<pre>]").
+func ParseSpec(raw string) (Spec, error) {
 	raw = strings.TrimSpace(raw)
-	pre = strings.TrimPrefix(strings.TrimSpace(pre), "-")
 	if raw == "" {
-		return Spec{}, errors.New("version or bump (patch, minor, major) is required")
+		return Spec{}, errors.New("version or bump (auto, patch, minor, major, pre, release) is required")
 	}
 
-	switch BumpKind(raw) {
-	case BumpPatch, BumpMinor, BumpMajor, BumpAuto:
-		if pre != "" && !semver.IsValid("v0.0.0-"+pre) {
-			return Spec{}, fmt.Errorf("invalid prerelease %q", pre)
+	if strings.HasPrefix(raw, "v") {
+		if !semver.IsValid(raw) {
+			return Spec{}, fmt.Errorf("invalid version %q (expected canonical semver like v0.1.0)", raw)
 		}
-		return Spec{Bump: BumpKind(raw), Prerelease: pre}, nil
+		if canonical := semver.Canonical(raw); canonical != raw && semver.Build(raw) == "" {
+			return Spec{}, fmt.Errorf("version %q is not canonical (use %q)", raw, canonical)
+		}
+		return Spec{Explicit: raw}, nil
 	}
 
-	if !semver.IsValid(raw) {
-		return Spec{}, fmt.Errorf("invalid version %q (expected semver like v0.1.0 or auto/patch/minor/major)", raw)
+	base, pre, hasPre := strings.Cut(raw, "-")
+	switch kind := BumpKind(base); kind {
+	case BumpAuto, BumpPatch, BumpMinor, BumpMajor, BumpPre:
+		if hasPre {
+			if pre == "" || !semver.IsValid("v0.0.0-"+pre) {
+				return Spec{}, fmt.Errorf("invalid prerelease %q in %q", pre, raw)
+			}
+		}
+		return Spec{Bump: kind, Prerelease: pre}, nil
+	case BumpRelease:
+		if hasPre {
+			return Spec{}, fmt.Errorf("release cannot have a prerelease suffix in %q", raw)
+		}
+		return Spec{Bump: BumpRelease}, nil
+	default:
+		return Spec{}, fmt.Errorf(
+			"invalid version spec %q (expected semver like v0.1.0 or auto/patch/minor/major/pre/release[-pre])",
+			raw,
+		)
 	}
-	if canonical := semver.Canonical(raw); canonical != raw && semver.Build(raw) == "" {
-		return Spec{}, fmt.Errorf("version %q is not canonical (use %q)", raw, canonical)
-	}
-	if pre != "" {
-		return Spec{}, errors.New("--pre cannot be combined with an explicit version")
-	}
-	return Spec{Explicit: raw}, nil
 }
 
-// ParseOverrides splits trailing arguments into per-module version overrides
-// ("target=vX.Y.Z") and plain module targets.
-func ParseOverrides(args []string) (overrides map[string]string, targets []string, err error) {
-	overrides = make(map[string]string)
+// ParseOverrides splits trailing arguments into per-module version spec overrides
+// ("target=<spec>") and plain module targets.
+func ParseOverrides(args []string) (overrides map[string]Spec, targets []string, err error) {
+	overrides = make(map[string]Spec)
 	for _, arg := range args {
-		key, ver, ok := strings.Cut(arg, "=")
+		key, rawSpec, ok := strings.Cut(arg, "=")
 		if !ok {
 			targets = append(targets, arg)
 			continue
 		}
 		key = strings.TrimSpace(key)
-		ver = strings.TrimSpace(ver)
 		if key == "" {
 			return nil, nil, fmt.Errorf("invalid override %q: empty module target", arg)
 		}
-		if !semver.IsValid(ver) {
-			return nil, nil, fmt.Errorf("invalid override %q: %q is not a valid semver", arg, ver)
+		spec, err := ParseSpec(rawSpec)
+		if err != nil {
+			return nil, nil, fmt.Errorf("invalid override %q: %w", arg, err)
 		}
-		overrides[key] = ver
+		overrides[key] = spec
 	}
 	return overrides, targets, nil
 }
@@ -137,17 +153,24 @@ func LatestTag(tags []string, modDir string) (tag, ver string) {
 	return tag, ver
 }
 
+// ResolveSpec returns the effective Spec for a module after applying any
+// matching entry from overrides (matched by module path, dir, or "./"+dir).
+func ResolveSpec(modPath, modDir string, base Spec, overrides map[string]Spec) Spec {
+	for _, key := range []string{modPath, modDir, "./" + modDir} {
+		if ov, ok := overrides[key]; ok {
+			return ov
+		}
+	}
+	return base
+}
+
 // Resolve computes and validates the target version for a module.
-func Resolve(modPath, modDir, latest string, spec Spec, overrides map[string]string) (string, error) {
-	target := cmp.Or(
-		overrides[modPath],
-		overrides[modDir],
-		overrides["./"+modDir],
-		spec.Explicit,
-	)
+func Resolve(modPath, modDir, latest string, spec Spec, overrides map[string]Spec) (string, error) {
+	effective := ResolveSpec(modPath, modDir, spec, overrides)
+	target := effective.Explicit
 	if target == "" {
 		var err error
-		target, err = Bump(latest, spec.Bump, spec.Prerelease)
+		target, err = Bump(latest, effective.Bump, effective.Prerelease)
 		if err != nil {
 			return "", err
 		}
@@ -159,21 +182,21 @@ func Resolve(modPath, modDir, latest string, spec Spec, overrides map[string]str
 	return target, nil
 }
 
-// Bump increments a semantic version by kind. If latest is empty, it starts
-// from v0.0.0.
+// Bump increments a semantic version by kind. If latest is empty, patch/minor/major
+// start from v0.0.0, while pre and release require an existing prerelease version.
 func Bump(latest string, kind BumpKind, pre string) (string, error) {
-	latest = cmp.Or(latest, "v0.0.0")
-	if !semver.IsValid(latest) {
+	baseLatest := cmp.Or(latest, "v0.0.0")
+	if !semver.IsValid(baseLatest) {
 		return "", fmt.Errorf("invalid base version %q", latest)
 	}
 
-	core := strings.TrimPrefix(semver.Canonical(latest), "v")
+	core := strings.TrimPrefix(semver.Canonical(baseLatest), "v")
 	if idx := strings.IndexByte(core, '-'); idx >= 0 {
 		core = core[:idx]
 	}
 	parts := strings.Split(core, ".")
 	if len(parts) != 3 {
-		return "", fmt.Errorf("unexpected canonical version %q", latest)
+		return "", fmt.Errorf("unexpected canonical version %q", baseLatest)
 	}
 	major, err := strconv.Atoi(parts[0])
 	if err != nil {
@@ -188,14 +211,41 @@ func Bump(latest string, kind BumpKind, pre string) (string, error) {
 		return "", fmt.Errorf("parse patch version %q: %w", parts[2], err)
 	}
 
-	// If latest is a prerelease and no new prerelease is requested, a patch
-	// bump graduates the prerelease to its final version (e.g. v1.2.3-rc.1 -> v1.2.3).
-	if semver.Prerelease(latest) != "" && kind == BumpPatch && pre == "" {
-		return fmt.Sprintf("v%d.%d.%d", major, minor, patch), nil
-	}
+	curPre := strings.TrimPrefix(semver.Prerelease(baseLatest), "-")
 
 	switch kind {
+	case BumpRelease:
+		if pre != "" {
+			return "", errors.New("release cannot have a prerelease suffix")
+		}
+		if curPre == "" {
+			return "", fmt.Errorf("%s is not a prerelease", baseLatest)
+		}
+		return fmt.Sprintf("v%d.%d.%d", major, minor, patch), nil
+
+	case BumpPre:
+		if curPre == "" {
+			return "", fmt.Errorf(
+				"%s is not a prerelease (use patch-<pre>, minor-<pre>, or major-<pre> to start one)",
+				baseLatest,
+			)
+		}
+		nextPre := nextPrerelease(curPre, pre)
+		next := fmt.Sprintf("v%d.%d.%d-%s", major, minor, patch, nextPre)
+		if !semver.IsValid(next) {
+			return "", fmt.Errorf("computed invalid version %q", next)
+		}
+		if semver.Compare(next, baseLatest) <= 0 {
+			return "", fmt.Errorf("prerelease %s is not greater than %s", next, baseLatest)
+		}
+		return next, nil
+
 	case BumpPatch:
+		// If latest is a prerelease and no new prerelease is requested, a patch
+		// bump graduates the prerelease to its final version (e.g. v1.2.3-rc.1 -> v1.2.3).
+		if curPre != "" && pre == "" {
+			return fmt.Sprintf("v%d.%d.%d", major, minor, patch), nil
+		}
 		patch++
 	case BumpMinor:
 		minor++
@@ -210,12 +260,57 @@ func Bump(latest string, kind BumpKind, pre string) (string, error) {
 
 	next := fmt.Sprintf("v%d.%d.%d", major, minor, patch)
 	if pre != "" {
-		next += "-" + pre
+		next += "-" + formatInitialPre(pre)
 	}
 	if !semver.IsValid(next) {
 		return "", fmt.Errorf("computed invalid version %q", next)
 	}
 	return next, nil
+}
+
+func formatInitialPre(pre string) string {
+	_, _, hasNum := splitPreNumber(pre)
+	if hasNum {
+		return pre
+	}
+	return pre + ".1"
+}
+
+func nextPrerelease(curPre, wantPre string) string {
+	curLabel, curNum, curHasNum := splitPreNumber(curPre)
+	if wantPre == "" {
+		return incrementPre(curLabel, curNum, curHasNum)
+	}
+	_, _, wantHasNum := splitPreNumber(wantPre)
+	if !wantHasNum && wantPre == curLabel {
+		return incrementPre(curLabel, curNum, curHasNum)
+	}
+	return formatInitialPre(wantPre)
+}
+
+func incrementPre(label string, num int, hasNum bool) string {
+	if !hasNum {
+		return label + ".1"
+	}
+	if label == "" {
+		return strconv.Itoa(num + 1)
+	}
+	return fmt.Sprintf("%s.%d", label, num+1)
+}
+
+// splitPreNumber splits a prerelease identifier at its trailing numeric dot-segment.
+// Examples: "rc.1" -> ("rc", 1, true), "rc" -> ("rc", 0, false), "1" -> ("", 1, true).
+func splitPreNumber(pre string) (label string, num int, ok bool) {
+	if idx := strings.LastIndexByte(pre, '.'); idx >= 0 {
+		if n, err := strconv.Atoi(pre[idx+1:]); err == nil && n >= 0 {
+			return pre[:idx], n, true
+		}
+		return pre, 0, false
+	}
+	if n, err := strconv.Atoi(pre); err == nil && n >= 0 {
+		return "", n, true
+	}
+	return pre, 0, false
 }
 
 // ValidateModuleVersion checks that ver is valid for modPath according to Go’s
