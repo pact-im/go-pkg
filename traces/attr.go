@@ -2,6 +2,7 @@ package traces
 
 import (
 	"fmt"
+	"iter"
 	"math"
 	"time"
 )
@@ -52,10 +53,6 @@ const (
 	kindBool
 	kindInt64
 	kindFloat64
-	kindBytes
-	kindStrings
-	kindArray
-	kindMap
 	kindStringer
 	kindMarshaler
 )
@@ -83,24 +80,6 @@ func (a Attr) Encode(e Encoder) {
 		e.Int64(int64(a.num))
 	case kindFloat64:
 		e.Float64(math.Float64frombits(a.num))
-	case kindBytes:
-		e.Bytes(a.val.([]byte))
-	case kindStrings:
-		vs := a.val.([]string)
-		e.Array(func(elem Encoder) {
-			for _, s := range vs {
-				elem.String(s)
-			}
-		})
-	case kindArray:
-		e.Array(a.val.(func(Encoder)))
-	case kindMap:
-		attrs := a.val.([]Attr)
-		e.Map(func(field func(key string) Encoder) {
-			for _, child := range attrs {
-				child.Encode(field(child.Key))
-			}
-		})
 	case kindStringer:
 		e.String(a.val.(fmt.Stringer).String())
 	case kindMarshaler:
@@ -144,13 +123,22 @@ func Duration(k string, d time.Duration) Attr {
 
 // Bytes returns a byte slice [Attr]. The caller must not modify b afterwards.
 func Bytes(k string, b []byte) Attr {
-	return Attr{Key: k, kind: kindBytes, val: b}
+	return Marshal(k, bytesMarshaler(b))
 }
 
 // Strings returns a string array [Attr]. The caller must not modify vs
 // afterwards.
 func Strings(k string, vs ...string) Attr {
-	return Attr{Key: k, kind: kindStrings, val: vs}
+	return Marshal(k, stringsMarshaler(vs))
+}
+
+// StringsSeq returns a string array [Attr] whose elements are yielded lazily
+// from seq during [Attr.Encode]. If seq is nil, the attribute encodes nothing.
+func StringsSeq(k string, seq iter.Seq[string]) Attr {
+	if seq == nil {
+		return Attr{Key: k}
+	}
+	return Marshal(k, stringsSeqMarshaler(seq))
 }
 
 // Array returns an array [Attr] whose elements are encoded lazily by f.
@@ -158,13 +146,22 @@ func Array(k string, f func(elem Encoder)) Attr {
 	if f == nil {
 		return Attr{Key: k}
 	}
-	return Attr{Key: k, kind: kindArray, val: f}
+	return Marshal(k, arrayMarshaler(f))
 }
 
 // Map returns a nested key-value map [Attr]. The caller must not modify attrs
 // afterwards.
 func Map(k string, attrs ...Attr) Attr {
-	return Attr{Key: k, kind: kindMap, val: attrs}
+	return Marshal(k, mapMarshaler(attrs))
+}
+
+// MapSeq returns a nested key-value map [Attr] whose entries are yielded lazily
+// from seq during [Attr.Encode]. If seq is nil, the attribute encodes nothing.
+func MapSeq(k string, seq iter.Seq[Attr]) Attr {
+	if seq == nil {
+		return Attr{Key: k}
+	}
+	return Marshal(k, mapSeqMarshaler(seq))
 }
 
 // Stringer returns a string [Attr] whose value is computed lazily via v.String
@@ -183,4 +180,56 @@ func Marshal(k string, m Marshaler) Attr {
 		return Attr{Key: k}
 	}
 	return Attr{Key: k, kind: kindMarshaler, val: m}
+}
+
+type bytesMarshaler []byte
+
+func (b bytesMarshaler) MarshalTrace(e Encoder) {
+	e.Bytes(b)
+}
+
+type stringsMarshaler []string
+
+func (vs stringsMarshaler) MarshalTrace(e Encoder) {
+	e.Array(func(elem Encoder) {
+		for _, s := range vs {
+			elem.String(s)
+		}
+	})
+}
+
+type stringsSeqMarshaler iter.Seq[string]
+
+func (seq stringsSeqMarshaler) MarshalTrace(e Encoder) {
+	e.Array(func(elem Encoder) {
+		for s := range seq {
+			elem.String(s)
+		}
+	})
+}
+
+type arrayMarshaler func(elem Encoder)
+
+func (f arrayMarshaler) MarshalTrace(e Encoder) {
+	e.Array(f)
+}
+
+type mapMarshaler []Attr
+
+func (attrs mapMarshaler) MarshalTrace(e Encoder) {
+	e.Map(func(field func(key string) Encoder) {
+		for _, child := range attrs {
+			child.Encode(field(child.Key))
+		}
+	})
+}
+
+type mapSeqMarshaler iter.Seq[Attr]
+
+func (seq mapSeqMarshaler) MarshalTrace(e Encoder) {
+	e.Map(func(field func(key string) Encoder) {
+		for child := range seq {
+			child.Encode(field(child.Key))
+		}
+	})
 }

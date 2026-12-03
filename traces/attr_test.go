@@ -1,6 +1,7 @@
 package traces_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -135,5 +136,52 @@ func TestAttrsEncode(t *testing.T) {
 	}
 	if got := encode(ma); got != int64(42) || mCalls != 1 {
 		t.Fatalf("Marshal = %v (calls=%d)", got, mCalls)
+	}
+
+	sSeqCalls := 0
+	sSeq := traces.StringsSeq("ss", func(yield func(string) bool) {
+		sSeqCalls++
+		for _, s := range []string{"x", "y"} {
+			if !yield(s) {
+				return
+			}
+		}
+	})
+	if sSeqCalls != 0 {
+		t.Fatal("StringsSeq evaluated eagerly")
+	}
+	gotSSeq, _ := encode(sSeq).([]any)
+	if len(gotSSeq) != 2 || gotSSeq[0] != "x" || gotSSeq[1] != "y" || sSeqCalls != 1 {
+		t.Fatalf("StringsSeq = %v (calls=%d)", gotSSeq, sSeqCalls)
+	}
+	if got := encode(traces.StringsSeq("nil", nil)); got != nil {
+		t.Fatalf("StringsSeq(nil) = %v, want nil", got)
+	}
+
+	mSeqCalls := 0
+	mSeq := traces.MapSeq("ms", func(yield func(traces.Attr) bool) {
+		mSeqCalls++
+		for _, a := range []traces.Attr{traces.String("k", "v"), traces.Int("n", 7)} {
+			if !yield(a) {
+				return
+			}
+		}
+	})
+	if mSeqCalls != 0 {
+		t.Fatal("MapSeq evaluated eagerly")
+	}
+	gotMSeq, _ := encode(mSeq).(map[string]any)
+	if gotMSeq["k"] != "v" || gotMSeq["n"] != int64(7) || mSeqCalls != 1 {
+		t.Fatalf("MapSeq = %v (calls=%d)", gotMSeq, mSeqCalls)
+	}
+	gotMSeq2, _ := encode(traces.MapSeq("ms2", slices.Values([]traces.Attr{
+		traces.String("k", "v"),
+		traces.Int("n", 7),
+	}))).(map[string]any)
+	if gotMSeq2["k"] != "v" || gotMSeq2["n"] != int64(7) {
+		t.Fatalf("MapSeq(slices.Values) = %v", gotMSeq2)
+	}
+	if got := encode(traces.MapSeq("nil", nil)); got != nil {
+		t.Fatalf("MapSeq(nil) = %v, want nil", got)
 	}
 }

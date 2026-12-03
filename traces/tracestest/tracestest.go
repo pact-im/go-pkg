@@ -4,6 +4,7 @@ package tracestest
 
 import (
 	"context"
+	"iter"
 	"slices"
 	"sync"
 
@@ -34,6 +35,11 @@ func (r *Recorder) Records() []traces.Record {
 	return slices.Clone(r.recs)
 }
 
+// All returns an iterator over a snapshot of all recorded spans in end order.
+func (r *Recorder) All() iter.Seq[traces.Record] {
+	return slices.Values(r.Records())
+}
+
 // Reset clears all recorded spans.
 func (r *Recorder) Reset() {
 	r.mu.Lock()
@@ -43,7 +49,7 @@ func (r *Recorder) Reset() {
 
 // Find returns the first recorded span with the given name.
 func (r *Recorder) Find(name string) (traces.Record, bool) {
-	for _, rec := range r.Records() {
+	for rec := range r.All() {
 		if rec.Name == name {
 			return rec, true
 		}
