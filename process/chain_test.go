@@ -12,6 +12,7 @@ func TestChain(t *testing.T) {
 }
 
 func testChain(t *testing.T, count int) {
+	t.Helper()
 	expected := make([]int, count)
 	for i := range expected {
 		expected[i] = i
@@ -28,7 +29,7 @@ func testChain(t *testing.T, count int) {
 	}
 
 	seq := Chain(deps...)
-	err := seq.Run(context.Background(), func(_ context.Context) error {
+	err := seq.Run(t.Context(), func(_ context.Context) error {
 		return nil
 	})
 	if err != nil {

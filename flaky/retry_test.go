@@ -22,7 +22,7 @@ func TestRetry(t *testing.T) {
 			time.Hour,
 		}
 
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 
 		executor := Retry(Constant(backoff...)).WithClock(func() *clock.Clock {
@@ -71,7 +71,7 @@ func TestRetry(t *testing.T) {
 		opError := errors.New("op")
 		backoff := time.Second
 
-		ctx := context.Background()
+		ctx := t.Context()
 
 		executor := Retry(Limit(1, Constant(backoff))).WithClock(func() *clock.Clock {
 			ctrl := gomock.NewController(t)

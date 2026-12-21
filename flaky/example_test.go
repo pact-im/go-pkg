@@ -15,7 +15,7 @@ func ExampleRetry() {
 
 	executor := flaky.Retry(flaky.Limit(5, flaky.Exp2(time.Second)))
 
-	req, _ := http.NewRequest(http.MethodGet, "https://example.com", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://example.com", http.NoBody)
 	client := http.DefaultClient
 
 	var dump []byte
@@ -29,6 +29,7 @@ func ExampleRetry() {
 		if err != nil {
 			return err
 		}
+		defer func() { _ = resp.Body.Close() }()
 
 		dump, err = httputil.DumpResponse(resp, false)
 		return err

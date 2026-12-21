@@ -12,6 +12,7 @@ func TestParallel(t *testing.T) {
 }
 
 func testParallel(t *testing.T, count int) {
+	t.Helper()
 	expected := make([]int, count)
 	for i := range expected {
 		expected[i] = i
@@ -28,7 +29,7 @@ func testParallel(t *testing.T, count int) {
 	}
 
 	par := Parallel(deps...)
-	err := par.Run(context.Background(), func(_ context.Context) error {
+	err := par.Run(t.Context(), func(_ context.Context) error {
 		return nil
 	})
 	if err != nil {

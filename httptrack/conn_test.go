@@ -41,7 +41,14 @@ func TestConnTracker(t *testing.T) {
 			}
 		})
 		wg.Go(func() {
-			_, err := client.Get("http://example.com")
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com", http.NoBody)
+			if err != nil {
+				panic(err)
+			}
+			resp, err := client.Do(req)
+			if resp != nil {
+				_ = resp.Body.Close()
+			}
 			if err != nil && !errors.Is(err, io.EOF) {
 				panic(err)
 			}

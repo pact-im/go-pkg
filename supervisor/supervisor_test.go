@@ -23,7 +23,7 @@ func synctestTestSupervisorInterruptsRunnerAfterCallback(t *testing.T) {
 			return nil
 		},
 	})
-	err := s.Run(context.Background(), func(_ context.Context) error {
+	err := s.Run(t.Context(), func(_ context.Context) error {
 		<-ready
 		return nil
 	})
@@ -43,7 +43,7 @@ func synctestTestSupervisorInterruptRunnerFromPreHook(t *testing.T) {
 			return nil
 		},
 	})
-	err := s.Run(context.Background(), func(ctx context.Context) error {
+	err := s.Run(t.Context(), func(ctx context.Context) error {
 		<-ctx.Done()
 		return nil
 	})
@@ -67,7 +67,7 @@ func synctestTestSupervisorInterruptRunnerFromExecutor(t *testing.T) {
 	}
 	s := NewSupervisor(process.Nop(), flaky.ExecutorFunc(exec), Hook{})
 	interrupt = s.Interrupt
-	err := s.Run(context.Background(), func(ctx context.Context) error {
+	err := s.Run(t.Context(), func(ctx context.Context) error {
 		<-ctx.Done()
 		return nil
 	})
@@ -90,7 +90,7 @@ func synctestTestSupervisorPreHookError(t *testing.T) {
 			return errors.New("ignored")
 		},
 	})
-	err := s.Run(context.Background(), func(ctx context.Context) error {
+	err := s.Run(t.Context(), func(ctx context.Context) error {
 		<-ctx.Done()
 		return nil
 	})
@@ -111,7 +111,7 @@ func synctestTestSupervisorCallbackError(t *testing.T) {
 		return callback(ctx)
 	}
 	s := NewSupervisor(process.RunnerFunc(runner), flaky.UntilPermanent(), Hook{})
-	err := s.Run(context.Background(), func(_ context.Context) error {
+	err := s.Run(t.Context(), func(_ context.Context) error {
 		<-ready
 		return sentinel
 	})
@@ -137,7 +137,7 @@ func synctestTestSupervisorBothError(t *testing.T) {
 			return sentinel2
 		},
 	})
-	err := s.Run(context.Background(), func(_ context.Context) error {
+	err := s.Run(t.Context(), func(_ context.Context) error {
 		<-ready
 		return sentinel1
 	})
@@ -160,7 +160,7 @@ func synctestTestSupervisorInterruptsBeforeRun(t *testing.T) {
 		},
 	})
 	s.Interrupt() // no-op
-	err := s.Run(context.Background(), func(_ context.Context) error {
+	err := s.Run(t.Context(), func(_ context.Context) error {
 		<-ready
 		return nil
 	})
@@ -180,7 +180,7 @@ func synctestTestSupervisorRecursiveRunError(t *testing.T) {
 		return nil
 	}
 	s := NewSupervisor(process.Nop(), flaky.ExecutorFunc(exec), Hook{})
-	err := s.Run(context.Background(), func(ctx context.Context) error {
+	err := s.Run(t.Context(), func(ctx context.Context) error {
 		innerError = s.Run(ctx, func(_ context.Context) error {
 			panic("unreachable")
 		})
@@ -214,7 +214,7 @@ func synctestTestSupervisorExecutorInterruptPanic(t *testing.T) {
 		return err
 	}
 	s := NewSupervisor(process.RunnerFunc(runner), flaky.ExecutorFunc(exec), Hook{})
-	err := s.Run(context.Background(), func(ctx context.Context) error {
+	err := s.Run(t.Context(), func(ctx context.Context) error {
 		s.Interrupt()
 		<-ctx.Done()
 		return nil

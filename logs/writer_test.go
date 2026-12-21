@@ -48,7 +48,7 @@ func TestWriter_Write(t *testing.T) {
 				return nil
 			})
 			l := New(handler).WithTime(nil).WithCapturePC(false)
-			w := l.Writer(context.Background(), tt.level)
+			w := l.Writer(t.Context(), tt.level)
 
 			n, err := w.Write([]byte(tt.input))
 			if err != nil {
@@ -67,7 +67,7 @@ func TestWriter_Write(t *testing.T) {
 func TestWriter_Write_Disabled(t *testing.T) {
 	handler := slog.DiscardHandler
 	l := New(handler).WithTime(nil).WithCapturePC(false)
-	w := l.Writer(context.Background(), slog.LevelInfo)
+	w := l.Writer(t.Context(), slog.LevelInfo)
 
 	buf := []byte("hello\n")
 	n, err := w.Write(buf)
@@ -108,7 +108,7 @@ func TestNewLogLogger(t *testing.T) {
 				return nil
 			})
 			l := New(handler).WithTime(nil).WithCapturePC(false)
-			ll := NewLogLogger(context.Background(), slog.LevelInfo, l)
+			ll := NewLogLogger(t.Context(), slog.LevelInfo, l)
 
 			ll.Println(tt.input)
 
@@ -125,7 +125,7 @@ func TestWriter_Write_Error(t *testing.T) {
 		return wantErr
 	})
 	l := New(handler).WithTime(nil).WithCapturePC(false)
-	w := l.Writer(context.Background(), slog.LevelInfo)
+	w := l.Writer(t.Context(), slog.LevelInfo)
 
 	_, err := w.Write([]byte("hello"))
 	if err != wantErr {
@@ -140,7 +140,7 @@ func TestWriter_Write_Multiple(t *testing.T) {
 		return nil
 	})
 	l := New(handler).WithTime(nil).WithCapturePC(false)
-	w := l.Writer(context.Background(), slog.LevelInfo)
+	w := l.Writer(t.Context(), slog.LevelInfo)
 
 	_, _ = w.Write([]byte("first\n"))
 	_, _ = w.Write([]byte("second\n"))

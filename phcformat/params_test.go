@@ -96,6 +96,7 @@ func TestParamsIterator(t *testing.T) {
 		}},
 	}}
 	compareState := func(t *testing.T, it ParamsIterator, i int, states []ParamsIterator) {
+		t.Helper()
 		var expected ParamsIterator
 		if i < len(states) {
 			expected = states[i]

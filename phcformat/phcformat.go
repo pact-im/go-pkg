@@ -36,7 +36,7 @@ type Hash struct {
 // String implements the fmt.Stringer interface. It returns the hash in PHC
 // string format.
 func (h Hash) String() string {
-	return string(h.Raw)
+	return h.Raw
 }
 
 func validID(c byte) bool {

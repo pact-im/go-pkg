@@ -46,6 +46,7 @@ func TestTailReader(t *testing.T) {
 }
 
 func runTestTailReader(t testing.TB, data []byte, n uint) {
+	t.Helper()
 	var head, tail []byte
 	switch {
 	case n == 0:

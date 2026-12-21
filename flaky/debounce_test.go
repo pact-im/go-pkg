@@ -16,7 +16,7 @@ import (
 func TestDebounceExecutor(t *testing.T) {
 	const wait = time.Second
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	var n uint64
@@ -45,7 +45,7 @@ func TestDebounceExecutor(t *testing.T) {
 func TestDebounceExecutorCancel(t *testing.T) {
 	const wait = time.Second
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	var n uint64
@@ -76,7 +76,7 @@ func TestDebounceExecutorCancel(t *testing.T) {
 func TestDebounceExecutorConcurrentExecute(t *testing.T) {
 	const wait = time.Second
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	var n uint64
@@ -113,7 +113,7 @@ func TestDebounceExecutorConcurrentExecute(t *testing.T) {
 func TestDebounceExecutorConcurrentCancel(t *testing.T) {
 	const wait = time.Second
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	var n uint64
@@ -166,7 +166,7 @@ func TestDebounceExecutorConcurrentCancel(t *testing.T) {
 func TestDebounceExecutorConcurrentSteal(t *testing.T) {
 	const wait = time.Second
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	var n uint64
@@ -222,7 +222,7 @@ func TestDebounceExecutorConcurrentSteal(t *testing.T) {
 func TestDebounceExecutorTimerStop(t *testing.T) {
 	const wait = time.Second
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
 	var n uint64

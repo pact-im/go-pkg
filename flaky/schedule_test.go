@@ -23,7 +23,7 @@ func TestScheduleExecutorCancel(t *testing.T) {
 	observeClock := observeclock.New(fakeClock)
 	observer := observeClock.Observe()
 
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	go func() {
@@ -53,7 +53,7 @@ func TestScheduleExecutorRetry(t *testing.T) {
 	observeClock := observeclock.New(fakeClock)
 	observer := observeClock.Observe()
 
-	ctx := context.Background()
+	ctx := t.Context()
 
 	go func() {
 		<-observer

@@ -11,7 +11,7 @@ func TestNamed(t *testing.T) {
 	task := Named("test", func(_ context.Context) error {
 		return oops
 	})
-	err := task.Run(context.Background())
+	err := task.Run(t.Context())
 	if err.Error() != "test: oops" {
 		t.Fatalf("expected 'test: oops', got %v", err)
 	}
@@ -28,7 +28,7 @@ func TestParallelCancelOnError(t *testing.T) {
 			return nil
 		},
 	)
-	err := g.Run(context.Background())
+	err := g.Run(t.Context())
 	if !errors.Is(err, oops) {
 		t.Fatalf("expected error %v, got %v", oops, err)
 	}
@@ -44,7 +44,7 @@ func TestParallelCancelOnReturn(t *testing.T) {
 			return nil
 		},
 	)
-	err := g.Run(context.Background())
+	err := g.Run(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

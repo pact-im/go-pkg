@@ -139,10 +139,15 @@ func TestStatsTrackerActive(t *testing.T) {
 		}()
 
 		go func() {
-			_, err := client.Get("http://example.com")
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com", http.NoBody)
 			if err != nil {
 				panic(err)
 			}
+			resp, err := client.Do(req)
+			if err != nil {
+				panic(err)
+			}
+			_ = resp.Body.Close()
 			ch <- struct{}{}
 		}()
 

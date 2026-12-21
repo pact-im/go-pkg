@@ -187,6 +187,7 @@ func TestParse(t *testing.T) {
 }
 
 func testParse(t *testing.T, input string, expected Hash, good bool) {
+	t.Helper()
 	if good {
 		expected.Raw = input
 	}

@@ -14,7 +14,7 @@ import (
 
 func TestServer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx := context.Background()
+		ctx := t.Context()
 		lis := netchan.NewListener()
 		srv := &http.Server{}
 
@@ -30,7 +30,7 @@ func TestServer(t *testing.T) {
 				},
 			},
 		}
-		if err := httpGet(client, "http://example.com"); err != nil {
+		if err := httpGet(ctx, client, "http://example.com"); err != nil {
 			t.Fatalf("http get: %v", err)
 		}
 
@@ -40,13 +40,18 @@ func TestServer(t *testing.T) {
 	})
 }
 
-func httpGet(client *http.Client, url string) error {
-	resp, err := client.Get(url)
+func httpGet(ctx context.Context, client *http.Client, url string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
 	_, err = io.Copy(io.Discard, resp.Body)
 	if err != nil {
+		_ = resp.Body.Close()
 		return err
 	}
 	return resp.Body.Close()

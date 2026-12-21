@@ -140,6 +140,7 @@ func (ts *testSuite[C]) TestCancelStartup(t *testing.T) {
 		{
 			name: "Canceled during hung handshake",
 			dial: func(t *testing.T, cancel context.CancelFunc) func(context.Context) (net.Conn, error) {
+				t.Helper()
 				var wg sync.WaitGroup
 				t.Cleanup(wg.Wait)
 				return func(_ context.Context) (net.Conn, error) {

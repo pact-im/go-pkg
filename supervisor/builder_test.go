@@ -12,7 +12,7 @@ func TestBuilderFuncRun(t *testing.T) {
 	builder := Identity(process.Nop())
 
 	called := false
-	err := builder.Run(context.Background(), func(_ context.Context) error {
+	err := builder.Run(t.Context(), func(_ context.Context) error {
 		called = true
 		return nil
 	})
@@ -31,7 +31,7 @@ func TestBuilderFuncError(t *testing.T) {
 			return nil, sentinel
 		},
 	)
-	err := builder.Run(context.Background(), nil)
+	err := builder.Run(t.Context(), nil)
 	if want := sentinel; err != want {
 		t.Errorf("Run() error = %v, want %v", err, want)
 	}
@@ -40,7 +40,7 @@ func TestBuilderFuncError(t *testing.T) {
 func TestBuilderRun(t *testing.T) {
 	runner := process.Nop()
 	builder := NewBuilder(Identity(runner))
-	_ = builder.Run(context.Background(), func(_ context.Context) error {
+	_ = builder.Run(t.Context(), func(_ context.Context) error {
 		if r, ok := builder.Runner(); !ok || r != runner {
 			t.Error("runner should be set in Run")
 		}
@@ -58,7 +58,7 @@ func TestBuilderError(t *testing.T) {
 			return nil, sentinel
 		},
 	))
-	err := builder.Run(context.Background(), nil)
+	err := builder.Run(t.Context(), nil)
 	if want := sentinel; err != want {
 		t.Errorf("Run() error = %v, want %v", err, want)
 	}

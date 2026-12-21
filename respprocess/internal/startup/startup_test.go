@@ -32,7 +32,7 @@ func TestDialSubstitutesInitContextAndDisarms(t *testing.T) {
 
 		wrapped, disarm := Dial(initCtx, base, nil)
 
-		conn1, err := wrapped(context.Background(), "addr", &net.Dialer{}, nil)
+		conn1, err := wrapped(t.Context(), "addr", &net.Dialer{}, nil)
 		if err != nil {
 			t.Fatalf("startup dial failed: %v", err)
 		}
@@ -78,7 +78,7 @@ func TestDialClosesConnOnInitCancelBeforeDisarm(t *testing.T) {
 		wrapped, disarm := Dial(initCtx, base, nil)
 		defer disarm()
 
-		conn, err := wrapped(context.Background(), "addr", &net.Dialer{}, nil)
+		conn, err := wrapped(t.Context(), "addr", &net.Dialer{}, nil)
 		if err != nil {
 			t.Fatalf("startup dial failed: %v", err)
 		}
@@ -129,7 +129,7 @@ func TestDialDisarmWhileInFlight(t *testing.T) {
 		}
 		resCh := make(chan dialResult, 1)
 		go func() {
-			c, err := wrapped(context.Background(), "addr", &net.Dialer{}, nil)
+			c, err := wrapped(t.Context(), "addr", &net.Dialer{}, nil)
 			resCh <- dialResult{conn: c, err: err}
 		}()
 
@@ -168,7 +168,7 @@ func TestDialFallbackAndErrors(t *testing.T) {
 		wrapped, disarm := Dial(t.Context(), nil, baseDial)
 		defer disarm()
 
-		conn, err := wrapped(context.Background(), "example:6379", &net.Dialer{}, nil)
+		conn, err := wrapped(t.Context(), "example:6379", &net.Dialer{}, nil)
 		if err != nil {
 			t.Fatalf("dial failed: %v", err)
 		}
@@ -186,7 +186,7 @@ func TestDialFallbackAndErrors(t *testing.T) {
 		wrapped, disarm := Dial(t.Context(), base, nil)
 		defer disarm()
 
-		if _, err := wrapped(context.Background(), "addr", &net.Dialer{}, nil); !errors.Is(err, wantErr) {
+		if _, err := wrapped(t.Context(), "addr", &net.Dialer{}, nil); !errors.Is(err, wantErr) {
 			t.Fatalf("error = %v, want %v", err, wantErr)
 		}
 	})

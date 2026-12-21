@@ -17,7 +17,7 @@ func TestContextifyCancel(t *testing.T) {
 		close(stop)
 	})
 
-	canceledContext, cancel := context.WithCancel(context.Background())
+	canceledContext, cancel := context.WithCancel(t.Context())
 	cancel()
 	err := c.Run(canceledContext)
 	if !errors.Is(err, oops) {
@@ -31,7 +31,7 @@ func TestContextifyReturn(t *testing.T) {
 	}, func() {
 		panic("unreachable")
 	})
-	err := c.Run(context.Background())
+	err := c.Run(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

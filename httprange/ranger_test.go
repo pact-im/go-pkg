@@ -493,7 +493,7 @@ func TestHTTPRanger(t *testing.T) {
 			ranger := tt.ranger
 			ranger.Client = mockClient
 
-			seq := ranger.Range(context.Background(), tt.spec)
+			seq := ranger.Range(t.Context(), tt.spec)
 
 			var ranges []rangeData
 			var err error
@@ -576,7 +576,7 @@ func TestHTTPRangerStopMultipart(t *testing.T) {
 		}),
 	}
 
-	seq := ranger.Range(context.Background(), "bytes=0-9,10-19")
+	seq := ranger.Range(t.Context(), "bytes=0-9,10-19")
 
 	next, stop := iter.Pull2(seq)
 	_, _, _ = next()

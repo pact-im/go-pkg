@@ -79,7 +79,7 @@ func TestCore(t *testing.T) {
 				return nil
 			})
 			core := New(
-				context.Background(),
+				t.Context(),
 				&limitedHandler{
 					handler: handler,
 					level:   tt.limit,

@@ -82,7 +82,7 @@ func TestLogger_Enabled(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			l := New(tt.handler)
-			got := l.Enabled(context.Background(), tt.level)
+			got := l.Enabled(t.Context(), tt.level)
 			if got != tt.want {
 				t.Fatalf("got %v, want %v", got, tt.want)
 			}
@@ -99,7 +99,7 @@ func TestLogger_Log(t *testing.T) {
 		{
 			name: "debug",
 			run: func(l *Logger) {
-				l.Log(context.Background(), slog.LevelDebug, "debug msg")
+				l.Log(t.Context(), slog.LevelDebug, "debug msg")
 			},
 			want: []slog.Record{
 				{Level: slog.LevelDebug, Message: "debug msg"},
@@ -108,7 +108,7 @@ func TestLogger_Log(t *testing.T) {
 		{
 			name: "attrs",
 			run: func(l *Logger) {
-				l.Log(context.Background(), slog.LevelWarn, "warn", slog.String("k", "v"))
+				l.Log(t.Context(), slog.LevelWarn, "warn", slog.String("k", "v"))
 			},
 			want: []slog.Record{
 				slogRecordAddAttrs(
@@ -120,7 +120,7 @@ func TestLogger_Log(t *testing.T) {
 		{
 			name: "with empty attrs",
 			run: func(l *Logger) {
-				l.WithAttrs().Log(context.Background(), slog.LevelInfo, "hello")
+				l.WithAttrs().Log(t.Context(), slog.LevelInfo, "hello")
 			},
 			want: []slog.Record{
 				{Message: "hello", Level: slog.LevelInfo},
@@ -130,7 +130,7 @@ func TestLogger_Log(t *testing.T) {
 			name: "with single attr",
 			run: func(l *Logger) {
 				l.WithAttrs(slog.String("key", "value")).
-					Log(context.Background(), slog.LevelInfo, "hello")
+					Log(t.Context(), slog.LevelInfo, "hello")
 			},
 			want: []slog.Record{
 				slogRecordAddAttrs(
@@ -143,7 +143,7 @@ func TestLogger_Log(t *testing.T) {
 			name: "with multiple attrs",
 			run: func(l *Logger) {
 				l.WithAttrs(slog.String("a", "1"), slog.Int("b", 2)).
-					Log(context.Background(), slog.LevelInfo, "hello")
+					Log(t.Context(), slog.LevelInfo, "hello")
 			},
 			want: []slog.Record{
 				slogRecordAddAttrs(
@@ -157,7 +157,7 @@ func TestLogger_Log(t *testing.T) {
 			name: "with empty group",
 			run: func(l *Logger) {
 				l.WithGroup("").
-					Log(context.Background(), slog.LevelInfo, "hello", slog.String("key", "value"))
+					Log(t.Context(), slog.LevelInfo, "hello", slog.String("key", "value"))
 			},
 			want: []slog.Record{
 				slogRecordAddAttrs(
@@ -170,7 +170,7 @@ func TestLogger_Log(t *testing.T) {
 			name: "with named group",
 			run: func(l *Logger) {
 				l.WithGroup("ns").
-					Log(context.Background(), slog.LevelInfo, "hello", slog.String("key", "value"))
+					Log(t.Context(), slog.LevelInfo, "hello", slog.String("key", "value"))
 			},
 			want: []slog.Record{
 				slogRecordAddAttrs(
@@ -182,9 +182,9 @@ func TestLogger_Log(t *testing.T) {
 		{
 			name: "with custom time",
 			run: func(l *Logger) {
-				t := time.Date(2026, time.June, 18, 12, 34, 56, 789, time.UTC)
-				l.WithTime(func() time.Time { return t }).
-					Log(context.Background(), slog.LevelInfo, "hello")
+				now := time.Date(2026, time.June, 18, 12, 34, 56, 789, time.UTC)
+				l.WithTime(func() time.Time { return now }).
+					Log(t.Context(), slog.LevelInfo, "hello")
 			},
 			want: []slog.Record{
 				{
@@ -235,7 +235,7 @@ func TestLogger_WithCapturePC(t *testing.T) {
 				WithCapturePC(tt.expectPC).
 				WithSkipPC(1)
 
-			l.Log(context.Background(), slog.LevelInfo, "hello")
+			l.Log(t.Context(), slog.LevelInfo, "hello")
 
 			if len(records) != 1 {
 				t.Fatalf("got %d records, want 1", len(records))

@@ -45,6 +45,7 @@ func TestUnpadReader(t *testing.T) {
 }
 
 func runTestUnpadReader(t testing.TB, data []byte, blockSize uint8) {
+	t.Helper()
 	var success bool
 	var expect []byte
 	if n := len(data); n > 0 && blockSize > 0 && len(data)%int(blockSize) == 0 {

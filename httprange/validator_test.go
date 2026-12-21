@@ -1,7 +1,6 @@
 package httprange
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"reflect"
@@ -175,7 +174,7 @@ func TestHTTPStrongValidatorBuilder(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			client, err := tt.builder.Build(context.Background(), &tt.metadata, nil)
+			client, err := tt.builder.Build(t.Context(), &tt.metadata, nil)
 			if tt.wantErr {
 				if err == nil {
 					t.Error("expected error but got nil")
@@ -393,7 +392,10 @@ func TestHTTPStrongValidator(t *testing.T) {
 			validator := tt.validator
 			validator.Client = mockClient
 
-			_, err := validator.Do(&tt.request)
+			resp, err := validator.Do(&tt.request)
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			if tt.wantErr {
 				if err == nil {
 					t.Error("expected error but got nil")

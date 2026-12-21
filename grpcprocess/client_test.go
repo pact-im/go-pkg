@@ -19,7 +19,7 @@ import (
 
 func TestClient(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx := context.Background()
+		ctx := t.Context()
 		lis := netchan.NewListener()
 		srv := grpc.NewServer()
 		healthpb.RegisterHealthServer(srv, health.NewServer())

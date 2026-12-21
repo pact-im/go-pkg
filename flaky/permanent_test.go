@@ -7,7 +7,7 @@ import (
 )
 
 func TestUntilPermanent(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	oops := errors.New("oops")
 	exec := UntilPermanent()
 	t.Run("Nil", func(t *testing.T) {

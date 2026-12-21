@@ -11,7 +11,7 @@ import (
 
 func BenchmarkZapLoggerWithFields(b *testing.B) {
 	core := New(
-		context.Background(),
+		b.Context(),
 		handlerFunc(func(_ context.Context, _ slog.Record) error {
 			return nil
 		}),

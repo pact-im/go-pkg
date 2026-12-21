@@ -12,7 +12,7 @@ func TestLeafCallbackReturns(t *testing.T) {
 		<-ctx.Done()
 		return oops
 	}, nil)
-	err := leaf.Run(context.Background(), func(_ context.Context) error {
+	err := leaf.Run(t.Context(), func(_ context.Context) error {
 		return nil
 	})
 	if !errors.Is(err, oops) {
@@ -26,7 +26,7 @@ func TestLeafCallbackError(t *testing.T) {
 		<-ctx.Done()
 		return nil
 	}, nil)
-	err := leaf.Run(context.Background(), func(_ context.Context) error {
+	err := leaf.Run(t.Context(), func(_ context.Context) error {
 		return oops
 	})
 	if !errors.Is(err, oops) {
@@ -39,7 +39,7 @@ func TestLeafRunReturns(t *testing.T) {
 	leaf := Leaf(func(_ context.Context) error {
 		return nil
 	}, nil)
-	err := leaf.Run(context.Background(), func(ctx context.Context) error {
+	err := leaf.Run(t.Context(), func(ctx context.Context) error {
 		<-ctx.Done()
 		return oops
 	})
@@ -53,7 +53,7 @@ func TestLeafRunError(t *testing.T) {
 	leaf := Leaf(func(_ context.Context) error {
 		return oops
 	}, nil)
-	err := leaf.Run(context.Background(), func(ctx context.Context) error {
+	err := leaf.Run(t.Context(), func(ctx context.Context) error {
 		<-ctx.Done()
 		return nil
 	})
@@ -65,7 +65,7 @@ func TestLeafRunError(t *testing.T) {
 func TestStartStopLeafProcess(t *testing.T) {
 	started, stopped := make(chan struct{}), make(chan struct{})
 	p := NewProcess(
-		context.Background(),
+		t.Context(),
 		Leaf(func(ctx context.Context) error {
 			close(started)
 			<-ctx.Done()
@@ -77,7 +77,7 @@ func TestStartStopLeafProcess(t *testing.T) {
 		}),
 	)
 	proc := StartStop(p.Start, p.Stop)
-	err := proc.Run(context.Background(), func(_ context.Context) error {
+	err := proc.Run(t.Context(), func(_ context.Context) error {
 		<-started
 		return nil
 	})
@@ -92,7 +92,7 @@ func TestStartStopErrorOnStart(t *testing.T) {
 		func(_ context.Context) error { return oops },
 		func(_ context.Context) error { panic("unreachable") },
 	)
-	err := proc.Run(context.Background(), func(_ context.Context) error {
+	err := proc.Run(t.Context(), func(_ context.Context) error {
 		return nil
 	})
 	if !errors.Is(err, oops) {
@@ -106,7 +106,7 @@ func TestStartStopErrorOnCallback(t *testing.T) {
 		func(_ context.Context) error { return nil },
 		func(_ context.Context) error { return nil },
 	)
-	err := proc.Run(context.Background(), func(_ context.Context) error {
+	err := proc.Run(t.Context(), func(_ context.Context) error {
 		return oops
 	})
 	if !errors.Is(err, oops) {
@@ -120,7 +120,7 @@ func TestStartStopErrorOnCallbackAndStop(t *testing.T) {
 		func(_ context.Context) error { return nil },
 		func(_ context.Context) error { return errors.New("ignored") },
 	)
-	err := proc.Run(context.Background(), func(_ context.Context) error {
+	err := proc.Run(t.Context(), func(_ context.Context) error {
 		return oops
 	})
 	if !errors.Is(err, oops) {
@@ -134,7 +134,7 @@ func TestStartStopErrorOnStop(t *testing.T) {
 		func(_ context.Context) error { return nil },
 		func(_ context.Context) error { return oops },
 	)
-	err := proc.Run(context.Background(), func(_ context.Context) error {
+	err := proc.Run(t.Context(), func(_ context.Context) error {
 		return nil
 	})
 	if !errors.Is(err, oops) {

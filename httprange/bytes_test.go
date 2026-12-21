@@ -2,7 +2,6 @@ package httprange
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"io"
 	"iter"
@@ -366,7 +365,7 @@ func TestBytesReader(t *testing.T) {
 			tt.expect(mockRanger.EXPECT())
 
 			reader := BytesReader{
-				Context: context.Background(),
+				Context: t.Context(),
 				Ranger:  mockRanger,
 			}
 

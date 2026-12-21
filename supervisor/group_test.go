@@ -16,7 +16,7 @@ func synctestTestGroupRunEmpty(t *testing.T) {
 	var g Group
 
 	called := false
-	err := g.Run(context.Background(), func(_ context.Context) error {
+	err := g.Run(t.Context(), func(_ context.Context) error {
 		called = true
 		return nil
 	})
@@ -35,7 +35,7 @@ func TestGroupGoInRun(t *testing.T) {
 func synctestTestGroupGoInRun(t *testing.T) {
 	var g Group
 
-	err := g.Run(context.Background(), func(_ context.Context) error {
+	err := g.Run(t.Context(), func(_ context.Context) error {
 		g.Go(process.Nop(), nil)
 		return nil
 	})
@@ -49,7 +49,7 @@ func TestGroupGoAndInterrupt(t *testing.T) {
 }
 
 func synctestTestGroupGoAndInterrupt(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	g := NewGroup(ctx)
 
 	var started, stopped bool

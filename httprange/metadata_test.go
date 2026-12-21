@@ -294,7 +294,7 @@ func TestHTTPResponseMetadataExtractor(t *testing.T) {
 			extractor := tt.extractor
 			extractor.Client = mockClient
 
-			provider, err := extractor.Extract(context.Background())
+			provider, err := extractor.Extract(t.Context())
 			if tt.wantErr {
 				if err == nil {
 					t.Error("expected error but got nil")

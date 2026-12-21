@@ -40,7 +40,7 @@ type Crypter interface {
 	// deterministic encoding of the used parameters, salt and output.
 	//
 	// If h does not contain salt (and therefore output), then it generates
-	// a new new appropriate salt value as mandated by the specified hash
+	// a new appropriate salt value as mandated by the specified hash
 	// algorithm using the defined default salt length, and then proceeds
 	// as in the previous case.
 	//

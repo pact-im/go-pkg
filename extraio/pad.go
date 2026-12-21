@@ -53,7 +53,7 @@ func (r *PadReader) Read(p []byte) (int, error) {
 	}
 
 	r.padding = r.blockSize - uint8(r.incomplete)
-	r.fillByte = byte(r.padding)
+	r.fillByte = r.padding
 
 	nn, err := r.pad(p[n:])
 	return n + nn, err
