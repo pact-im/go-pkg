@@ -33,12 +33,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 )
 
 func main() {
+	ctx := context.Background()
+
 	f, err := parseFlags(os.Args[1:])
 	if err != nil {
 		fmt.Fprint(os.Stderr, usage)
@@ -49,7 +52,7 @@ func main() {
 		must(err)
 	}
 
-	w, err := loadWorkspace()
+	w, err := loadWorkspace(ctx)
 	if err != nil {
 		must(err)
 	}
@@ -57,7 +60,7 @@ func main() {
 	// Update Go version in each module if needed.
 	if f.goVersion != "" {
 		for _, dir := range w.Paths {
-			oldVersion, err := updateGoModVersion(dir, f.goVersion)
+			oldVersion, err := updateGoModVersion(ctx, dir, f.goVersion)
 			if err != nil {
 				must(err)
 			}
@@ -71,7 +74,7 @@ func main() {
 	if err != nil {
 		must(err)
 	}
-	final, err := upgradeModules(w, prev)
+	final, err := upgradeModules(ctx, w, prev)
 	if err != nil {
 		must(err)
 	}
@@ -79,7 +82,7 @@ func main() {
 	log("comparing state")
 	diff := diffState(prev, final)
 
-	tests, err := runTests(f, w)
+	tests, err := runTests(ctx, f, w)
 	if err != nil {
 		must(err)
 	}

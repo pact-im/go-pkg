@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -25,8 +26,8 @@ func (w *workspace) Root() string {
 	return w.Dir
 }
 
-func loadWorkspace() (*workspace, error) {
-	env, err := goenv("GOMOD", "GOWORK")
+func loadWorkspace(ctx context.Context) (*workspace, error) {
+	env, err := goenv(ctx, "GOMOD", "GOWORK")
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +48,7 @@ func loadWorkspace() (*workspace, error) {
 	workspaceDir := filepath.Dir(gowork)
 
 	var buf bytes.Buffer
-	c := exec.Command("go", "work", "edit", "-json")
+	c := exec.CommandContext(ctx, "go", "work", "edit", "-json")
 	c.Stdout = &buf
 	c.Stderr = os.Stderr
 	c.Dir = workspaceDir
@@ -74,9 +75,9 @@ func loadWorkspace() (*workspace, error) {
 }
 
 // syncWorkspace runs go mod tidy and go work sync for the given workspace.
-func syncWorkspace(w *workspace) error {
+func syncWorkspace(ctx context.Context, w *workspace) error {
 	for _, moduleDir := range w.Paths {
-		c := exec.Command("go", "mod", "tidy")
+		c := exec.CommandContext(ctx, "go", "mod", "tidy")
 		c.Stderr = os.Stderr
 		c.Dir = moduleDir
 		if err := c.Run(); err != nil {
@@ -86,16 +87,16 @@ func syncWorkspace(w *workspace) error {
 	if w.Dir == "" {
 		return nil
 	}
-	c := exec.Command("go", "work", "sync")
+	c := exec.CommandContext(ctx, "go", "work", "sync")
 	c.Stderr = os.Stderr
 	c.Dir = w.Dir
 	return c.Run()
 }
 
 // goenv returns the given Go environment variables.
-func goenv(vars ...string) (map[string]string, error) {
+func goenv(ctx context.Context, vars ...string) (map[string]string, error) {
 	var buf bytes.Buffer
-	c := exec.Command("go", append([]string{"env", "-json", "--"}, vars...)...)
+	c := exec.CommandContext(ctx, "go", append([]string{"env", "-json", "--"}, vars...)...)
 	c.Stdout = &buf
 	c.Stderr = os.Stderr
 	if err := c.Run(); err != nil {

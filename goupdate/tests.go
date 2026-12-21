@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -27,7 +28,7 @@ type testEvent struct {
 	Output  *string // optional
 }
 
-func runTests(f *flags, w *workspace) (*testReport, error) {
+func runTests(ctx context.Context, f *flags, w *workspace) (*testReport, error) {
 	if f.runTests == runTestsNone {
 		return nil, nil
 	}
@@ -54,7 +55,7 @@ func runTests(f *flags, w *workspace) (*testReport, error) {
 	log("running tests")
 
 	var stdout, stderr bytes.Buffer
-	c := exec.Command("go", args...)
+	c := exec.CommandContext(ctx, "go", args...)
 	c.Dir = w.Root()
 	c.Stdout = &stdout
 	c.Stderr = &stderr

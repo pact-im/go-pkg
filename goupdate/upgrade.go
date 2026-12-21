@@ -1,12 +1,13 @@
 package main
 
 import (
+	"context"
 	"os/exec"
 	"strconv"
 )
 
 // upgradeModules recursively updates dependencies in the workspace.
-func upgradeModules(w *workspace, s *state) (*state, error) {
+func upgradeModules(ctx context.Context, w *workspace, s *state) (*state, error) {
 	cache := make(map[string]downloadedModule)
 	for i := 1; ; i++ {
 		log("iteration " + strconv.Itoa(i))
@@ -22,7 +23,7 @@ func upgradeModules(w *workspace, s *state) (*state, error) {
 		}
 
 		log("looking for upgrades")
-		downloads, err := queryUpgradesCached(w.Root(), deps, cache)
+		downloads, err := queryUpgradesCached(ctx, w.Root(), deps, cache)
 		if err != nil {
 			return nil, err
 		}
@@ -50,13 +51,13 @@ func upgradeModules(w *workspace, s *state) (*state, error) {
 
 		log("updating require directives")
 		for _, moduleDir := range w.Paths {
-			if err := addGoModRequires(moduleDir, requires); err != nil {
+			if err := addGoModRequires(ctx, moduleDir, requires); err != nil {
 				return nil, err
 			}
 		}
 
 		log("syncing workspace")
-		if err := syncWorkspace(w); err != nil {
+		if err := syncWorkspace(ctx, w); err != nil {
 			return nil, err
 		}
 
@@ -66,7 +67,7 @@ func upgradeModules(w *workspace, s *state) (*state, error) {
 	}
 }
 
-func queryUpgradesCached(workspaceDir string, deps []string, cache map[string]downloadedModule) ([]downloadedModule, error) {
+func queryUpgradesCached(ctx context.Context, workspaceDir string, deps []string, cache map[string]downloadedModule) ([]downloadedModule, error) {
 	var uncached []string
 
 	downloads := make(map[string]downloadedModule)
@@ -79,7 +80,7 @@ func queryUpgradesCached(workspaceDir string, deps []string, cache map[string]do
 	}
 
 	if len(uncached) != 0 {
-		upgrades, err := queryUpgrades(workspaceDir, uncached)
+		upgrades, err := queryUpgrades(ctx, workspaceDir, uncached)
 		if err != nil {
 			return nil, err
 		}
@@ -100,7 +101,7 @@ func queryUpgradesCached(workspaceDir string, deps []string, cache map[string]do
 	return out, nil
 }
 
-func addGoModRequires(moduleDir string, requires []string) error {
+func addGoModRequires(ctx context.Context, moduleDir string, requires []string) error {
 	base := []string{"mod", "edit"}
 	args := make([]string, len(requires)+len(base))
 	_ = copy(args, base)
@@ -108,7 +109,7 @@ func addGoModRequires(moduleDir string, requires []string) error {
 		args[i+len(base)] = "-require=" + require
 	}
 
-	c := exec.Command("go", args...)
+	c := exec.CommandContext(ctx, "go", args...)
 	c.Dir = moduleDir
 	return c.Run()
 }

@@ -107,13 +107,13 @@ func (g *textGenerator) visitStateDiff(s stateDiff) error {
 	}
 	return g.section("DEPENDENCIES", func() error {
 		if err := g.visitStateDiffRemoved(s.Removed); err != nil {
-			return nil
+			return err
 		}
 		if err := g.visitStateDiffAdded(s.Added); err != nil {
-			return nil
+			return err
 		}
 		if err := g.visitStateDiffUpdated(s.Updated); err != nil {
-			return nil
+			return err
 		}
 		return nil
 	})

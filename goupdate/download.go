@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
@@ -20,14 +21,14 @@ type downloadedModule struct {
 	GoModSum string // checksum for go.mod (as in go.sum)
 }
 
-func queryUpgrades(workspaceDir string, modulePaths []string) ([]downloadedModule, error) {
+func queryUpgrades(ctx context.Context, workspaceDir string, modulePaths []string) ([]downloadedModule, error) {
 	upgrades := make([]string, len(modulePaths))
 	for i, modulePath := range modulePaths {
 		upgrades[i] = modulePath + "@upgrade"
 	}
 
 	var buf bytes.Buffer
-	c := exec.Command("go", append([]string{"mod", "download", "-json"}, upgrades...)...)
+	c := exec.CommandContext(ctx, "go", append([]string{"mod", "download", "-json"}, upgrades...)...)
 	c.Stderr = os.Stderr
 	c.Stdout = &buf
 	c.Dir = workspaceDir
