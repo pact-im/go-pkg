@@ -24,21 +24,21 @@ func ExampleExporter() {
 		},
 	}
 
-	withRetry := batchtraces.ExporterFunc(func(ctx context.Context, batch []traces.Record) error {
+	withRetry := batchtraces.ExporterFunc(func(ctx context.Context, batch []traces.Record) (int, error) {
 		var err error
 		for attempt := range 3 {
 			err = exp.Export(ctx, batch)
 			if err == nil {
-				return nil
+				return len(batch), nil
 			}
 			if herr, ok := errors.AsType[*otlptraces.HTTPError](err); ok && !herr.Retryable() {
-				return err
+				return 0, err
 			}
 			if attempt == 2 {
 				break
 			}
 		}
-		return err
+		return 0, err
 	})
 
 	batcher := batchtraces.NewBatcher(withRetry, batchtraces.Options{})

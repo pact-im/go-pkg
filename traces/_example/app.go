@@ -96,14 +96,18 @@ func provideTracer(
 	// Compose retries around the stateless exporter using flaky.
 	backoff := flaky.Limit(3, flaky.Exp2(100*time.Millisecond))
 	retry := flaky.Retry(backoff).WithClock(c)
-	exp := batchtraces.ExporterFunc(func(ctx context.Context, batch []traces.Record) error {
-		return retry.Execute(ctx, func(ctx context.Context) error {
+	exp := batchtraces.ExporterFunc(func(ctx context.Context, batch []traces.Record) (int, error) {
+		err := retry.Execute(ctx, func(ctx context.Context) error {
 			err := rawExp.Export(ctx, batch)
 			if herr, ok := errors.AsType[*otlptraces.HTTPError](err); ok && !herr.Retryable() {
 				return flaky.Permanent(err)
 			}
 			return err
 		})
+		if err != nil {
+			return 0, err
+		}
+		return len(batch), nil
 	})
 
 	batcherLogger := logger.WithGroup("traces")

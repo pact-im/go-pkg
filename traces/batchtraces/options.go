@@ -13,30 +13,31 @@ const (
 	defaultFlushInterval = 5 * time.Second
 )
 
-// Options is a set of options for [Batcher] constructor.
+// Options configures a [Batcher].
 type Options struct {
-	// Clock is the clock to use for periodic flush timers.
-	// Defaults to [clock.System].
+	// Clock is the clock used for periodic flush timers.
+	// If nil, [clock.System] is used.
 	Clock *clock.Clock
 
-	// FlushInterval is the time interval for periodic flushing.
-	// Defaults to 5s.
+	// FlushInterval is the interval between periodic flushes.
+	// Non-positive values default to 5s.
 	FlushInterval time.Duration
 
 	// MaxBatch is the maximum number of spans per export batch and the
 	// threshold that triggers an immediate flush.
-	// Defaults to 512.
+	// Non-positive values default to 512.
 	MaxBatch int
 
 	// MaxExports is the maximum number of concurrent export calls in flight.
 	// When all export slots are busy, new flushes drop the batch and count
 	// the spans in [Stats.Dropped].
-	// Defaults to 4.
+	// Non-positive values default to 4.
 	MaxExports int
 
-	// OnError specifies a callback invoked when [Exporter.Export] returns
-	// a non-nil error. If not set, export errors are ignored and still
-	// counted in [Stats.Failed].
+	// OnError is an optional callback invoked when [Exporter.Export] returns a
+	// non-nil error. It may be called concurrently with [Batcher.Run]’s ctx
+	// after counters are updated, so calling [Batcher.Stats] or
+	// [Batcher.Handle] inside OnError is safe.
 	OnError func(context.Context, error)
 }
 
