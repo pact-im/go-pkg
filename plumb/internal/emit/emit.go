@@ -136,7 +136,7 @@ func renderPlan(pl *solve.Plan, q *qualifier, dest *solve.DestInfo, lifted map[s
 	local := func(t types.Type) string {
 		n, ok := localOf.Lookup(t)
 		if !ok {
-			panic(fmt.Sprintf("plumb: emit: no local bound for %s", gotypes.TypeName(t)))
+			panic("plumb: emit: no local bound for " + gotypes.TypeName(t))
 		}
 		return n
 	}

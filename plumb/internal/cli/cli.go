@@ -125,7 +125,7 @@ func resolveDestination(pkgs []*discover.Package, importPathFlag, packageNameFla
 		}
 	}
 	if err := module.CheckImportPath(importPath); err != nil {
-		return "", "", fmt.Errorf("%w: %q: %v", errInvalidImportPath, importPath, err)
+		return "", "", fmt.Errorf("%w: %q: %w", errInvalidImportPath, importPath, err)
 	}
 
 	// Find the destination among scanned packages (same-package generation).
