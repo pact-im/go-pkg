@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"time"
@@ -83,25 +84,52 @@ func provideTracer(
 		timeout = 10 * time.Second
 	}
 
+	resource := otlptraces.DefaultResource()
+	if cfg.ServiceName != "" {
+		resource = append(resource, traces.String("service.name", cfg.ServiceName))
+	}
 	rawExp := &otlptraces.Exporter{
-		Client:   &http.Client{Timeout: timeout},
-		Endpoint: cfg.Endpoint,
-		Header:   headers,
-		Resource: []traces.Attr{
-			traces.String("service.name", cfg.ServiceName),
-		},
+		Client:    &http.Client{Timeout: timeout},
+		Endpoint:  cfg.Endpoint,
+		Header:    headers,
+		Resource:  resource,
+		SchemaURL: otlptraces.SchemaURL,
 	}
 
 	// Compose retries around the stateless exporter using flaky.
-	backoff := flaky.Limit(3, flaky.Exp2(100*time.Millisecond))
-	retry := flaky.Retry(backoff).WithClock(c)
+	const maxRetryAfter = 30 * time.Second
+	baseBackoff := flaky.RandomJitter(rand.Int64N).Backoff(
+		flaky.Limit(3, flaky.Exp2(100*time.Millisecond)),
+		flaky.JitterInterval{L: 50 * time.Millisecond, Q: 2},
+	)
 	exp := batchtraces.ExporterFunc(func(ctx context.Context, batch []traces.Record) (int, error) {
 		var exported int
-		err := retry.Execute(ctx, func(ctx context.Context) error {
-			n, err := rawExp.Export(ctx, batch)
-			exported = n
-			if herr, ok := errors.AsType[*otlptraces.HTTPError](err); ok && !herr.Retryable() {
-				return flaky.Permanent(err)
+		var retryAfter time.Duration
+		backoff := flaky.Backoff(func(n uint) (time.Duration, bool) {
+			d, ok := baseBackoff(n)
+			if !ok {
+				return 0, false
+			}
+			return max(d, min(retryAfter, maxRetryAfter)), true
+		})
+		err := flaky.Retry(backoff).WithClock(c).Execute(ctx, func(ctx context.Context) error {
+			retryAfter = 0
+			var err error
+			exported, err = rawExp.Export(ctx, batch)
+			if err == nil {
+				return nil
+			}
+			if exported > 0 {
+				return flaky.Internal(err)
+			}
+			if _, ok := errors.AsType[*otlptraces.PartialSuccessError](err); ok {
+				return flaky.Internal(err)
+			}
+			if herr, ok := errors.AsType[*otlptraces.HTTPError](err); ok {
+				if !herr.Retryable() {
+					return flaky.Internal(err)
+				}
+				retryAfter = herr.RetryAfter(c.Now())
 			}
 			return err
 		})
@@ -140,7 +168,7 @@ func provideStorage(
 	}
 
 	poolCfg.ConnConfig.Tracer = multitracer.New(
-		pgxtraces.New(tr),
+		pgxtraces.New(tr).WithConnConfig(poolCfg.ConnConfig),
 		&tracelog.TraceLog{
 			Logger:   pgxslog.NewLogger(logger.WithGroup("pgx").Handler(), c.Now),
 			LogLevel: tracelog.LogLevelWarn,
@@ -158,7 +186,8 @@ func provideHTTPServer(
 	mux.HandleFunc("GET /greet/{name}", svc.handleGreet)
 
 	srv := &http.Server{
-		Handler: httptraces.NewHandler(tr, mux).WithExtract(httptraces.ExtractTraceContext),
+		Handler:           httptraces.NewHandler(tr, mux).WithExtract(httptraces.ExtractTraceContext),
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 	return process.RunnerFunc(func(ctx context.Context, callback process.Callback) error {
 		var lc net.ListenConfig

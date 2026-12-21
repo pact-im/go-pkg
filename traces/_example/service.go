@@ -44,7 +44,8 @@ func (s *GreeterService) handleGreet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	msg, err := s.greet(ctx, traces.FromContext(ctx), r.PathValue("name"))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.logger.Log(ctx, slog.LevelError, "failed to greet", slog.Any("error", err))
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 	_, _ = io.WriteString(w, msg)

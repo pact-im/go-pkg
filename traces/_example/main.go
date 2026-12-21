@@ -12,13 +12,17 @@ import (
 
 	"go.pact.im/x/logs"
 	"go.pact.im/x/process"
+	"go.pact.im/x/traces/otlptraces"
 	"go.pact.im/x/traces/slogtraces"
 )
 
 func main() {
 	ctx := context.Background()
 
-	logHandler := slogtraces.NewHandler(slog.NewJSONHandler(os.Stderr, nil), "trace")
+	logHandler := slogtraces.NewHandler(
+		slog.NewJSONHandler(os.Stderr, nil),
+		"trace",
+	)
 	logger := logs.New(logHandler)
 
 	cfg := Config{
@@ -27,7 +31,7 @@ func main() {
 		AuditURL:    "http://audit.internal/events",
 		DatabaseDSN: "postgres://localhost:5432/greeter",
 		Tracing: TracingConfig{
-			Endpoint:      "http://localhost:4318/v1/traces",
+			Endpoint:      otlptraces.DefaultEndpoint,
 			Timeout:       10 * time.Second,
 			ServiceName:   "greeter",
 			SampleRatio:   0.1,
@@ -53,12 +57,18 @@ func main() {
 	signal.Notify(quit, os.Interrupt)
 	select {
 	case <-quit:
-	case <-ctx.Done():
-	}
-	signal.Stop(quit)
-
-	if err := p.Stop(ctx); err != nil {
-		logger.Log(ctx, slog.LevelError, "failed to stop application", slog.Any("error", err))
-		os.Exit(1)
+		signal.Stop(quit)
+		stopCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := p.Stop(stopCtx); err != nil {
+			logger.Log(ctx, slog.LevelError, "failed to stop application", slog.Any("error", err))
+			os.Exit(1)
+		}
+	case <-p.Done():
+		signal.Stop(quit)
+		if err := p.Err(); err != nil {
+			logger.Log(ctx, slog.LevelError, "application exited unexpectedly", slog.Any("error", err))
+			os.Exit(1)
+		}
 	}
 }
