@@ -6,71 +6,8 @@ import (
 	"time"
 
 	"go.pact.im/x/traces"
+	"go.pact.im/x/traces/tracestest"
 )
-
-type captureEncoder struct {
-	val any
-}
-
-func (c *captureEncoder) String(v string)   { c.val = v }
-func (c *captureEncoder) Bool(v bool)       { c.val = v }
-func (c *captureEncoder) Int64(v int64)     { c.val = v }
-func (c *captureEncoder) Float64(v float64) { c.val = v }
-func (c *captureEncoder) Bytes(v []byte)    { c.val = v }
-func (c *captureEncoder) Array(f func(traces.Encoder)) {
-	var xs []any
-	f(&sliceAppender{dst: &xs})
-	c.val = xs
-}
-
-func (c *captureEncoder) Map(f func(func(string) traces.Encoder)) {
-	m := make(map[string]any)
-	f(func(k string) traces.Encoder {
-		return &mapSetter{m: m, k: k}
-	})
-	c.val = m
-}
-
-type sliceAppender struct{ dst *[]any }
-
-func (s *sliceAppender) String(v string)   { *s.dst = append(*s.dst, v) }
-func (s *sliceAppender) Bool(v bool)       { *s.dst = append(*s.dst, v) }
-func (s *sliceAppender) Int64(v int64)     { *s.dst = append(*s.dst, v) }
-func (s *sliceAppender) Float64(v float64) { *s.dst = append(*s.dst, v) }
-func (s *sliceAppender) Bytes(v []byte)    { *s.dst = append(*s.dst, v) }
-func (s *sliceAppender) Array(f func(traces.Encoder)) {
-	var c captureEncoder
-	c.Array(f)
-	*s.dst = append(*s.dst, c.val)
-}
-
-func (s *sliceAppender) Map(f func(func(string) traces.Encoder)) {
-	var c captureEncoder
-	c.Map(f)
-	*s.dst = append(*s.dst, c.val)
-}
-
-type mapSetter struct {
-	m map[string]any
-	k string
-}
-
-func (m *mapSetter) String(v string)   { m.m[m.k] = v }
-func (m *mapSetter) Bool(v bool)       { m.m[m.k] = v }
-func (m *mapSetter) Int64(v int64)     { m.m[m.k] = v }
-func (m *mapSetter) Float64(v float64) { m.m[m.k] = v }
-func (m *mapSetter) Bytes(v []byte)    { m.m[m.k] = v }
-func (m *mapSetter) Array(f func(traces.Encoder)) {
-	var c captureEncoder
-	c.Array(f)
-	m.m[m.k] = c.val
-}
-
-func (m *mapSetter) Map(f func(func(string) traces.Encoder)) {
-	var c captureEncoder
-	c.Map(f)
-	m.m[m.k] = c.val
-}
 
 type countStringer struct{ calls int }
 
@@ -79,15 +16,23 @@ func (c *countStringer) String() string {
 	return "lazy"
 }
 
+type dualStringerMarshaler struct{}
+
+func (dualStringerMarshaler) String() string { return "from-stringer" }
+
+func (dualStringerMarshaler) MarshalTrace(e traces.ValueEncoder) { e.String("from-marshaler") }
+
 func encode(a traces.Attr) any {
-	var c captureEncoder
-	a.Encode(&c)
-	return c.val
+	v, _ := tracestest.Attr(traces.Record{Attrs: []traces.Attr{a}}, a.Key)
+	return v
 }
 
 func TestAttrsEncode(t *testing.T) {
 	if got := encode(traces.String("k", "v")); got != "v" {
 		t.Fatalf("String = %v", got)
+	}
+	if got := encode(traces.String("k", "")); got != "" {
+		t.Fatalf("empty String = %v", got)
 	}
 	if got := encode(traces.Bool("k", true)); got != true {
 		t.Fatalf("Bool = %v", got)
@@ -111,11 +56,96 @@ func TestAttrsEncode(t *testing.T) {
 	gotMap := encode(traces.Map(
 		"k",
 		traces.String("a", "1"),
+		traces.Bool("flag", true),
 		traces.Int("b", 2),
+		traces.Float64("f", 1.5),
+		traces.Bytes("raw", []byte{7, 8}),
+		traces.Array("arr", func(elem traces.ValueEncoder) {
+			elem.Int64(10)
+			elem.Array(func(inner traces.ValueEncoder) {
+				inner.String("nested")
+			})
+		}),
+		traces.Stringer("empty", nil),
 	)).(map[string]any)
-	if gotMap["a"] != "1" || gotMap["b"] != int64(2) {
+	if gotMap["a"] != "1" || gotMap["flag"] != true || gotMap["b"] != int64(2) || gotMap["f"] != 1.5 {
 		t.Fatalf("Map = %v", gotMap)
 	}
+	if raw, ok := gotMap["raw"].([]byte); !ok || len(raw) != 2 || raw[0] != 7 || raw[1] != 8 {
+		t.Fatalf("Map[raw] = %#v", gotMap["raw"])
+	}
+	if arr, ok := gotMap["arr"].([]any); !ok || len(arr) != 2 || arr[0] != int64(10) {
+		t.Fatalf("Map[arr] = %#v", gotMap["arr"])
+	}
+	if _, ok := gotMap["empty"]; ok {
+		t.Fatalf("nil Stringer inside Map should be omitted, got %v", gotMap)
+	}
+
+	// Dual fmt.Stringer + traces.Marshaler respects constructor choice.
+	if got := encode(traces.Stringer("k", dualStringerMarshaler{})); got != "from-stringer" {
+		t.Fatalf("Stringer(dual) = %v, want from-stringer", got)
+	}
+	if got := encode(traces.Marshal("k", dualStringerMarshaler{})); got != "from-marshaler" {
+		t.Fatalf("Marshal(dual) = %v, want from-marshaler", got)
+	}
+
+	// Nested ValueEncoder / MapEncoder methods.
+	nested := encode(traces.Marshal("nested", traces.MarshalerFunc(func(e traces.ValueEncoder) {
+		e.Map(func(m traces.MapEncoder) {
+			m.String("s", "v")
+			m.Bool("b", true)
+			m.Int("i", 7)
+			m.Int64("i64", 8)
+			m.Float64("f", 2.5)
+			m.Duration("d", time.Second)
+			m.Bytes("raw", []byte{9})
+			m.Array("arr", func(elem traces.ValueEncoder) {
+				elem.Int(1)
+				elem.Duration(time.Millisecond)
+				elem.Bool(false)
+				elem.Float64(0.5)
+				elem.Bytes([]byte{3})
+				elem.String("x")
+			})
+			m.Map("sub", func(sm traces.MapEncoder) {
+				sm.String("k", "val")
+			})
+			m.Attr(traces.String("from_attr", "ok"))
+		})
+	}))).(map[string]any)
+	if nested["s"] != "v" || nested["i"] != int64(7) || nested["d"] != int64(time.Second) || nested["from_attr"] != "ok" {
+		t.Fatalf("nested map = %#v", nested)
+	}
+	if sub, _ := nested["sub"].(map[string]any); sub["k"] != "val" {
+		t.Fatalf("nested sub = %#v", sub)
+	}
+	if arr, _ := nested["arr"].([]any); len(arr) != 6 || arr[0] != int64(1) || arr[5] != "x" {
+		t.Fatalf("nested arr = %#v", arr)
+	}
+
+	// Zero ValueEncoder, zero MapEncoder, nil Encoder, and nil callbacks are safe no-ops.
+	traces.String("k", "v").Encode(nil)
+	var zeroVE traces.ValueEncoder
+	zeroVE.String("x")
+	zeroVE.Bool(true)
+	zeroVE.Int(1)
+	zeroVE.Int64(1)
+	zeroVE.Float64(1)
+	zeroVE.Duration(time.Second)
+	zeroVE.Bytes(nil)
+	zeroVE.Array(nil)
+	zeroVE.Map(nil)
+	var zeroME traces.MapEncoder
+	zeroME.String("k", "v")
+	zeroME.Bool("k", true)
+	zeroME.Int("k", 1)
+	zeroME.Int64("k", 1)
+	zeroME.Float64("k", 1)
+	zeroME.Duration("k", time.Second)
+	zeroME.Bytes("k", nil)
+	zeroME.Array("k", nil)
+	zeroME.Map("k", nil)
+	zeroME.Attr(traces.String("k", "v"))
 
 	cs := &countStringer{}
 	a := traces.Stringer("s", cs)
@@ -127,7 +157,7 @@ func TestAttrsEncode(t *testing.T) {
 	}
 
 	mCalls := 0
-	ma := traces.Marshal("m", traces.MarshalerFunc(func(e traces.Encoder) {
+	ma := traces.Marshal("m", traces.MarshalerFunc(func(e traces.ValueEncoder) {
 		mCalls++
 		e.Int64(42)
 	}))
@@ -154,8 +184,8 @@ func TestAttrsEncode(t *testing.T) {
 	if len(gotSSeq) != 2 || gotSSeq[0] != "x" || gotSSeq[1] != "y" || sSeqCalls != 1 {
 		t.Fatalf("StringsSeq = %v (calls=%d)", gotSSeq, sSeqCalls)
 	}
-	if got := encode(traces.StringsSeq("nil", nil)); got != nil {
-		t.Fatalf("StringsSeq(nil) = %v, want nil", got)
+	if got, ok := encode(traces.StringsSeq("nil", nil)).([]any); !ok || len(got) != 0 {
+		t.Fatalf("StringsSeq(nil) = %#v, want empty []any", got)
 	}
 
 	mSeqCalls := 0
@@ -181,7 +211,70 @@ func TestAttrsEncode(t *testing.T) {
 	if gotMSeq2["k"] != "v" || gotMSeq2["n"] != int64(7) {
 		t.Fatalf("MapSeq(slices.Values) = %v", gotMSeq2)
 	}
-	if got := encode(traces.MapSeq("nil", nil)); got != nil {
-		t.Fatalf("MapSeq(nil) = %v, want nil", got)
+	if got, ok := encode(traces.MapSeq("nil", nil)).(map[string]any); !ok || len(got) != 0 {
+		t.Fatalf("MapSeq(nil) = %#v, want empty map[string]any", got)
+	}
+	if got, ok := encode(traces.Array("nil", nil)).([]any); !ok || len(got) != 0 {
+		t.Fatalf("Array(nil) = %#v, want empty []any", got)
+	}
+	if got := encode(traces.Marshal("nil", nil)); got != nil {
+		t.Fatalf("Marshal(nil) = %v, want nil", got)
+	}
+	if got := encode(traces.Marshal("nilfn", traces.MarshalerFunc(nil))); got != nil {
+		t.Fatalf("Marshal(MarshalerFunc(nil)) = %v, want nil", got)
+	}
+	// Empty/nil packed slice attributes still encode empty containers/bytes.
+	if got, ok := encode(traces.Bytes("emptyBytes", nil)).([]byte); !ok || len(got) != 0 {
+		t.Fatalf("Bytes(nil) = %#v, want empty []byte", got)
+	}
+	if got, ok := encode(traces.Strings("emptyStrings")).([]any); !ok || len(got) != 0 {
+		t.Fatalf("Strings() = %#v, want empty []any", got)
+	}
+	if got, ok := encode(traces.Map("emptyMap")).(map[string]any); !ok || len(got) != 0 {
+		t.Fatalf("Map() = %#v, want empty map[string]any", got)
+	}
+}
+
+func TestAttrKindAndAccessors(t *testing.T) {
+	raw := []byte{1, 2, 3}
+	str := traces.String("s", "hello")
+	bl := traces.Bool("b", true)
+	i64 := traces.Int64("i", -42)
+	dur := traces.Duration("d", time.Second)
+	f64 := traces.Float64("f", 3.5)
+	bs := traces.Bytes("bs", raw)
+	empty := traces.Attr{Key: "empty"}
+	other := traces.Strings("arr", "a", "b")
+	m := traces.Map("m", traces.String("k", "v"))
+
+	if str.Kind() != traces.AttrKindString || str.AsString() != "hello" || str.AsInt64() != 0 {
+		t.Fatalf("String: kind=%v val=%q", str.Kind(), str.AsString())
+	}
+	if bl.Kind() != traces.AttrKindBool || !bl.AsBool() || bl.AsString() != "" {
+		t.Fatalf("Bool: kind=%v val=%v", bl.Kind(), bl.AsBool())
+	}
+	if i64.Kind() != traces.AttrKindInt64 || i64.AsInt64() != -42 || i64.AsBool() {
+		t.Fatalf("Int64: kind=%v val=%d", i64.Kind(), i64.AsInt64())
+	}
+	if dur.Kind() != traces.AttrKindInt64 || dur.AsInt64() != int64(time.Second) {
+		t.Fatalf("Duration: kind=%v val=%d", dur.Kind(), dur.AsInt64())
+	}
+	if f64.Kind() != traces.AttrKindFloat64 || f64.AsFloat64() != 3.5 || f64.AsBytes() != nil {
+		t.Fatalf("Float64: kind=%v val=%v", f64.Kind(), f64.AsFloat64())
+	}
+	if bs.Kind() != traces.AttrKindBytes || !slices.Equal(bs.AsBytes(), raw) || bs.AsFloat64() != 0 {
+		t.Fatalf("Bytes: kind=%v val=%v", bs.Kind(), bs.AsBytes())
+	}
+	if empty.Kind() != traces.AttrKindEmpty || empty.AsString() != "" || empty.AsBytes() != nil {
+		t.Fatalf("Empty: kind=%v", empty.Kind())
+	}
+	if other.Kind() != traces.AttrKindOther || m.Kind() != traces.AttrKindOther {
+		t.Fatalf("Other: strings=%v map=%v", other.Kind(), m.Kind())
+	}
+	if traces.Stringer("st", dualStringerMarshaler{}).Kind() != traces.AttrKindOther {
+		t.Fatal("Stringer should have AttrKindOther")
+	}
+	if traces.Marshal("ma", dualStringerMarshaler{}).Kind() != traces.AttrKindOther {
+		t.Fatal("Marshal should have AttrKindOther")
 	}
 }

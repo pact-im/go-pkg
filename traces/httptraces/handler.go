@@ -58,7 +58,7 @@ var _ http.Handler = (*Handler)(nil)
 // NewHandler returns a new [Handler] instance wrapping next with tr.
 func NewHandler(tr *traces.Tracer, next http.Handler) *Handler {
 	return &Handler{
-		tracer:   tr.WithScope(scopeName),
+		tracer:   tr.WithScope(traces.Scope{Name: scopeName}),
 		next:     next,
 		route:    defaultRoute,
 		spanName: defaultServerSpanName,

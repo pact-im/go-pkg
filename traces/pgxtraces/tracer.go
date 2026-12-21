@@ -66,7 +66,7 @@ var (
 // New returns a new [Tracer] instance using tr.
 func New(tr *traces.Tracer) *Tracer {
 	return &Tracer{
-		tracer:    tr.WithScope(scopeName),
+		tracer:    tr.WithScope(traces.Scope{Name: scopeName}),
 		queryText: defaultQueryText,
 		spanName:  defaultSpanName,
 	}

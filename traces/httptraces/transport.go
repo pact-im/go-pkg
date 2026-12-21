@@ -38,7 +38,7 @@ func NewTransport(tr *traces.Tracer, base http.RoundTripper) *Transport {
 		base = http.DefaultTransport
 	}
 	return &Transport{
-		tracer:   tr.WithScope(scopeName),
+		tracer:   tr.WithScope(traces.Scope{Name: scopeName}),
 		base:     base,
 		spanName: defaultClientSpanName,
 	}

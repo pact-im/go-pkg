@@ -64,21 +64,21 @@ func convertAttr(kv attribute.KeyValue) traces.Attr {
 		return traces.String(key, kv.Value.AsString())
 	case attribute.BOOLSLICE:
 		vs := kv.Value.AsBoolSlice()
-		return traces.Array(key, func(elem traces.Encoder) {
+		return traces.Array(key, func(elem traces.ValueEncoder) {
 			for _, v := range vs {
 				elem.Bool(v)
 			}
 		})
 	case attribute.INT64SLICE:
 		vs := kv.Value.AsInt64Slice()
-		return traces.Array(key, func(elem traces.Encoder) {
+		return traces.Array(key, func(elem traces.ValueEncoder) {
 			for _, v := range vs {
 				elem.Int64(v)
 			}
 		})
 	case attribute.FLOAT64SLICE:
 		vs := kv.Value.AsFloat64Slice()
-		return traces.Array(key, func(elem traces.Encoder) {
+		return traces.Array(key, func(elem traces.ValueEncoder) {
 			for _, v := range vs {
 				elem.Float64(v)
 			}

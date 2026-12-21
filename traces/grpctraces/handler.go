@@ -50,7 +50,7 @@ var _ stats.Handler = (*Handler)(nil)
 // opt in to trace context extraction.
 func NewServerHandler(tr *traces.Tracer) *Handler {
 	return &Handler{
-		tracer: tr.WithScope(scopeName),
+		tracer: tr.WithScope(traces.Scope{Name: scopeName}),
 		server: true,
 	}
 }
@@ -60,7 +60,7 @@ func NewServerHandler(tr *traces.Tracer) *Handler {
 // to opt in to trace context injection.
 func NewClientHandler(tr *traces.Tracer) *Handler {
 	return &Handler{
-		tracer: tr.WithScope(scopeName),
+		tracer: tr.WithScope(traces.Scope{Name: scopeName}),
 		server: false,
 	}
 }

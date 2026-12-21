@@ -1,11 +1,9 @@
 package traces
 
 import (
-	crand "crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
 	"math/rand/v2"
-	"sync"
 )
 
 // TraceID is a 16-byte W3C trace identifier.
@@ -26,12 +24,16 @@ func (id SpanID) IsValid() bool {
 
 // String returns the 32-character lowercase hex encoding of id.
 func (id TraceID) String() string {
-	return hex.EncodeToString(id[:])
+	var buf [32]byte
+	hex.Encode(buf[:], id[:])
+	return string(buf[:])
 }
 
 // String returns the 16-character lowercase hex encoding of id.
 func (id SpanID) String() string {
-	return hex.EncodeToString(id[:])
+	var buf [16]byte
+	hex.Encode(buf[:], id[:])
+	return string(buf[:])
 }
 
 // IDSource generates trace and span identifiers for a [Tracer].
@@ -44,34 +46,65 @@ type IDSource interface {
 	NewSpanID() SpanID
 }
 
-// RandomIDs returns an [IDSource] backed by a ChaCha8 generator seeded from
-// [crypto/rand]. It is safe for concurrent use.
-func RandomIDs() IDSource {
-	var seed [32]byte
-	_, _ = crand.Read(seed[:])
-	return &randomIDs{rng: rand.NewChaCha8(seed)}
-}
-
-type randomIDs struct {
-	mu  sync.Mutex
-	rng *rand.ChaCha8
-}
-
-func (r *randomIDs) NewTraceID() (id TraceID) {
-	for !id.IsValid() {
-		r.mu.Lock()
-		binary.LittleEndian.PutUint64(id[:8], r.rng.Uint64())
-		binary.LittleEndian.PutUint64(id[8:], r.rng.Uint64())
-		r.mu.Unlock()
+// RandomIDs returns an [IDSource] backed by f, which must be safe for
+// concurrent use. If f is nil, it defaults to [math/rand/v2.Uint64].
+//
+// Zero draws are retried so returned IDs are always valid; f must not return
+// zero indefinitely.
+func RandomIDs(f func() uint64) IDSource {
+	if f == nil {
+		return defaultRandomIDs{}
 	}
+	return randomIDs(f)
+}
+
+func newRandomTraceID() (id TraceID) {
+	for {
+		a, b := rand.Uint64(), rand.Uint64()
+		if a|b != 0 {
+			binary.LittleEndian.PutUint64(id[:8], a)
+			binary.LittleEndian.PutUint64(id[8:], b)
+			return id
+		}
+	}
+}
+
+func newRandomSpanID() (id SpanID) {
+	for {
+		if v := rand.Uint64(); v != 0 {
+			binary.LittleEndian.PutUint64(id[:], v)
+			return id
+		}
+	}
+}
+
+type defaultRandomIDs struct{}
+
+func (defaultRandomIDs) NewTraceID() TraceID {
+	return newRandomTraceID()
+}
+
+func (defaultRandomIDs) NewSpanID() SpanID {
+	return newRandomSpanID()
+}
+
+type randomIDs func() uint64
+
+func (f randomIDs) NewTraceID() (id TraceID) {
+	a, b := f(), f()
+	for a|b == 0 {
+		a, b = f(), f()
+	}
+	binary.LittleEndian.PutUint64(id[:8], a)
+	binary.LittleEndian.PutUint64(id[8:], b)
 	return id
 }
 
-func (r *randomIDs) NewSpanID() (id SpanID) {
-	for !id.IsValid() {
-		r.mu.Lock()
-		binary.LittleEndian.PutUint64(id[:], r.rng.Uint64())
-		r.mu.Unlock()
+func (f randomIDs) NewSpanID() (id SpanID) {
+	v := f()
+	for v == 0 {
+		v = f()
 	}
+	binary.LittleEndian.PutUint64(id[:], v)
 	return id
 }

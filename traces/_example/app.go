@@ -45,7 +45,7 @@ func build(cfg Config, logger *logs.Logger) (process.Runner, error) {
 		WithInject(traceparent.Inject)
 
 	svc := &GreeterService{
-		tracer: tr.WithScope("example.com/greeter"),
+		tracer: tr.WithScope(traces.Scope{Name: "example.com/greeter"}),
 		logger: logger.WithGroup("greeter"),
 		pool:   pool,
 		client: &http.Client{

@@ -28,7 +28,7 @@ func NewProvider(tr *traces.Tracer) *Provider {
 func (p *Provider) Tracer(name string, _ ...oteltrace.TracerOption) oteltrace.Tracer {
 	return &tracer{
 		provider: p,
-		tracer:   p.tracer.WithScope(name),
+		tracer:   p.tracer.WithScope(traces.Scope{Name: name}),
 	}
 }
 

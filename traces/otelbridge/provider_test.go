@@ -55,7 +55,7 @@ func TestProviderInteroperability(t *testing.T) {
 	if !tracestest.IsChild(rootRec, otelRec) || !tracestest.IsChild(otelRec, leafRec) {
 		t.Fatalf("broken span tree")
 	}
-	if otelRec.Scope != "thirdparty/redis" || otelRec.Kind != traces.SpanKindClient {
+	if otelRec.Scope.Name != "thirdparty/redis" || otelRec.Kind != traces.SpanKindClient {
 		t.Fatalf("unexpected otel span: %+v", otelRec)
 	}
 	if otelRec.Err == nil || otelRec.Err.Error() != "miss" {

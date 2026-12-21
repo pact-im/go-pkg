@@ -12,7 +12,8 @@ import (
 )
 
 // Recorder is an in-memory [traces.Handler] that records finished spans for
-// inspection in tests. It is safe for concurrent use.
+// inspection in tests. The zero Recorder is ready to use and safe for
+// concurrent use.
 type Recorder struct {
 	mu   sync.Mutex
 	recs []traces.Record
@@ -20,7 +21,8 @@ type Recorder struct {
 
 var _ traces.Handler = (*Recorder)(nil)
 
-// Handle implements the [traces.Handler] interface.
+// Handle implements the [traces.Handler] interface. It appends rec and always
+// returns nil.
 func (r *Recorder) Handle(_ context.Context, rec traces.Record) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -47,9 +49,12 @@ func (r *Recorder) Reset() {
 	r.recs = nil
 }
 
-// Find returns the first recorded span with the given name.
+// Find returns the first recorded span with the given name in end order, or
+// (traces.Record{}, false) if none matches.
 func (r *Recorder) Find(name string) (traces.Record, bool) {
-	for rec := range r.All() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, rec := range r.recs {
 		if rec.Name == name {
 			return rec, true
 		}
@@ -58,13 +63,34 @@ func (r *Recorder) Find(name string) (traces.Record, bool) {
 }
 
 // Attr returns the encoded Go value of the attribute with the given key on rec
-// (string, bool, int64, float64, []byte, []any, or map[string]any).
+// (string, bool, int64, float64, []byte, []any, map[string]any, or nil for an
+// empty attribute or no-op [traces.Marshaler]), or (nil, false) if key is
+// absent.
+//
+// For [traces.AttrKindBytes], the returned []byte aliases the underlying
+// attribute slice and must not be modified.
 func Attr(rec traces.Record, key string) (any, bool) {
 	for _, a := range rec.Attrs {
-		if a.Key == key {
-			var v any
-			a.Encode(valueEncoder{set: func(x any) { v = x }})
-			return v, true
+		if a.Key != key {
+			continue
+		}
+		switch a.Kind() {
+		case traces.AttrKindEmpty:
+			return nil, true
+		case traces.AttrKindString:
+			return a.AsString(), true
+		case traces.AttrKindBool:
+			return a.AsBool(), true
+		case traces.AttrKindInt64:
+			return a.AsInt64(), true
+		case traces.AttrKindFloat64:
+			return a.AsFloat64(), true
+		case traces.AttrKindBytes:
+			return a.AsBytes(), true
+		default:
+			var enc valueEncoder
+			a.Encode(&enc)
+			return enc.val, true
 		}
 	}
 	return nil, false
@@ -73,30 +99,76 @@ func Attr(rec traces.Record, key string) (any, bool) {
 // IsChild reports whether child is a direct child of parent within the same
 // trace.
 func IsChild(parent, child traces.Record) bool {
-	return child.Parent.SpanID == parent.Ref.SpanID &&
-		child.Ref.TraceID == parent.Ref.TraceID
+	return parent.Ref.IsValid() &&
+		child.Ref.IsValid() &&
+		child.Ref.TraceID == parent.Ref.TraceID &&
+		child.Ref.SpanID != parent.Ref.SpanID &&
+		child.Parent.TraceID == parent.Ref.TraceID &&
+		child.Parent.SpanID == parent.Ref.SpanID
+}
+
+type valueFrame struct {
+	isMap      bool
+	hasKey     bool
+	pendingKey string
+	arr        []any
+	m          map[string]any
 }
 
 type valueEncoder struct {
-	set func(any)
+	val   any
+	stack []valueFrame
 }
 
-func (e valueEncoder) String(v string)   { e.set(v) }
-func (e valueEncoder) Bool(v bool)       { e.set(v) }
-func (e valueEncoder) Int64(v int64)     { e.set(v) }
-func (e valueEncoder) Float64(v float64) { e.set(v) }
-func (e valueEncoder) Bytes(v []byte)    { e.set(v) }
-
-func (e valueEncoder) Array(f func(traces.Encoder)) {
-	var xs []any
-	f(valueEncoder{set: func(v any) { xs = append(xs, v) }})
-	e.set(xs)
+func (e *valueEncoder) pushVal(v any) {
+	if len(e.stack) == 0 {
+		e.val = v
+		return
+	}
+	top := &e.stack[len(e.stack)-1]
+	if top.isMap {
+		if top.hasKey {
+			top.m[top.pendingKey] = v
+			top.hasKey = false
+		}
+		return
+	}
+	top.arr = append(top.arr, v)
 }
 
-func (e valueEncoder) Map(f func(func(string) traces.Encoder)) {
-	m := make(map[string]any)
-	f(func(k string) traces.Encoder {
-		return valueEncoder{set: func(v any) { m[k] = v }}
-	})
-	e.set(m)
+func (e *valueEncoder) String(v string)   { e.pushVal(v) }
+func (e *valueEncoder) Bool(v bool)       { e.pushVal(v) }
+func (e *valueEncoder) Int64(v int64)     { e.pushVal(v) }
+func (e *valueEncoder) Float64(v float64) { e.pushVal(v) }
+func (e *valueEncoder) Bytes(v []byte)    { e.pushVal(slices.Clone(v)) }
+
+func (e *valueEncoder) BeginArray() {
+	e.stack = append(e.stack, valueFrame{arr: []any{}})
+}
+
+func (e *valueEncoder) EndArray() {
+	n := len(e.stack) - 1
+	arr := e.stack[n].arr
+	e.stack = e.stack[:n]
+	e.pushVal(arr)
+}
+
+func (e *valueEncoder) BeginMap() {
+	e.stack = append(e.stack, valueFrame{isMap: true, m: make(map[string]any)})
+}
+
+func (e *valueEncoder) Key(k string) {
+	n := len(e.stack)
+	if n == 0 || !e.stack[n-1].isMap {
+		return
+	}
+	e.stack[n-1].pendingKey = k
+	e.stack[n-1].hasKey = true
+}
+
+func (e *valueEncoder) EndMap() {
+	n := len(e.stack) - 1
+	m := e.stack[n].m
+	e.stack = e.stack[:n]
+	e.pushVal(m)
 }

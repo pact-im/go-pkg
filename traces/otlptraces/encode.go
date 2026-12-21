@@ -24,15 +24,15 @@ func (e *Exporter) encode(batch []traces.Record) *tracepb.TracesData {
 	}
 	for i := range batch {
 		rec := &batch[i]
-		ss, ok := byScope[rec.Scope]
+		ss, ok := byScope[rec.Scope.Name]
 		if !ok {
 			ss = &tracepb.ScopeSpans{
 				Scope: &commonpb.InstrumentationScope{
-					Name: rec.Scope,
+					Name: rec.Scope.Name,
 				},
 				SchemaUrl: e.SchemaURL,
 			}
-			byScope[rec.Scope] = ss
+			byScope[rec.Scope.Name] = ss
 			rs.ScopeSpans = append(rs.ScopeSpans, ss)
 		}
 		ss.Spans = append(ss.Spans, encodeSpan(rec))
@@ -80,81 +80,86 @@ func encodeAttrs(attrs []traces.Attr) []*commonpb.KeyValue {
 	kvs := make([]*commonpb.KeyValue, len(attrs))
 	for i, a := range attrs {
 		kv := &commonpb.KeyValue{Key: a.Key}
-		a.Encode(otlpEncoder{
-			set: func(v *commonpb.AnyValue) {
-				kv.Value = v
-			},
-		})
-		if kv.Value == nil {
-			kv.Value = &commonpb.AnyValue{}
+		var enc otlpEncoder
+		a.Encode(&enc)
+		if enc.val == nil {
+			enc.val = &commonpb.AnyValue{}
 		}
+		kv.Value = enc.val
 		kvs[i] = kv
 	}
 	return kvs
 }
 
+type otlpFrame struct {
+	isMap bool
+	arr   []*commonpb.AnyValue
+	kvs   []*commonpb.KeyValue
+	key   string
+	hasK  bool
+}
+
 type otlpEncoder struct {
-	set func(*commonpb.AnyValue)
+	val   *commonpb.AnyValue
+	stack []otlpFrame
 }
 
-func (e otlpEncoder) String(v string) {
-	e.set(&commonpb.AnyValue{
-		Value: &commonpb.AnyValue_StringValue{StringValue: v},
-	})
-}
-
-func (e otlpEncoder) Bool(v bool) {
-	e.set(&commonpb.AnyValue{
-		Value: &commonpb.AnyValue_BoolValue{BoolValue: v},
-	})
-}
-
-func (e otlpEncoder) Int64(v int64) {
-	e.set(&commonpb.AnyValue{
-		Value: &commonpb.AnyValue_IntValue{IntValue: v},
-	})
-}
-
-func (e otlpEncoder) Float64(v float64) {
-	e.set(&commonpb.AnyValue{
-		Value: &commonpb.AnyValue_DoubleValue{DoubleValue: v},
-	})
-}
-
-func (e otlpEncoder) Bytes(v []byte) {
-	e.set(&commonpb.AnyValue{
-		Value: &commonpb.AnyValue_BytesValue{BytesValue: v},
-	})
-}
-
-func (e otlpEncoder) Array(f func(traces.Encoder)) {
-	var vals []*commonpb.AnyValue
-	f(otlpEncoder{
-		set: func(v *commonpb.AnyValue) {
-			vals = append(vals, v)
-		},
-	})
-	e.set(&commonpb.AnyValue{
-		Value: &commonpb.AnyValue_ArrayValue{
-			ArrayValue: &commonpb.ArrayValue{Values: vals},
-		},
-	})
-}
-
-func (e otlpEncoder) Map(f func(func(string) traces.Encoder)) {
-	var kvs []*commonpb.KeyValue
-	f(func(key string) traces.Encoder {
-		kv := &commonpb.KeyValue{Key: key}
-		kvs = append(kvs, kv)
-		return otlpEncoder{
-			set: func(v *commonpb.AnyValue) {
-				kv.Value = v
-			},
+func (e *otlpEncoder) emit(v *commonpb.AnyValue) {
+	if len(e.stack) == 0 {
+		e.val = v
+		return
+	}
+	top := &e.stack[len(e.stack)-1]
+	if top.isMap {
+		if top.hasK {
+			top.kvs = append(top.kvs, &commonpb.KeyValue{Key: top.key, Value: v})
+			top.hasK = false
 		}
-	})
-	e.set(&commonpb.AnyValue{
-		Value: &commonpb.AnyValue_KvlistValue{
-			KvlistValue: &commonpb.KeyValueList{Values: kvs},
-		},
-	})
+		return
+	}
+	top.arr = append(top.arr, v)
+}
+
+func (e *otlpEncoder) String(v string) {
+	e.emit(&commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}})
+}
+
+func (e *otlpEncoder) Bool(v bool) {
+	e.emit(&commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: v}})
+}
+
+func (e *otlpEncoder) Int64(v int64) {
+	e.emit(&commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: v}})
+}
+
+func (e *otlpEncoder) Float64(v float64) {
+	e.emit(&commonpb.AnyValue{Value: &commonpb.AnyValue_DoubleValue{DoubleValue: v}})
+}
+
+func (e *otlpEncoder) Bytes(v []byte) {
+	e.emit(&commonpb.AnyValue{Value: &commonpb.AnyValue_BytesValue{BytesValue: v}})
+}
+
+func (e *otlpEncoder) BeginArray() { e.stack = append(e.stack, otlpFrame{}) }
+
+func (e *otlpEncoder) EndArray() {
+	n := len(e.stack) - 1
+	arr := e.stack[n].arr
+	e.stack = e.stack[:n]
+	e.emit(&commonpb.AnyValue{Value: &commonpb.AnyValue_ArrayValue{ArrayValue: &commonpb.ArrayValue{Values: arr}}})
+}
+
+func (e *otlpEncoder) BeginMap() { e.stack = append(e.stack, otlpFrame{isMap: true}) }
+
+func (e *otlpEncoder) Key(k string) {
+	top := &e.stack[len(e.stack)-1]
+	top.key = k
+	top.hasK = true
+}
+
+func (e *otlpEncoder) EndMap() {
+	n := len(e.stack) - 1
+	kvs := e.stack[n].kvs
+	e.stack = e.stack[:n]
+	e.emit(&commonpb.AnyValue{Value: &commonpb.AnyValue_KvlistValue{KvlistValue: &commonpb.KeyValueList{Values: kvs}}})
 }

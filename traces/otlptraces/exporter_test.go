@@ -71,7 +71,7 @@ func TestExporter_Export(t *testing.T) {
 		t.Fatalf("empty batch: err=%v calls=%d", err, calls)
 	}
 
-	ids := traces.RandomIDs()
+	ids := traces.RandomIDs(nil)
 	ref := traces.SpanRef{
 		TraceID: ids.NewTraceID(),
 		SpanID:  ids.NewSpanID(),
@@ -81,7 +81,7 @@ func TestExporter_Export(t *testing.T) {
 	err := exp.Export(t.Context(), []traces.Record{
 		{
 			Ref:   ref,
-			Scope: "s",
+			Scope: traces.Scope{Name: "s"},
 			Name:  "op",
 			Kind:  traces.SpanKindServer,
 			Start: now,
@@ -145,7 +145,7 @@ func TestExporter_DisableGzipAndSchemaURL(t *testing.T) {
 		DisableGzip: true,
 	}
 
-	ids := traces.RandomIDs()
+	ids := traces.RandomIDs(nil)
 	parent := traces.SpanRef{TraceID: ids.NewTraceID(), SpanID: ids.NewSpanID(), Sampled: true}
 	child := traces.SpanRef{TraceID: parent.TraceID, SpanID: ids.NewSpanID(), Sampled: true}
 	now := time.Now()
@@ -153,7 +153,7 @@ func TestExporter_DisableGzipAndSchemaURL(t *testing.T) {
 		{
 			Ref:    child,
 			Parent: parent,
-			Scope:  "s",
+			Scope:  traces.Scope{Name: "s"},
 			Name:   "op",
 			Kind:   traces.SpanKindServer,
 			Start:  now,
