@@ -171,3 +171,45 @@ func TestLoadModes(t *testing.T) {
 		})
 	}
 }
+
+func TestReadModuleLocalReplace(t *testing.T) {
+	mv := memvcs.New(map[string][]byte{
+		"a/go.mod": []byte("module example.com/a\n\ngo 1.27.0\n"),
+		"a/tests/go.mod": []byte(`module example.com/a/tests
+
+go 1.27.0
+
+require (
+	example.com/a v0.0.0-00010101000000-000000000000
+	example.com/ext v1.0.0
+)
+
+replace example.com/a => ../
+`),
+	})
+	rev, err := mv.ResolveRev(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := (&WalkLoader{}).Load(t.Context(), mv, rev.ID)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	for _, m := range res.Modules {
+		if m.Path != "example.com/a/tests" {
+			continue
+		}
+		got := make(map[string]bool, len(m.Requires))
+		for _, req := range m.Requires {
+			got[req.Path] = req.LocalReplaced
+		}
+		if !got["example.com/a"] {
+			t.Fatalf("expected example.com/a LocalReplaced=true, got %+v", m.Requires)
+		}
+		if got["example.com/ext"] {
+			t.Fatalf("expected example.com/ext LocalReplaced=false, got %+v", m.Requires)
+		}
+		return
+	}
+	t.Fatal("example.com/a/tests module not found")
+}

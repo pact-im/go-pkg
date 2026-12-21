@@ -297,7 +297,7 @@ func readModule(ctx context.Context, v vcs.VCS, rev, modDir string) (*modgraph.M
 	if err != nil {
 		return nil, fmt.Errorf("read %s at %s: %w", goModPath, rev, err)
 	}
-	mf, err := modfile.ParseLax(goModPath, data, nil)
+	mf, err := modfile.Parse(goModPath, data, nil)
 	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", goModPath, err)
 	}
