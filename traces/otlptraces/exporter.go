@@ -14,9 +14,10 @@ import (
 	"net/textproto"
 	"strings"
 
-	"github.com/klauspost/compress/flate"
 	"google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/klauspost/compress/flate"
 
 	"go.pact.im/x/httpclient"
 

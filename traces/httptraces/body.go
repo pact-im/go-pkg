@@ -24,8 +24,8 @@ func wrapCountingBody(rc io.ReadCloser, counter *atomic.Int64) (io.ReadCloser, *
 	}
 	if wt, ok := rc.(io.WriterTo); ok {
 		c := &countingReadCloserWriterTo{
-			countingReadCloser: countingReadCloser{ReadCloser: rc, bytes: counter},
-			wt:                 wt,
+			ReadCloser: rc, bytes: counter,
+			wt: wt,
 		}
 		if c.bytes == nil {
 			c.bytes = &c.owned

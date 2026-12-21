@@ -59,8 +59,9 @@ func main() {
 	case <-quit:
 		signal.Stop(quit)
 		stopCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
-		if err := p.Stop(stopCtx); err != nil {
+		err := p.Stop(stopCtx)
+		cancel()
+		if err != nil {
 			logger.Log(ctx, slog.LevelError, "failed to stop application", slog.Any("error", err))
 			os.Exit(1)
 		}

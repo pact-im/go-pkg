@@ -49,9 +49,9 @@ func (t *Tracer) TraceBatchStart(
 			Database:  m.database,
 		}))
 		if data.Batch != nil {
-			t.setConnAttrs(s, ctx, m, opBatch, traces.Int(semconv.AttrDBOperationBatchSize, data.Batch.Len()))
+			t.setConnAttrs(ctx, s, m, opBatch, traces.Int(semconv.AttrDBOperationBatchSize, data.Batch.Len()))
 		} else {
-			t.setConnAttrs(s, ctx, m, opBatch)
+			t.setConnAttrs(ctx, s, m, opBatch)
 		}
 	})
 	return t.attachSpan(ctx, spanBatch, parent, sp)
@@ -103,9 +103,9 @@ func (t *Tracer) TraceCopyFromStart(
 			Database:   m.database,
 		}))
 		if col != "" {
-			t.setConnAttrs(s, ctx, m, opCopy, traces.String(semconv.AttrDBCollectionName, col))
+			t.setConnAttrs(ctx, s, m, opCopy, traces.String(semconv.AttrDBCollectionName, col))
 		} else {
-			t.setConnAttrs(s, ctx, m, opCopy)
+			t.setConnAttrs(ctx, s, m, opCopy)
 		}
 	})
 	return t.attachSpan(ctx, spanCopyFrom, parent, sp)
@@ -132,7 +132,7 @@ func (t *Tracer) TracePrepareStart(
 	parent := traces.FromContext(ctx)
 	sp := t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
 		_, col := parseSQL(data.SQL)
-		t.initSQLSpan(s, ctx, conn, opPrepare, col, data.SQL)
+		t.initSQLSpan(ctx, s, conn, opPrepare, col, data.SQL)
 	})
 	return t.attachSpan(ctx, spanPrepare, parent, sp)
 }

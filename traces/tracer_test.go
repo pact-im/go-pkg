@@ -435,7 +435,8 @@ func TestRefContext(t *testing.T) {
 
 		// Wrap refContext with another WithValue and WithCancel to verify
 		// lookup through arbitrary layers and cancellation propagation.
-		wrapped := context.WithValue(ctx, struct{}{}, 123)
+		type innerKey struct{}
+		wrapped := context.WithValue(ctx, innerKey{}, 123)
 		child, childCancel := context.WithCancel(wrapped)
 		defer childCancel()
 		if got := FromContext(child); got != ref {
@@ -712,7 +713,7 @@ func TestSamplerAndStartFunc(t *testing.T) {
 			WithIDs(ids)
 
 		sp1 := tr.Start(t.Context(), unsampledParent, SpanKindClient, "child")
-		sp2 := tr.StartFunc(t.Context(), unsampledParent, SpanKindClient, func(s *SpanInit) {
+		sp2 := tr.StartFunc(t.Context(), unsampledParent, SpanKindClient, func(*SpanInit) {
 			t.Fatal("StartFunc init should not be called for unsampled built-in parent")
 		})
 		if sp1.IsRecording() || sp1.Ref() != unsampledParent {
@@ -827,7 +828,7 @@ func TestSamplerAndStartFunc(t *testing.T) {
 		sp.SetStart(time.Unix(1, 0))
 		sp.SetAttrs(String("k", "v"))
 		sp.SetError(errors.New("ignored"))
-		var err error = errors.New("ignored")
+		err := errors.New("ignored")
 		EndError(t.Context(), sp, &err)
 
 		if ref := FromContext(t.Context()); ref != (SpanRef{}) {

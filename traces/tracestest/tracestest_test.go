@@ -75,7 +75,7 @@ func TestRecorder(t *testing.T) {
 func TestAttr(t *testing.T) {
 	rec := traces.Record{
 		Attrs: []traces.Attr{
-			traces.Attr{Key: "empty"},
+			{Key: "empty"},
 			traces.String("str", "hello"),
 			traces.Bool("bool", true),
 			traces.Int64("i64", -42),

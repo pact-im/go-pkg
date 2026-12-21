@@ -171,7 +171,7 @@ func TestEncode_EdgeCasesAndLargePayloads(t *testing.T) {
 			traces.Float64("neginf", math.Inf(-1)),
 			traces.Strings("empty-arr"),
 			traces.Map("empty-map"),
-			traces.Attr{Key: "noop-zero"},
+			{Key: "noop-zero"},
 			traces.Stringer("noop-nil-stringer", nil),
 			traces.Marshal("noop-nil-marshaler", nil),
 			traces.Map("map-with-edge",

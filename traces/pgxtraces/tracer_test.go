@@ -327,7 +327,7 @@ func TestTracer_ErrorsAndErrorFilter(t *testing.T) {
 			name: "custom filter suppresses 23505 but preserves db.response.status_code",
 			filter: func(_ context.Context, err error) bool {
 				pgErr, ok := errors.AsType[*pgconn.PgError](err)
-				return !(ok && pgErr.Code == "23505")
+				return !ok || pgErr.Code != "23505"
 			},
 			err:            &pgconn.PgError{Code: "23505", Message: "duplicate key"},
 			wantError:      false,
@@ -437,7 +437,8 @@ func TestTracer_DiscardAndUnsampledFastPaths(t *testing.T) {
 		if got := qctx.Value(outerKey{}); got != "outer" {
 			t.Fatalf("Value(outerKey) = %v, want outer", got)
 		}
-		wrapped := context.WithValue(qctx, struct{}{}, "inner")
+		type innerKey struct{}
+		wrapped := context.WithValue(qctx, innerKey{}, "inner")
 		if !traces.FromContext(wrapped).IsValid() {
 			t.Fatal("FromContext(wrapped) returned invalid SpanRef")
 		}
@@ -758,7 +759,7 @@ func TestTracer_RealConnCustomDataCacheAndPool(t *testing.T) {
 
 		// Empty Host with non-zero Port must omit server.port (server.port is conditional on server.address).
 		rec.Reset()
-		portOnlyTr := pgxTr.WithConnConfig(&pgx.ConnConfig{Config: pgconn.Config{Database: "onlydb", Port: 5432}})
+		portOnlyTr := pgxTr.WithConnConfig(&pgx.ConnConfig{Database: "onlydb", Port: 5432})
 		qctx3 := portOnlyTr.TraceQueryStart(t.Context(), nil, pgx.TraceQueryStartData{SQL: "SELECT 1"})
 		portOnlyTr.TraceQueryEnd(qctx3, nil, pgx.TraceQueryEndData{})
 		if _, ok := tracestest.Attr(rec.Records()[0], "server.port"); ok {

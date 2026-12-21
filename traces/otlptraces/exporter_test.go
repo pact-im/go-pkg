@@ -461,8 +461,7 @@ func TestExporter_PartialSuccess(t *testing.T) {
 				t.Fatalf("Error() = %q, want %q", psErr.Error(), tt.wantErrStr)
 			}
 			// PartialSuccessError must not match *HTTPError.
-			var httpErr *HTTPError
-			if errors.As(err, &httpErr) {
+			if _, ok := errors.AsType[*HTTPError](err); ok {
 				t.Fatalf("PartialSuccessError unexpectedly matched *HTTPError")
 			}
 		})

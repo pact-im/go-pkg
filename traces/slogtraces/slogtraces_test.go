@@ -287,7 +287,7 @@ func (h withSpanRefHandler) WithGroup(name string) slog.Handler {
 func parseJSONLines(t *testing.T, data []byte, expectTrace bool) []map[string]any {
 	t.Helper()
 	var ms []map[string]any
-	for _, line := range bytes.Split(bytes.TrimSpace(data), []byte{'\n'}) {
+	for line := range bytes.SplitSeq(bytes.TrimSpace(data), []byte{'\n'}) {
 		if len(line) == 0 {
 			continue
 		}

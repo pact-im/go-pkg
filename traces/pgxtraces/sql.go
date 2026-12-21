@@ -154,10 +154,7 @@ func parseSQL(sql string) (op, col string) {
 
 	tok, after := nextTableIdent(rest)
 	if equalFoldASCII(tok, "ONLY") {
-		after = skipSQLComments(after)
-		if strings.HasPrefix(after, "(") {
-			after = after[1:]
-		}
+		after = strings.TrimPrefix(skipSQLComments(after), "(")
 		tok, _ = nextTableIdent(after)
 	}
 	return op, tok
@@ -362,7 +359,7 @@ func afterSQLKeyword(s, kw string) string {
 			s = s[1:]
 			continue
 		}
-		if equalFoldASCII(tok, kw) && !(prevDistinct && kw == "FROM") {
+		if equalFoldASCII(tok, kw) && (!prevDistinct || kw != "FROM") {
 			return rest
 		}
 		prevDistinct = equalFoldASCII(tok, "DISTINCT")
@@ -533,8 +530,8 @@ func skipDollarQuoted(s string) (rest string, isTag, ok bool) {
 	endTag := 1
 	for endTag < len(s) && s[endTag] != '$' {
 		c := s[endTag]
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-			(c >= '0' && c <= '9' && endTag > 1) || c == '_') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') &&
+			(c < '0' || c > '9' || endTag <= 1) && c != '_' {
 			return s, false, true
 		}
 		endTag++
@@ -543,25 +540,25 @@ func skipDollarQuoted(s string) (rest string, isTag, ok bool) {
 		return s, false, true
 	}
 	tag := s[:endTag+1]
-	afterTag := s[len(tag):]
-	idx := strings.Index(afterTag, tag)
-	if idx < 0 {
+	_, rest, ok = strings.Cut(s[len(tag):], tag)
+	if !ok {
 		return "", true, false
 	}
-	return afterTag[idx+len(tag):], true, true
+	return rest, true, true
 }
 
 func skipBlockComment(s string) (string, bool) {
 	depth := 1
 	i := 2
 	for i+1 < len(s) && depth > 0 {
-		if s[i] == '/' && s[i+1] == '*' {
+		switch {
+		case s[i] == '/' && s[i+1] == '*':
 			depth++
 			i += 2
-		} else if s[i] == '*' && s[i+1] == '/' {
+		case s[i] == '*' && s[i+1] == '/':
 			depth--
 			i += 2
-		} else {
+		default:
 			i++
 		}
 	}

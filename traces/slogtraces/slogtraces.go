@@ -196,8 +196,8 @@ func wrapGroups(groups []groupEntry, r slog.Record) (slog.Attr, bool) {
 	if n > 0 {
 		deepest = len(groups) - 1
 	} else {
-		for i := len(groups) - 1; i >= 0; i-- {
-			if len(groups[i].attrs) > 0 {
+		for i, g := range slices.Backward(groups) {
+			if len(g.attrs) > 0 {
 				deepest = i
 				break
 			}

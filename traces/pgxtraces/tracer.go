@@ -261,8 +261,8 @@ func appendConnMetaAttrs(dst []traces.Attr, m *connMeta, op string) []traces.Att
 }
 
 func (t *Tracer) setConnAttrs(
-	s *traces.SpanInit,
 	ctx context.Context,
+	s *traces.SpanInit,
 	m *connMeta,
 	op string,
 	extra ...traces.Attr,
@@ -277,8 +277,8 @@ func (t *Tracer) setConnAttrs(
 }
 
 func (t *Tracer) initSQLSpan(
-	s *traces.SpanInit,
 	ctx context.Context,
+	s *traces.SpanInit,
 	conn *pgx.Conn,
 	op, col, sql string,
 ) {
@@ -340,7 +340,7 @@ func (t *Tracer) startSQLSpan(
 		if !startTime.IsZero() {
 			s.SetStart(startTime)
 		}
-		t.initSQLSpan(s, ctx, conn, op, col, sql)
+		t.initSQLSpan(ctx, s, conn, op, col, sql)
 	})
 	return parent, sp, true
 }

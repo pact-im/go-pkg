@@ -85,8 +85,8 @@ func isClientError(code codes.Code) bool {
 }
 
 func initRPCSpan(
-	s *traces.SpanInit,
 	ctx context.Context,
+	s *traces.SpanInit,
 	info *stats.RPCTagInfo,
 	spanName func(context.Context, *stats.RPCTagInfo) string,
 	spanInit func(context.Context, *stats.RPCTagInfo, *traces.SpanInit),
@@ -220,7 +220,7 @@ func (h *ServerHandler) TagRPC(ctx context.Context, info *stats.RPCTagInfo) cont
 	}
 	sp := h.tracer.StartFunc(ctx, parent, traces.SpanKindServer, func(s *traces.SpanInit) {
 		peerHost, peerPort := h.peerHostPort(ctx)
-		initRPCSpan(s, ctx, info, h.spanName, h.spanInit, peerHost, peerPort)
+		initRPCSpan(ctx, s, info, h.spanName, h.spanInit, peerHost, peerPort)
 	})
 	if sp.IsRecording() {
 		return spanctx.WithSpan(ctx, serverSpanKey{h: h}, sp)
@@ -365,7 +365,7 @@ func (h *ClientHandler) TagRPC(ctx context.Context, info *stats.RPCTagInfo) cont
 
 	parent := traces.FromContext(ctx)
 	sp := h.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
-		initRPCSpan(s, ctx, info, h.spanName, h.spanInit, "", 0)
+		initRPCSpan(ctx, s, info, h.spanName, h.spanInit, "", 0)
 	})
 	ref := sp.Ref()
 	if h.inject != nil && ref.IsValid() {

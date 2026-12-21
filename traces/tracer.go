@@ -116,12 +116,13 @@ func (t *Tracer) newSpanID() SpanID {
 
 func (t *Tracer) newSpanRef(parent SpanRef) SpanRef {
 	var ref SpanRef
-	if parent.IsValid() {
+	switch {
+	case parent.IsValid():
 		ref.TraceID = parent.TraceID
 		ref.TraceState = parent.TraceState
-	} else if t.ids != nil {
+	case t.ids != nil:
 		ref.TraceID = t.ids.NewTraceID()
-	} else {
+	default:
 		ref.TraceID = newRandomTraceID()
 	}
 	ref.SpanID = t.newSpanID()
@@ -231,7 +232,7 @@ func (t *Tracer) Start(
 
 	ref.Sampled = true
 	rs := &recordingSpan{
-		Span:          Span{ref: ref},
+		ref:           ref,
 		tracer:        t,
 		parentSpanID:  parent.SpanID,
 		parentSampled: parent.Sampled,
@@ -242,7 +243,7 @@ func (t *Tracer) Start(
 			start: t.nowTime(),
 		},
 	}
-	rs.Span.rec = rs
+	rs.rec = rs
 	if len(t.attrs) > 0 {
 		rs.data.initTracerAttrs(t.attrs, len(attrs))
 	}
@@ -271,14 +272,14 @@ func (t *Tracer) StartFunc(
 
 	ref.Sampled = true
 	rs := &recordingSpan{
-		Span:          Span{ref: ref},
+		ref:           ref,
 		tracer:        t,
 		parentSpanID:  parent.SpanID,
 		parentSampled: parent.Sampled,
 		parentRemote:  parent.Remote,
 		kind:          kind,
 	}
-	rs.Span.rec = rs
+	rs.rec = rs
 	if len(t.attrs) > 0 {
 		rs.data.initTracerAttrs(t.attrs, 0)
 	}

@@ -122,7 +122,7 @@ func (e ValueEncoder) Map(f func(m MapEncoder)) {
 	}
 	e.enc.BeginMap()
 	if f != nil {
-		f(MapEncoder{enc: e.enc})
+		f(MapEncoder(e))
 	}
 	e.enc.EndMap()
 }
@@ -199,7 +199,7 @@ func (m MapEncoder) Array(k string, f func(elem ValueEncoder)) {
 	m.enc.Key(k)
 	m.enc.BeginArray()
 	if f != nil {
-		f(ValueEncoder{enc: m.enc})
+		f(ValueEncoder(m))
 	}
 	m.enc.EndArray()
 }

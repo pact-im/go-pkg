@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 
 	"go.pact.im/x/httpsnoop"
+
 	"go.pact.im/x/traces"
 	"go.pact.im/x/traces/internal/semconv"
 	"go.pact.im/x/traces/tracecontext"

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.pact.im/x/httpclient"
+
 	"go.pact.im/x/traces"
 	"go.pact.im/x/traces/otlptraces"
 )
@@ -21,7 +22,7 @@ func (f handlerClient) Do(r *http.Request) (*http.Response, error) {
 	return rw.Result(), nil
 }
 
-var _ httpclient.Client = (handlerClient)(nil)
+var _ httpclient.Client = handlerClient(nil)
 
 func TestHTTPError_Retryable(t *testing.T) {
 	tests := []struct {

@@ -55,7 +55,7 @@ func TestHandler_StatusClassification(t *testing.T) {
 		{name: "DeadlineExceeded", code: codes.DeadlineExceeded, wantCodeStr: "DEADLINE_EXCEEDED", serverErr: true, clientErr: true},
 		{name: "Internal", code: codes.Internal, wantCodeStr: "INTERNAL", serverErr: true, clientErr: true},
 		{name: "Unavailable", code: codes.Unavailable, wantCodeStr: "UNAVAILABLE", serverErr: true, clientErr: true},
-		{name: "Canceled", code: codes.Canceled, wantCodeStr: "CANCELLED", serverErr: false, clientErr: true},
+		{name: "Canceled", code: codes.Canceled, wantCodeStr: "CANCELLED", serverErr: false, clientErr: true}, //nolint:misspell // Canonical gRPC status code name is CANCELLED.
 		{name: "Unknown", code: codes.Unknown, wantCodeStr: "UNKNOWN", serverErr: true, clientErr: true},
 		{name: "AlreadyExists", code: codes.AlreadyExists, wantCodeStr: "ALREADY_EXISTS", serverErr: false, clientErr: true},
 		{name: "PermissionDenied", code: codes.PermissionDenied, wantCodeStr: "PERMISSION_DENIED", serverErr: false, clientErr: true},
@@ -538,7 +538,7 @@ func TestEndToEnd_RealGRPCServerAndClient(t *testing.T) {
 		HandlerType: (*any)(nil),
 		Methods: []grpc.MethodDesc{{
 			MethodName: "Ping",
-			Handler: func(_ any, ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+			Handler: func(_ any, _ context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
 				var in []byte
 				if err := dec(&in); err != nil {
 					return nil, err

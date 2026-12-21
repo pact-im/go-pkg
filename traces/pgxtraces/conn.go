@@ -24,7 +24,7 @@ func (t *Tracer) TraceConnectStart(
 			Operation: opConnect,
 			Database:  m.database,
 		}))
-		t.setConnAttrs(s, ctx, &m, opConnect)
+		t.setConnAttrs(ctx, s, &m, opConnect)
 	})
 	return t.attachSpan(ctx, spanConnect, parent, sp)
 }
@@ -50,7 +50,7 @@ func (t *Tracer) TraceAcquireStart(
 			Operation: opAcquire,
 			Database:  m.database,
 		}))
-		t.setConnAttrs(s, ctx, m, opAcquire)
+		t.setConnAttrs(ctx, s, m, opAcquire)
 	})
 	return t.attachSpan(ctx, spanAcquire, parent, sp)
 }

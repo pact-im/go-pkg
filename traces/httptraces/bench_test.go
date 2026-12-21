@@ -40,7 +40,7 @@ func BenchmarkHandler(b *testing.B) {
 		_, _ = w.Write(okBody)
 	})
 	rw := &noopResponseWriter{header: make(http.Header)}
-	stdRW := &stdResponseWriter{noopResponseWriter: noopResponseWriter{header: make(http.Header)}}
+	stdRW := &stdResponseWriter{header: make(http.Header)}
 
 	b.Run("Default", func(b *testing.B) {
 		h := httptraces.NewHandler(traces.New(noop), inner)
