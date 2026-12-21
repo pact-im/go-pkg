@@ -4,17 +4,13 @@ import (
 	"strconv"
 
 	"google.golang.org/grpc/codes"
+
+	"go.pact.im/x/traces/internal/semconv"
 )
 
-// isError follows OpenTelemetry RPC semantic conventions: clients mark all
-// non-OK codes as errors, while servers only mark server-side faults.
-func isError(code codes.Code, server bool) bool {
-	if code == codes.OK {
-		return false
-	}
-	if !server {
-		return true
-	}
+// isServerError follows OpenTelemetry RPC semantic conventions: servers only
+// mark server-side faults as span errors.
+func isServerError(code codes.Code) bool {
 	switch code {
 	case codes.Unknown,
 		codes.DeadlineExceeded,
@@ -28,43 +24,29 @@ func isError(code codes.Code, server bool) bool {
 	}
 }
 
+var grpcStatusCodeNames = [...]string{
+	codes.OK:                 semconv.RPCStatusOK,
+	codes.Canceled:           semconv.RPCStatusCancelled,
+	codes.Unknown:            semconv.RPCStatusUnknown,
+	codes.InvalidArgument:    semconv.RPCStatusInvalidArgument,
+	codes.DeadlineExceeded:   semconv.RPCStatusDeadlineExceeded,
+	codes.NotFound:           semconv.RPCStatusNotFound,
+	codes.AlreadyExists:      semconv.RPCStatusAlreadyExists,
+	codes.PermissionDenied:   semconv.RPCStatusPermissionDenied,
+	codes.ResourceExhausted:  semconv.RPCStatusResourceExhausted,
+	codes.FailedPrecondition: semconv.RPCStatusFailedPrecondition,
+	codes.Aborted:            semconv.RPCStatusAborted,
+	codes.OutOfRange:         semconv.RPCStatusOutOfRange,
+	codes.Unimplemented:      semconv.RPCStatusUnimplemented,
+	codes.Internal:           semconv.RPCStatusInternal,
+	codes.Unavailable:        semconv.RPCStatusUnavailable,
+	codes.DataLoss:           semconv.RPCStatusDataLoss,
+	codes.Unauthenticated:    semconv.RPCStatusUnauthenticated,
+}
+
 func grpcStatusCodeName(c codes.Code) string {
-	switch c {
-	case codes.OK:
-		return "OK"
-	case codes.Canceled:
-		return "CANCELLED" //nolint:misspell // canonical gRPC status name
-	case codes.Unknown:
-		return "UNKNOWN"
-	case codes.InvalidArgument:
-		return "INVALID_ARGUMENT"
-	case codes.DeadlineExceeded:
-		return "DEADLINE_EXCEEDED"
-	case codes.NotFound:
-		return "NOT_FOUND"
-	case codes.AlreadyExists:
-		return "ALREADY_EXISTS"
-	case codes.PermissionDenied:
-		return "PERMISSION_DENIED"
-	case codes.ResourceExhausted:
-		return "RESOURCE_EXHAUSTED"
-	case codes.FailedPrecondition:
-		return "FAILED_PRECONDITION"
-	case codes.Aborted:
-		return "ABORTED"
-	case codes.OutOfRange:
-		return "OUT_OF_RANGE"
-	case codes.Unimplemented:
-		return "UNIMPLEMENTED"
-	case codes.Internal:
-		return "INTERNAL"
-	case codes.Unavailable:
-		return "UNAVAILABLE"
-	case codes.DataLoss:
-		return "DATA_LOSS"
-	case codes.Unauthenticated:
-		return "UNAUTHENTICATED"
-	default:
-		return strconv.FormatUint(uint64(c), 10)
+	if c < codes.Code(len(grpcStatusCodeNames)) {
+		return grpcStatusCodeNames[c]
 	}
+	return strconv.FormatUint(uint64(c), 10)
 }

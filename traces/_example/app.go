@@ -29,7 +29,6 @@ import (
 	"go.pact.im/x/traces/httptraces"
 	"go.pact.im/x/traces/otlptraces"
 	"go.pact.im/x/traces/pgxtraces"
-	"go.pact.im/x/traces/traceparent"
 )
 
 func build(cfg Config, logger *logs.Logger) (process.Runner, error) {
@@ -177,7 +176,7 @@ func provideGRPCServer(
 	svc *GreeterService,
 ) process.Runner {
 	srv := grpc.NewServer(
-		grpc.StatsHandler(grpctraces.NewServerHandler(tr).WithExtract(traceparent.Extract)),
+		grpc.StatsHandler(grpctraces.NewServerHandler(tr).WithExtract(grpctraces.ExtractTraceContext)),
 	)
 	helloworld.RegisterGreeterServer(srv, svc)
 
