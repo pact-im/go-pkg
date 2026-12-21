@@ -97,17 +97,16 @@ func provideTracer(
 	backoff := flaky.Limit(3, flaky.Exp2(100*time.Millisecond))
 	retry := flaky.Retry(backoff).WithClock(c)
 	exp := batchtraces.ExporterFunc(func(ctx context.Context, batch []traces.Record) (int, error) {
+		var exported int
 		err := retry.Execute(ctx, func(ctx context.Context) error {
-			err := rawExp.Export(ctx, batch)
+			n, err := rawExp.Export(ctx, batch)
+			exported = n
 			if herr, ok := errors.AsType[*otlptraces.HTTPError](err); ok && !herr.Retryable() {
 				return flaky.Permanent(err)
 			}
 			return err
 		})
-		if err != nil {
-			return 0, err
-		}
-		return len(batch), nil
+		return exported, err
 	})
 
 	batcherLogger := logger.WithGroup("traces")
