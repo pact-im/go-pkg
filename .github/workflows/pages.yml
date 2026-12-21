@@ -9,6 +9,11 @@ on:
     # At 06:00 UTC on Monday.
     - cron: '0 6 * * 1'
   workflow_dispatch:
+    inputs:
+      skip-docs:
+        description: Skip building golds documentation (deploy vanity pages only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,24 +39,29 @@ jobs:
         uses: ./.github/actions/setup-go-with-cache
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6.0.0
-      - name: Build pages
+      - name: Build vanity pages
         run: |-
-          go tool vangen -out build
-          go tool golds -dir=build/doc -gen -silent -footer=simple -wdpkgs-listing=solo work
+          GOWORK=off go -C _tools tool vangen -config ../vangen.json -out ../build
           touch build/.nojekyll
           cat >build/404.html <<'EOF'
           <!doctype html>
           <!--
-            The following meta go-import is for Go modules in private monorepo.
+            Fallback meta go-import tags for Go modules under go.pact.im/x
+            (before vangen runs for newly added modules) and in the private
+            monorepo.
             Note that this file is a valid XML; see https://go.dev/issue/39748
             In addition to that, it should be safe to respond with 404, see
             https://groups.google.com/d/topic/golang-nuts/1kewLH-Vack
           -->
+          <meta name="go-import" content="go.pact.im/x git https://github.com/pact-im/go-pkg">
           <meta name="go-import" content="go.pact.im/private git https://github.com/pact-im/pact-go">
           <title>Page not found</title>
           <pre>404 page not found</pre>
           EOF
           echo go.pact.im >build/CNAME
+      - name: Build docs
+        if: ${{ !inputs.skip-docs }}
+        run: go tool golds -dir=build/doc -gen -silent -footer=simple -wdpkgs-listing=solo work
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5.0.0
         with:
