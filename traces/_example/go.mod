@@ -19,11 +19,11 @@ require (
 )
 
 require (
-	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
+	go.pact.im/x/httpsnoop v0.0.0 // indirect
 	go.pact.im/x/httptrack v0.0.27 // indirect
 	go.pact.im/x/task v0.0.27 // indirect
 	golang.org/x/net v0.63.0 // indirect

@@ -42,7 +42,7 @@ func build(cfg Config, logger *logs.Logger) (process.Runner, error) {
 	}
 
 	httpTransport := httptraces.NewTransport(tr, nil).
-		WithInject(traceparent.Inject)
+		WithInject(httptraces.InjectTraceContext)
 
 	svc := &GreeterService{
 		tracer: tr.WithScope(traces.Scope{Name: "example.com/greeter"}),
@@ -159,7 +159,7 @@ func provideHTTPServer(
 	mux.HandleFunc("GET /greet/{name}", svc.handleGreet)
 
 	srv := &http.Server{
-		Handler: httptraces.NewHandler(tr, mux).WithExtract(traceparent.Extract),
+		Handler: httptraces.NewHandler(tr, mux).WithExtract(httptraces.ExtractTraceContext),
 	}
 	return process.RunnerFunc(func(ctx context.Context, callback process.Callback) error {
 		var lc net.ListenConfig
