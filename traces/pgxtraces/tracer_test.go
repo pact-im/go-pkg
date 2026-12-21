@@ -647,7 +647,7 @@ func dialFakePGConn(t *testing.T, dsn string) *pgx.Conn {
 	if err != nil {
 		t.Fatalf("ConnectConfig: %v", err)
 	}
-	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	t.Cleanup(func() { _ = conn.Close(context.WithoutCancel(t.Context())) })
 	return conn
 }
 

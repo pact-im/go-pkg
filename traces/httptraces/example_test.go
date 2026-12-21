@@ -1,6 +1,7 @@
 package httptraces_test
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,7 +26,7 @@ func ExampleNewHandler_public() {
 	})
 
 	handler := httptraces.NewHandler(tr, mux)
-	req := httptest.NewRequest(http.MethodGet, "http://example.com/public/health", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/public/health", http.NoBody)
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 
 	sp := rec.Records()[0]
@@ -54,7 +55,7 @@ func ExampleNewHandler_internal() {
 			s.SetAttrs(traces.String("tenant", r.Header.Get("X-Tenant")))
 		})
 
-	req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/users/42", http.NoBody)
 	req.Header.Set("X-Tenant", "acme")
 	req.Header.Set("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
 	handler.ServeHTTP(httptest.NewRecorder(), req)
@@ -82,7 +83,11 @@ func ExampleNewTransport_external() {
 	client := &http.Client{
 		Transport: httptraces.NewTransport(tr, handlerTransport{handler: backend}),
 	}
-	resp, err := client.Get("https://api.thirdparty.example/v1/items")
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://api.thirdparty.example/v1/items", http.NoBody)
+	if err != nil {
+		panic(err)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -112,7 +117,11 @@ func ExampleNewTransport_internal() {
 		Transport: httptraces.NewTransport(tr, handlerTransport{handler: backend}).
 			WithInject(httptraces.InjectTraceContext),
 	}
-	resp, err := client.Get("http://users.internal/v1/users/42")
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://users.internal/v1/users/42", http.NoBody)
+	if err != nil {
+		panic(err)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		panic(err)
 	}

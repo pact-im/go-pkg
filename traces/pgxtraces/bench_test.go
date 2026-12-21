@@ -54,7 +54,7 @@ func dialBenchPGConn(b *testing.B, dsn string) *pgx.Conn {
 	if err != nil {
 		b.Fatalf("ConnectConfig: %v", err)
 	}
-	b.Cleanup(func() { _ = conn.Close(context.Background()) })
+	b.Cleanup(func() { _ = conn.Close(context.WithoutCancel(b.Context())) })
 	return conn
 }
 
