@@ -10,7 +10,6 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1
 	go.pact.im/x/clock v0.0.27
 	go.pact.im/x/httpclient v0.0.27
-	go.pact.im/x/logs v0.0.27
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 )

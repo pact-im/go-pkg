@@ -18,10 +18,7 @@ import (
 func main() {
 	ctx := context.Background()
 
-	logHandler := logs.Wrap(
-		slog.NewJSONHandler(os.Stderr, nil),
-		slogtraces.Hooks("trace"),
-	)
+	logHandler := slogtraces.NewHandler(slog.NewJSONHandler(os.Stderr, nil), "trace")
 	logger := logs.New(logHandler)
 
 	cfg := Config{
