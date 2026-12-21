@@ -92,37 +92,37 @@ func typeCheckGo(t *testing.T, name string, src []byte) {
 
 func TestGenerate_Proto3OneofAndFiltering(t *testing.T) {
 	fdp := &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("proto3_sample.proto"),
-		Package: proto.String("sample"),
-		Syntax:  proto.String("proto3"),
+		Name:    new("proto3_sample.proto"),
+		Package: new("sample"),
+		Syntax:  new("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{{
-			Name: proto.String("Code"),
+			Name: new("Code"),
 			Value: []*descriptorpb.EnumValueDescriptorProto{
-				{Name: proto.String("CODE_UNSET"), Number: proto.Int32(0)},
-				{Name: proto.String("CODE_OK"), Number: proto.Int32(1)},
-				{Name: proto.String("CODE_ERROR"), Number: proto.Int32(2)},
+				{Name: new("CODE_UNSET"), Number: proto.Int32(0)},
+				{Name: new("CODE_OK"), Number: proto.Int32(1)},
+				{Name: new("CODE_ERROR"), Number: proto.Int32(2)},
 			},
 		}},
 		MessageType: []*descriptorpb.DescriptorProto{{
-			Name: proto.String("Event"),
+			Name: new("Event"),
 			OneofDecl: []*descriptorpb.OneofDescriptorProto{
-				{Name: proto.String("payload")},
+				{Name: new("payload")},
 			},
 			Field: []*descriptorpb.FieldDescriptorProto{
-				{Name: proto.String("name"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-				{Name: proto.String("ignored"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-				{Name: proto.String("text"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(), OneofIndex: proto.Int32(0)},
-				{Name: proto.String("code"), Number: proto.Int32(4), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_ENUM.Enum(), TypeName: proto.String(".sample.Code")},
-				{Name: proto.String("flag"), Number: proto.Int32(5), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
-				{Name: proto.String("raw"), Number: proto.Int32(6), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
-				{Name: proto.String("f32"), Number: proto.Int32(7), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
-				{Name: proto.String("f64"), Number: proto.Int32(8), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
+				{Name: new("name"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+				{Name: new("ignored"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+				{Name: new("text"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(), OneofIndex: proto.Int32(0)},
+				{Name: new("code"), Number: proto.Int32(4), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_ENUM.Enum(), TypeName: new(".sample.Code")},
+				{Name: new("flag"), Number: proto.Int32(5), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
+				{Name: new("raw"), Number: proto.Int32(6), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
+				{Name: new("f32"), Number: proto.Int32(7), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
+				{Name: new("f64"), Number: proto.Int32(8), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
 				// Multi-byte tag (>=16) fields exercising every proto3 zero-omission and multi-byte scalar branch.
-				{Name: proto.String("big_str"), Number: proto.Int32(16), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-				{Name: proto.String("big_bytes"), Number: proto.Int32(17), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
-				{Name: proto.String("big_int"), Number: proto.Int32(18), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
-				{Name: proto.String("big_f32"), Number: proto.Int32(19), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
-				{Name: proto.String("big_f64"), Number: proto.Int32(20), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
+				{Name: new("big_str"), Number: proto.Int32(16), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+				{Name: new("big_bytes"), Number: proto.Int32(17), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
+				{Name: new("big_int"), Number: proto.Int32(18), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
+				{Name: new("big_f32"), Number: proto.Int32(19), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
+				{Name: new("big_f64"), Number: proto.Int32(20), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
 			},
 		}},
 	}
@@ -206,58 +206,58 @@ func TestGenerate_Exported(t *testing.T) {
 
 func TestGenerate_NameCollisionsAndOverrides(t *testing.T) {
 	fdp := &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("collision.proto"),
-		Package: proto.String("col"),
-		Syntax:  proto.String("proto3"),
+		Name:    new("collision.proto"),
+		Package: new("col"),
+		Syntax:  new("proto3"),
 		MessageType: []*descriptorpb.DescriptorProto{
 			{
-				Name: proto.String("Root"),
+				Name: new("Root"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("alpha"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".col.Alpha")},
-					{Name: proto.String("beta"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".col.Beta")},
+					{Name: new("alpha"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".col.Alpha")},
+					{Name: new("beta"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".col.Beta")},
 				},
 			},
 			{
-				Name: proto.String("Alpha"),
+				Name: new("Alpha"),
 				EnumType: []*descriptorpb.EnumDescriptorProto{{
-					Name: proto.String("E1"),
+					Name: new("E1"),
 					Value: []*descriptorpb.EnumValueDescriptorProto{
-						{Name: proto.String("OK_VAL"), Number: proto.Int32(0)},
+						{Name: new("OK_VAL"), Number: proto.Int32(0)},
 					},
 				}},
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("item"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".col.Alpha.Item")},
+					{Name: new("item"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".col.Alpha.Item")},
 				},
 				NestedType: []*descriptorpb.DescriptorProto{{
-					Name: proto.String("Item"),
+					Name: new("Item"),
 					Field: []*descriptorpb.FieldDescriptorProto{
-						{Name: proto.String("v"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+						{Name: new("v"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
 					},
 				}},
 			},
 			{
-				Name: proto.String("Beta"),
+				Name: new("Beta"),
 				EnumType: []*descriptorpb.EnumDescriptorProto{{
-					Name: proto.String("E2"),
+					Name: new("E2"),
 					Value: []*descriptorpb.EnumValueDescriptorProto{
-						{Name: proto.String("OK_VAL"), Number: proto.Int32(0)},
+						{Name: new("OK_VAL"), Number: proto.Int32(0)},
 					},
 				}},
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("item"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".col.Beta.Item")},
+					{Name: new("item"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".col.Beta.Item")},
 				},
 				NestedType: []*descriptorpb.DescriptorProto{{
-					Name: proto.String("Item"),
+					Name: new("Item"),
 					Field: []*descriptorpb.FieldDescriptorProto{
-						{Name: proto.String("v"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
+						{Name: new("v"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
 					},
 				}},
 			},
 			{
-				Name: proto.String("FieldDup"),
+				Name: new("FieldDup"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("foo_bar"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-					{Name: proto.String("fooBar"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: new("foo_bar"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: new("fooBar"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
 				},
 			},
 		},
@@ -394,79 +394,79 @@ func TestGenerate_NameCollisionsAndOverrides(t *testing.T) {
 func allKindsFileDescriptor(t *testing.T) protoreflect.FileDescriptor {
 	t.Helper()
 	fdp := &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("allkinds.proto"),
-		Package: proto.String("testpkg"),
-		Syntax:  proto.String("proto2"),
+		Name:    new("allkinds.proto"),
+		Package: new("testpkg"),
+		Syntax:  new("proto2"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{{
-			Name: proto.String("KindEnum"),
+			Name: new("KindEnum"),
 			Value: []*descriptorpb.EnumValueDescriptorProto{
-				{Name: proto.String("KIND_ZERO"), Number: proto.Int32(0)},
-				{Name: proto.String("KIND_ONE"), Number: proto.Int32(1)},
+				{Name: new("KIND_ZERO"), Number: proto.Int32(0)},
+				{Name: new("KIND_ONE"), Number: proto.Int32(1)},
 			},
 		}},
 		MessageType: []*descriptorpb.DescriptorProto{
 			{
-				Name: proto.String("Sub"),
+				Name: new("Sub"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("label"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: new("label"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
 				},
 			},
 			{
-				Name: proto.String("AllKinds"),
+				Name: new("AllKinds"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("f_bool"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
-					{Name: proto.String("f_int32"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
-					{Name: proto.String("f_int64"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
-					{Name: proto.String("f_uint32"), Number: proto.Int32(4), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_UINT32.Enum()},
-					{Name: proto.String("f_uint64"), Number: proto.Int32(5), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_UINT64.Enum()},
-					{Name: proto.String("f_sint32"), Number: proto.Int32(6), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SINT32.Enum()},
-					{Name: proto.String("f_sint64"), Number: proto.Int32(7), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SINT64.Enum()},
-					{Name: proto.String("f_fixed32"), Number: proto.Int32(8), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED32.Enum()},
-					{Name: proto.String("f_sfixed32"), Number: proto.Int32(9), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SFIXED32.Enum()},
-					{Name: proto.String("f_fixed64"), Number: proto.Int32(10), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED64.Enum()},
-					{Name: proto.String("f_sfixed64"), Number: proto.Int32(11), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SFIXED64.Enum()},
-					{Name: proto.String("f_float"), Number: proto.Int32(12), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
-					{Name: proto.String("f_double"), Number: proto.Int32(13), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
-					{Name: proto.String("f_string"), Number: proto.Int32(14), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-					{Name: proto.String("f_bytes"), Number: proto.Int32(15), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
-					{Name: proto.String("f_enum"), Number: proto.Int32(16), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_ENUM.Enum(), TypeName: proto.String(".testpkg.KindEnum")},
-					{Name: proto.String("rep_int64"), Number: proto.Int32(17), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
-					{Name: proto.String("rep_str"), Number: proto.Int32(18), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-					{Name: proto.String("rep_sub"), Number: proto.Int32(19), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".testpkg.Sub")},
-					{Name: proto.String("scalar_map"), Number: proto.Int32(20), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".testpkg.AllKinds.ScalarMapEntry")},
-					{Name: proto.String("msg_map"), Number: proto.Int32(21), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".testpkg.AllKinds.MsgMapEntry")},
-					{Name: proto.String("mygroup"), Number: proto.Int32(22), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_GROUP.Enum(), TypeName: proto.String(".testpkg.AllKinds.MyGroup")},
-					{Name: proto.String("repgroup"), Number: proto.Int32(23), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_GROUP.Enum(), TypeName: proto.String(".testpkg.AllKinds.RepGroup")},
-					{Name: proto.String("rep_fixed32"), Number: proto.Int32(24), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED32.Enum()},
-					{Name: proto.String("rep_fixed64"), Number: proto.Int32(25), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED64.Enum()},
+					{Name: new("f_bool"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
+					{Name: new("f_int32"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
+					{Name: new("f_int64"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
+					{Name: new("f_uint32"), Number: proto.Int32(4), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_UINT32.Enum()},
+					{Name: new("f_uint64"), Number: proto.Int32(5), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_UINT64.Enum()},
+					{Name: new("f_sint32"), Number: proto.Int32(6), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SINT32.Enum()},
+					{Name: new("f_sint64"), Number: proto.Int32(7), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SINT64.Enum()},
+					{Name: new("f_fixed32"), Number: proto.Int32(8), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED32.Enum()},
+					{Name: new("f_sfixed32"), Number: proto.Int32(9), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SFIXED32.Enum()},
+					{Name: new("f_fixed64"), Number: proto.Int32(10), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED64.Enum()},
+					{Name: new("f_sfixed64"), Number: proto.Int32(11), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_SFIXED64.Enum()},
+					{Name: new("f_float"), Number: proto.Int32(12), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
+					{Name: new("f_double"), Number: proto.Int32(13), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
+					{Name: new("f_string"), Number: proto.Int32(14), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: new("f_bytes"), Number: proto.Int32(15), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
+					{Name: new("f_enum"), Number: proto.Int32(16), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_ENUM.Enum(), TypeName: new(".testpkg.KindEnum")},
+					{Name: new("rep_int64"), Number: proto.Int32(17), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
+					{Name: new("rep_str"), Number: proto.Int32(18), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: new("rep_sub"), Number: proto.Int32(19), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".testpkg.Sub")},
+					{Name: new("scalar_map"), Number: proto.Int32(20), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".testpkg.AllKinds.ScalarMapEntry")},
+					{Name: new("msg_map"), Number: proto.Int32(21), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".testpkg.AllKinds.MsgMapEntry")},
+					{Name: new("mygroup"), Number: proto.Int32(22), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_GROUP.Enum(), TypeName: new(".testpkg.AllKinds.MyGroup")},
+					{Name: new("repgroup"), Number: proto.Int32(23), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_GROUP.Enum(), TypeName: new(".testpkg.AllKinds.RepGroup")},
+					{Name: new("rep_fixed32"), Number: proto.Int32(24), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED32.Enum()},
+					{Name: new("rep_fixed64"), Number: proto.Int32(25), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED64.Enum()},
 				},
 				NestedType: []*descriptorpb.DescriptorProto{
 					{
-						Name:    proto.String("ScalarMapEntry"),
-						Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+						Name:    new("ScalarMapEntry"),
+						Options: &descriptorpb.MessageOptions{MapEntry: new(true)},
 						Field: []*descriptorpb.FieldDescriptorProto{
-							{Name: proto.String("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-							{Name: proto.String("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
+							{Name: new("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+							{Name: new("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()},
 						},
 					},
 					{
-						Name:    proto.String("MsgMapEntry"),
-						Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+						Name:    new("MsgMapEntry"),
+						Options: &descriptorpb.MessageOptions{MapEntry: new(true)},
 						Field: []*descriptorpb.FieldDescriptorProto{
-							{Name: proto.String("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
-							{Name: proto.String("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".testpkg.Sub")},
+							{Name: new("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
+							{Name: new("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".testpkg.Sub")},
 						},
 					},
 					{
-						Name: proto.String("MyGroup"),
+						Name: new("MyGroup"),
 						Field: []*descriptorpb.FieldDescriptorProto{
-							{Name: proto.String("tag"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+							{Name: new("tag"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
 						},
 					},
 					{
-						Name: proto.String("RepGroup"),
+						Name: new("RepGroup"),
 						Field: []*descriptorpb.FieldDescriptorProto{
-							{Name: proto.String("n"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
+							{Name: new("n"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
 						},
 					},
 				},
@@ -789,70 +789,70 @@ func TestGenerate_EdgeCases(t *testing.T) {
 	// - Proto3 float/double uses math.Float32bits/Float64bits so -0.0 is preserved.
 	// - Map with bool key/value and fixed64/double value.
 	fdp := &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("edge.proto"),
-		Package: proto.String("math"),
-		Syntax:  proto.String("proto3"),
+		Name:    new("edge.proto"),
+		Package: new("math"),
+		Syntax:  new("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{{
-			Name: proto.String("Status"),
+			Name: new("Status"),
 			Value: []*descriptorpb.EnumValueDescriptorProto{
-				{Name: proto.String("UNKNOWN"), Number: proto.Int32(0)},
-				{Name: proto.String("ERROR"), Number: proto.Int32(1)},
+				{Name: new("UNKNOWN"), Number: proto.Int32(0)},
+				{Name: new("ERROR"), Number: proto.Int32(1)},
 			},
 		}},
 		MessageType: []*descriptorpb.DescriptorProto{
 			{
-				Name: proto.String("EmptyMsg"),
+				Name: new("EmptyMsg"),
 			},
 			{
-				Name: proto.String("CycleA"),
+				Name: new("CycleA"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("b"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.CycleB")},
-					{Name: proto.String("c"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.CycleC")},
-					{Name: proto.String("items"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.CycleA")},
+					{Name: new("b"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.CycleB")},
+					{Name: new("c"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.CycleC")},
+					{Name: new("items"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.CycleA")},
 				},
 			},
 			{
-				Name: proto.String("CycleB"),
+				Name: new("CycleB"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("a"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.CycleA")},
+					{Name: new("a"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.CycleA")},
 				},
 			},
 			{
-				Name: proto.String("CycleC"),
+				Name: new("CycleC"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("d"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.CycleD")},
-					{Name: proto.String("tags"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+					{Name: new("d"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.CycleD")},
+					{Name: new("tags"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
 				},
 			},
 			{
-				Name: proto.String("CycleD"),
+				Name: new("CycleD"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("c"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.CycleC")},
+					{Name: new("c"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.CycleC")},
 				},
 			},
 			{
-				Name: proto.String("FloatsAndMap"),
+				Name: new("FloatsAndMap"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					{Name: proto.String("f32"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
-					{Name: proto.String("f64"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
-					{Name: proto.String("flags"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.FloatsAndMap.FlagsEntry")},
-					{Name: proto.String("scores"), Number: proto.Int32(4), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: proto.String(".math.FloatsAndMap.ScoresEntry")},
+					{Name: new("f32"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FLOAT.Enum()},
+					{Name: new("f64"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
+					{Name: new("flags"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.FloatsAndMap.FlagsEntry")},
+					{Name: new("scores"), Number: proto.Int32(4), Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(), TypeName: new(".math.FloatsAndMap.ScoresEntry")},
 				},
 				NestedType: []*descriptorpb.DescriptorProto{
 					{
-						Name:    proto.String("FlagsEntry"),
-						Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+						Name:    new("FlagsEntry"),
+						Options: &descriptorpb.MessageOptions{MapEntry: new(true)},
 						Field: []*descriptorpb.FieldDescriptorProto{
-							{Name: proto.String("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
-							{Name: proto.String("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
+							{Name: new("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
+							{Name: new("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BOOL.Enum()},
 						},
 					},
 					{
-						Name:    proto.String("ScoresEntry"),
-						Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+						Name:    new("ScoresEntry"),
+						Options: &descriptorpb.MessageOptions{MapEntry: new(true)},
 						Field: []*descriptorpb.FieldDescriptorProto{
-							{Name: proto.String("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED64.Enum()},
-							{Name: proto.String("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
+							{Name: new("key"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_FIXED64.Enum()},
+							{Name: new("value"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_DOUBLE.Enum()},
 						},
 					},
 				},
@@ -983,7 +983,7 @@ func FuzzGoIdent(f *testing.F) {
 	for _, seed := range []string{"", "trace_id", "HTTPServer", "OTLPExporter", "__a__b__", "STATUS_CODE_OK", "123"} {
 		f.Add(seed)
 	}
-	f.Fuzz(func(t *testing.T, s string) {
+	f.Fuzz(func(_ *testing.T, s string) {
 		g := goIdent(s)
 		_ = lowerCamel(g)
 	})
@@ -999,7 +999,7 @@ func FuzzDecodeAllKinds(f *testing.F) {
 	f.Add([]byte{0x08, 0x01})
 	f.Add([]byte{0x80})
 
-	f.Fuzz(func(t *testing.T, data []byte) {
+	f.Fuzz(func(_ *testing.T, data []byte) {
 		// Must never panic on arbitrary input.
 		_, _ = decodeAllKinds(data)
 	})
@@ -1007,15 +1007,15 @@ func FuzzDecodeAllKinds(f *testing.F) {
 
 func BenchmarkGenerate_AllKinds(b *testing.B) {
 	fdp := &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("bench.proto"),
-		Package: proto.String("bench"),
-		Syntax:  proto.String("proto3"),
+		Name:    new("bench.proto"),
+		Package: new("bench"),
+		Syntax:  new("proto3"),
 		MessageType: []*descriptorpb.DescriptorProto{{
-			Name: proto.String("Record"),
+			Name: new("Record"),
 			Field: []*descriptorpb.FieldDescriptorProto{
-				{Name: proto.String("id"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
-				{Name: proto.String("name"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
-				{Name: proto.String("code"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
+				{Name: new("id"), Number: proto.Int32(1), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_BYTES.Enum()},
+				{Name: new("name"), Number: proto.Int32(2), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()},
+				{Name: new("code"), Number: proto.Int32(3), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum()},
 			},
 		}},
 	}

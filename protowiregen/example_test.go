@@ -14,14 +14,14 @@ import (
 
 func ExampleGenerate() {
 	fdp := &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("greet.proto"),
-		Package: proto.String("greet"),
-		Syntax:  proto.String("proto3"),
+		Name:    new("greet.proto"),
+		Package: new("greet"),
+		Syntax:  new("proto3"),
 		MessageType: []*descriptorpb.DescriptorProto{{
-			Name: proto.String("Hello"),
+			Name: new("Hello"),
 			Field: []*descriptorpb.FieldDescriptorProto{
 				{
-					Name:   proto.String("name"),
+					Name:   new("name"),
 					Number: proto.Int32(1),
 					Label:  descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
 					Type:   descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),

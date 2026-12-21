@@ -420,20 +420,21 @@ func renderDecodeField(w *codeWriter, f decodeFieldModel, cyclic bool) {
 		w.p("return false")
 		w.p("}")
 		w.p("b = b[m:]")
-		if f.Repeated {
+		switch {
+		case f.Repeated:
 			w.p("var elem %s", f.SubStruct)
 			w.p("if !%s {", subCall("raw", "&elem"))
 			w.p("return false")
 			w.p("}")
 			w.p("dst.%s = append(dst.%s, elem)", f.FieldName, f.FieldName)
-		} else if f.Recursive {
+		case f.Recursive:
 			w.p("if dst.%s == nil {", f.FieldName)
 			w.p("dst.%s = new(%s)", f.FieldName, f.SubStruct)
 			w.p("}")
 			w.p("if !%s {", subCall("raw", "dst."+f.FieldName))
 			w.p("return false")
 			w.p("}")
-		} else {
+		default:
 			w.p("if !%s {", subCall("raw", "&dst."+f.FieldName))
 			w.p("return false")
 			w.p("}")
@@ -448,9 +449,9 @@ func renderDecodeField(w *codeWriter, f decodeFieldModel, cyclic bool) {
 		w.p("return false")
 		w.p("}")
 		if f.Repeated {
-			w.p("dst.%s = append(dst.%s, %s)", f.FieldName, f.FieldName, f.Spec.assignExpr("v"))
+			w.p("dst.%s = append(dst.%s, %s)", f.FieldName, f.FieldName, f.Spec.assignExpr())
 		} else {
-			w.p("dst.%s = %s", f.FieldName, f.Spec.assignExpr("v"))
+			w.p("dst.%s = %s", f.FieldName, f.Spec.assignExpr())
 		}
 		w.p("b = b[m:]")
 		w.p("continue")
@@ -463,11 +464,12 @@ func renderDecodeField(w *codeWriter, f decodeFieldModel, cyclic bool) {
 			w.p("return false")
 			w.p("}")
 			w.p("b = b[m:]")
-			if f.Spec.WireNum == protowire.Fixed32Type {
+			switch f.Spec.WireNum {
+			case protowire.Fixed32Type:
 				w.p("if len(dst.%s) == 0 && len(raw) >= 4 {", f.FieldName)
 				w.p("dst.%s = make(%s, 0, len(raw)/4)", f.FieldName, f.GoType)
 				w.p("}")
-			} else if f.Spec.WireNum == protowire.Fixed64Type {
+			case protowire.Fixed64Type:
 				w.p("if len(dst.%s) == 0 && len(raw) >= 8 {", f.FieldName)
 				w.p("dst.%s = make(%s, 0, len(raw)/8)", f.FieldName, f.GoType)
 				w.p("}")
@@ -477,7 +479,7 @@ func renderDecodeField(w *codeWriter, f decodeFieldModel, cyclic bool) {
 			w.p("if pm < 0 {")
 			w.p("return false")
 			w.p("}")
-			w.p("dst.%s = append(dst.%s, %s)", f.FieldName, f.FieldName, f.Spec.assignExpr("v"))
+			w.p("dst.%s = append(dst.%s, %s)", f.FieldName, f.FieldName, f.Spec.assignExpr())
 			w.p("raw = raw[pm:]")
 			w.p("}")
 			w.p("continue")
@@ -510,7 +512,7 @@ func renderDecodeField(w *codeWriter, f decodeFieldModel, cyclic bool) {
 		w.p("if em < 0 {")
 		w.p("return false")
 		w.p("}")
-		w.p("mk = %s", f.KeySpec.assignExpr("v"))
+		w.p("mk = %s", f.KeySpec.assignExpr())
 		w.p("raw = raw[em:]")
 		w.p("continue")
 		w.p("}")
@@ -533,7 +535,7 @@ func renderDecodeField(w *codeWriter, f decodeFieldModel, cyclic bool) {
 			w.p("if em < 0 {")
 			w.p("return false")
 			w.p("}")
-			w.p("mv = %s", f.Spec.assignExpr("v"))
+			w.p("mv = %s", f.Spec.assignExpr())
 			w.p("raw = raw[em:]")
 			w.p("continue")
 			w.p("}")

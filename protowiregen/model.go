@@ -212,27 +212,27 @@ func (s kindSpec) consumeCall(buf string) string {
 	}
 }
 
-func (s kindSpec) assignExpr(v string) string {
+func (s kindSpec) assignExpr() string {
 	switch s.Kind {
 	case protoreflect.BoolKind:
-		return "protowire.DecodeBool(" + v + ")"
+		return "protowire.DecodeBool(v)"
 	case protoreflect.Int32Kind, protoreflect.Sfixed32Kind, protoreflect.EnumKind:
-		return "int32(" + v + ")"
+		return "int32(v)"
 	case protoreflect.Int64Kind, protoreflect.Sfixed64Kind:
-		return "int64(" + v + ")"
+		return "int64(v)"
 	case protoreflect.Uint32Kind:
-		return "uint32(" + v + ")"
+		return "uint32(v)"
 	case protoreflect.Sint32Kind:
-		return "int32(protowire.DecodeZigZag(" + v + " & 0xffffffff))"
+		return "int32(protowire.DecodeZigZag(v & 0xffffffff))"
 	case protoreflect.Sint64Kind:
-		return "protowire.DecodeZigZag(" + v + ")"
+		return "protowire.DecodeZigZag(v)"
 	case protoreflect.FloatKind:
-		return "math.Float32frombits(" + v + ")"
+		return "math.Float32frombits(v)"
 	case protoreflect.DoubleKind:
-		return "math.Float64frombits(" + v + ")"
+		return "math.Float64frombits(v)"
 	case protoreflect.BytesKind:
-		return "append([]byte(nil), " + v + "...)"
+		return "append([]byte(nil), v...)"
 	default:
-		return v
+		return "v"
 	}
 }
