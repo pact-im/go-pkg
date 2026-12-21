@@ -13,6 +13,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"go.pact.im/x/atomicfile"
 )
 
 const (
@@ -48,8 +50,8 @@ func DirPrefix(dir string) string {
 	return ""
 }
 
-// WriteRootFile safely writes data to slashPath within root, creating parent
-// directories as needed and preventing path traversal outside root.
+// WriteRootFile atomically writes data to slashPath within root, creating
+// parent directories as needed and preventing path traversal outside root.
 func WriteRootFile(root *os.Root, slashPath string, data []byte) error {
 	rel := CleanRelPath(slashPath)
 	if dir := path.Dir(rel); dir != "." {
@@ -57,7 +59,7 @@ func WriteRootFile(root *os.Root, slashPath string, data []byte) error {
 			return err
 		}
 	}
-	return root.WriteFile(rel, data, FilePerm)
+	return atomicfile.InRoot(root).WriteFile(rel, data, FilePerm)
 }
 
 // ExtractTar extracts regular files from a tar stream into destDir using
