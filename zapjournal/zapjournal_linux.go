@@ -3,6 +3,7 @@
 package zapjournal
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -109,15 +110,15 @@ func (c *journalCore) Sync() error {
 // isSocketSpaceError checks whether the error is signaling an "overlarge
 // message" condition.
 func isSocketSpaceError(err error) bool {
-	opErr, ok := err.(*net.OpError)
+	opErr, ok := errors.AsType[*net.OpError](err)
 	if !ok || opErr == nil {
 		return false
 	}
 
-	sysErr, ok := opErr.Err.(*os.SyscallError)
+	sysErr, ok := errors.AsType[*os.SyscallError](opErr.Err)
 	if !ok || sysErr == nil {
 		return false
 	}
 
-	return sysErr.Err == unix.EMSGSIZE || sysErr.Err == unix.ENOBUFS
+	return errors.Is(sysErr.Err, unix.EMSGSIZE) || errors.Is(sysErr.Err, unix.ENOBUFS)
 }

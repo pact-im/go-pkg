@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -12,7 +13,7 @@ import (
 
 const journalctlTimeout = time.Second
 
-func lastJournalMessage(pid int, message string) (*fastjson.Object, error) {
+func lastJournalMessage(ctx context.Context, pid int, message string) (*fastjson.Object, error) {
 	r, w, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -28,7 +29,7 @@ func lastJournalMessage(pid int, message string) (*fastjson.Object, error) {
 	// Journal adds entries asynchronously from the sending process. We
 	// assume that there is at most one entry with the given message per
 	// process and follow the log until the first entry.
-	c := exec.Command("journalctl",
+	c := exec.CommandContext(ctx, "journalctl",
 		"-a", "-f",
 		"-o", "json",
 		"-n", "1",

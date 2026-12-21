@@ -60,7 +60,7 @@ func TestCore(t *testing.T) {
 		huge := make([]byte, wmem)
 		log.Info(t.Name(), zap.Binary("huge", huge))
 
-		v, err := lastJournalMessage(pid, t.Name())
+		v, err := lastJournalMessage(t.Context(), pid, t.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -107,7 +107,7 @@ func TestCore(t *testing.T) {
 			zap.Error(errors.New("something bad")),
 		)
 
-		v, err := lastJournalMessage(pid, t.Name())
+		v, err := lastJournalMessage(t.Context(), pid, t.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,6 +163,7 @@ func TestCore(t *testing.T) {
 }
 
 func expectString(t *testing.T, k string, v *fastjson.Value, expected string) {
+	t.Helper()
 	s, err := v.StringBytes()
 	if err != nil {
 		t.Fatalf("%s: %v", k, err)
@@ -174,6 +175,7 @@ func expectString(t *testing.T, k string, v *fastjson.Value, expected string) {
 }
 
 func expectBytes(t *testing.T, k string, v *fastjson.Value, expected []byte) {
+	t.Helper()
 	xs, err := v.Array()
 	if err != nil {
 		t.Fatalf("%s: %v", k, err)

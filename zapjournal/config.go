@@ -5,7 +5,7 @@ import (
 )
 
 // defaultPrefix is the default variable name prefix. It is also used if the
-// variable name starts with with underscore or is empty in appendVarName.
+// variable name starts with underscore or is empty in appendVarName.
 const defaultPrefix = "X"
 
 // socketPath is the default socket path.
