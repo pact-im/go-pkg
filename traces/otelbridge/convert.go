@@ -9,16 +9,20 @@ import (
 	"go.pact.im/x/traces"
 )
 
-func parentFromContext(ctx context.Context) traces.SpanRef {
-	if ref := traces.FromContext(ctx); ref.IsValid() {
-		return ref
-	}
+func otelParentFromContext(ctx context.Context) traces.SpanRef {
 	if sc := oteltrace.SpanContextFromContext(ctx); sc.IsValid() {
-		return traces.SpanRef{
+		ref := traces.SpanRef{
 			TraceID: traces.TraceID(sc.TraceID()),
 			SpanID:  traces.SpanID(sc.SpanID()),
 			Sampled: sc.IsSampled(),
+			Remote:  sc.IsRemote(),
 		}
+		if raw := sc.TraceState().String(); raw != "" {
+			if ts, err := traces.ParseTraceState(raw); err == nil {
+				ref.TraceState = ts
+			}
+		}
+		return ref
 	}
 	return traces.SpanRef{}
 }
@@ -40,20 +44,21 @@ func convertSpanKind(k oteltrace.SpanKind) traces.SpanKind {
 	}
 }
 
-func convertAttrs(kvs []attribute.KeyValue) []traces.Attr {
-	if len(kvs) == 0 {
-		return nil
+func appendConvertedAttrs(dst []traces.Attr, kvs []attribute.KeyValue) []traces.Attr {
+	for _, kv := range kvs {
+		if !kv.Valid() {
+			continue
+		}
+		dst = append(dst, convertAttr(kv))
 	}
-	attrs := make([]traces.Attr, len(kvs))
-	for i, kv := range kvs {
-		attrs[i] = convertAttr(kv)
-	}
-	return attrs
+	return dst
 }
 
 func convertAttr(kv attribute.KeyValue) traces.Attr {
 	key := string(kv.Key)
 	switch kv.Value.Type() {
+	case attribute.EMPTY:
+		return traces.Attr{Key: key}
 	case attribute.BOOL:
 		return traces.Bool(key, kv.Value.AsBool())
 	case attribute.INT64:
@@ -62,30 +67,70 @@ func convertAttr(kv attribute.KeyValue) traces.Attr {
 		return traces.Float64(key, kv.Value.AsFloat64())
 	case attribute.STRING:
 		return traces.String(key, kv.Value.AsString())
-	case attribute.BOOLSLICE:
-		vs := kv.Value.AsBoolSlice()
-		return traces.Array(key, func(elem traces.ValueEncoder) {
-			for _, v := range vs {
-				elem.Bool(v)
-			}
-		})
-	case attribute.INT64SLICE:
-		vs := kv.Value.AsInt64Slice()
-		return traces.Array(key, func(elem traces.ValueEncoder) {
-			for _, v := range vs {
-				elem.Int64(v)
-			}
-		})
-	case attribute.FLOAT64SLICE:
-		vs := kv.Value.AsFloat64Slice()
-		return traces.Array(key, func(elem traces.ValueEncoder) {
-			for _, v := range vs {
-				elem.Float64(v)
-			}
-		})
+	case attribute.BYTESLICE:
+		return traces.Bytes(key, kv.Value.AsByteSlice())
 	case attribute.STRINGSLICE:
 		return traces.Strings(key, kv.Value.AsStringSlice()...)
 	default:
-		return traces.String(key, kv.Value.String())
+		return traces.Marshal(key, otelValueMarshaler(kv.Value))
+	}
+}
+
+type otelValueMarshaler attribute.Value
+
+func (v otelValueMarshaler) MarshalTrace(e traces.ValueEncoder) {
+	encodeValue(e, attribute.Value(v))
+}
+
+func encodeSliceElements(elem traces.ValueEncoder, v attribute.Value) {
+	switch v.Type() {
+	case attribute.BOOLSLICE:
+		for _, x := range v.AsBoolSlice() {
+			elem.Bool(x)
+		}
+	case attribute.INT64SLICE:
+		for _, x := range v.AsInt64Slice() {
+			elem.Int64(x)
+		}
+	case attribute.FLOAT64SLICE:
+		for _, x := range v.AsFloat64Slice() {
+			elem.Float64(x)
+		}
+	case attribute.STRINGSLICE:
+		for _, x := range v.AsStringSlice() {
+			elem.String(x)
+		}
+	case attribute.SLICE:
+		for _, x := range v.AsSlice() {
+			encodeValue(elem, x)
+		}
+	}
+}
+
+func encodeValue(e traces.ValueEncoder, v attribute.Value) {
+	switch v.Type() {
+	case attribute.EMPTY:
+		return
+	case attribute.BOOL:
+		e.Bool(v.AsBool())
+	case attribute.INT64:
+		e.Int64(v.AsInt64())
+	case attribute.FLOAT64:
+		e.Float64(v.AsFloat64())
+	case attribute.STRING:
+		e.String(v.AsString())
+	case attribute.BYTESLICE:
+		e.Bytes(v.AsByteSlice())
+	case attribute.BOOLSLICE, attribute.INT64SLICE, attribute.FLOAT64SLICE,
+		attribute.STRINGSLICE, attribute.SLICE:
+		e.Array(func(elem traces.ValueEncoder) {
+			encodeSliceElements(elem, v)
+		})
+	case attribute.MAP:
+		e.Map(func(m traces.MapEncoder) {
+			for _, kv := range v.AsMap() {
+				m.Attr(convertAttr(kv))
+			}
+		})
 	}
 }
