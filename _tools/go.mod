@@ -4,9 +4,12 @@ go 1.27.0
 
 tool (
 	4d63.com/vangen
+	go.pact.im/x/_tools/httpsnoopgen
 	go.uber.org/mock/mockgen
 	go101.org/golds
 )
+
+require go.pact.im/x/httpsnoop v0.0.0
 
 require (
 	4d63.com/vangen v1.4.1 // indirect
