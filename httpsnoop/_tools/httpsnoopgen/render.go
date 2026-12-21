@@ -21,7 +21,7 @@ func (w *codeWriter) nl() {
 }
 
 func generate(pkg string) ([]byte, error) {
-	if !token.IsIdentifier(pkg) || token.IsKeyword(pkg) || pkg == "_" {
+	if !token.IsIdentifier(pkg) || pkg == "_" {
 		return nil, fmt.Errorf("invalid Go package name %q", pkg)
 	}
 
@@ -85,6 +85,7 @@ func renderComboType(w *codeWriter, combo int) {
 			continue
 		}
 		for _, m := range iface.Methods {
+			w.nl()
 			if m.Results != "" {
 				w.p("func (w %s) %s(%s) %s { return w.%s(%s) }", name, m.Name, m.Params, m.Results, m.Delegate, m.CallArgs)
 			} else {

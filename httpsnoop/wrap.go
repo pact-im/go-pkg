@@ -1064,6 +1064,7 @@ type rwPushWriteStr struct{ *rwCore }
 func (w rwPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFullDuplex struct{ *rwCore }
@@ -1072,12 +1073,14 @@ func (w rwFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+func (w rwFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFullDuplexPush struct{ *rwCore }
 
 func (w rwFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1085,14 +1088,17 @@ func (w rwFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 type rwFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFullDuplexPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwDeadline struct{ *rwCore }
 
-func (w rwDeadline) SetReadDeadline(deadline time.Time) error  { return w.setReadDeadline(deadline) }
+func (w rwDeadline) SetReadDeadline(deadline time.Time) error { return w.setReadDeadline(deadline) }
+
 func (w rwDeadline) SetWriteDeadline(deadline time.Time) error { return w.setWriteDeadline(deadline) }
 
 type rwDeadlineWriteStr struct{ *rwCore }
@@ -1100,17 +1106,21 @@ type rwDeadlineWriteStr struct{ *rwCore }
 func (w rwDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwDeadlinePush struct{ *rwCore }
 
 func (w rwDeadlinePush) SetReadDeadline(deadline time.Time) error { return w.setReadDeadline(deadline) }
+
 func (w rwDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1120,12 +1130,15 @@ type rwDeadlinePushWriteStr struct{ *rwCore }
 func (w rwDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwDeadlinePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwDeadlineFullDuplex struct{ *rwCore }
@@ -1133,9 +1146,11 @@ type rwDeadlineFullDuplex struct{ *rwCore }
 func (w rwDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwDeadlineFullDuplexWriteStr struct{ *rwCore }
@@ -1143,10 +1158,13 @@ type rwDeadlineFullDuplexWriteStr struct{ *rwCore }
 func (w rwDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
-func (w rwDeadlineFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+
+func (w rwDeadlineFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwDeadlineFullDuplexPush struct{ *rwCore }
@@ -1154,10 +1172,13 @@ type rwDeadlineFullDuplexPush struct{ *rwCore }
 func (w rwDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1167,13 +1188,17 @@ type rwDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwReadFrom struct{ *rwCore }
@@ -1183,11 +1208,13 @@ func (w rwReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(s
 type rwReadFromWriteStr struct{ *rwCore }
 
 func (w rwReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwReadFromWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwReadFromPush struct{ *rwCore }
 
 func (w rwReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1195,26 +1222,33 @@ func (w rwReadFromPush) Push(target string, opts *http.PushOptions) error {
 type rwReadFromPushWriteStr struct{ *rwCore }
 
 func (w rwReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwReadFromPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwReadFromFullDuplex struct{ *rwCore }
 
 func (w rwReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwReadFromFullDuplex) EnableFullDuplex() error               { return w.enableFullDuplex() }
+
+func (w rwReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwReadFromFullDuplexWriteStr) EnableFullDuplex() error               { return w.enableFullDuplex() }
-func (w rwReadFromFullDuplexWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwReadFromFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
+func (w rwReadFromFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwReadFromFullDuplexPush struct{ *rwCore }
 
 func (w rwReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwReadFromFullDuplexPush) EnableFullDuplex() error               { return w.enableFullDuplex() }
+
+func (w rwReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1224,18 +1258,23 @@ type rwReadFromFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwReadFromFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwReadFromDeadline struct{ *rwCore }
 
 func (w rwReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -1243,23 +1282,29 @@ func (w rwReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwReadFromDeadlinePush struct{ *rwCore }
 
 func (w rwReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1269,26 +1314,33 @@ type rwReadFromDeadlinePushWriteStr struct{ *rwCore }
 func (w rwReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
@@ -1296,13 +1348,17 @@ type rwReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 func (w rwReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1312,13 +1368,17 @@ type rwReadFromDeadlineFullDuplexPush struct{ *rwCore }
 func (w rwReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1328,18 +1388,23 @@ type rwReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1351,36 +1416,45 @@ func (w rwHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijac
 type rwHijackWriteStr struct{ *rwCore }
 
 func (w rwHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackWriteStr) WriteString(s string) (int, error)            { return w.writeString(s) }
+
+func (w rwHijackWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackPush struct{ *rwCore }
 
-func (w rwHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error)     { return w.hijack() }
+func (w rwHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwHijackPush) Push(target string, opts *http.PushOptions) error { return w.push(target, opts) }
 
 type rwHijackPushWriteStr struct{ *rwCore }
 
 func (w rwHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackFullDuplex struct{ *rwCore }
 
 func (w rwHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackFullDuplex) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwHijackFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackFullDuplexWriteStr) EnableFullDuplex() error                      { return w.enableFullDuplex() }
-func (w rwHijackFullDuplexWriteStr) WriteString(s string) (int, error)            { return w.writeString(s) }
+
+func (w rwHijackFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
+func (w rwHijackFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackFullDuplexPush struct{ *rwCore }
 
 func (w rwHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackFullDuplexPush) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwHijackFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1390,18 +1464,23 @@ type rwHijackFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackDeadline struct{ *rwCore }
 
 func (w rwHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -1409,23 +1488,29 @@ func (w rwHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwHijackDeadlineWriteStr struct{ *rwCore }
 
 func (w rwHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackDeadlinePush struct{ *rwCore }
 
 func (w rwHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1435,26 +1520,33 @@ type rwHijackDeadlinePushWriteStr struct{ *rwCore }
 func (w rwHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackDeadlinePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
@@ -1462,13 +1554,17 @@ type rwHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 func (w rwHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1478,13 +1574,17 @@ type rwHijackDeadlineFullDuplexPush struct{ *rwCore }
 func (w rwHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1494,16 +1594,21 @@ type rwHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1511,18 +1616,23 @@ func (w rwHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, erro
 type rwHijackReadFrom struct{ *rwCore }
 
 func (w rwHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackReadFrom) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwHijackReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwHijackReadFromWriteStr struct{ *rwCore }
 
 func (w rwHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
-func (w rwHijackReadFromWriteStr) WriteString(s string) (int, error)            { return w.writeString(s) }
+
+func (w rwHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
+func (w rwHijackReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackReadFromPush struct{ *rwCore }
 
 func (w rwHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackReadFromPush) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1532,27 +1642,35 @@ type rwHijackReadFromPushWriteStr struct{ *rwCore }
 func (w rwHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackReadFromPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackReadFromFullDuplex struct{ *rwCore }
 
 func (w rwHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
-func (w rwHijackReadFromFullDuplex) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
+func (w rwHijackReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1562,10 +1680,13 @@ type rwHijackReadFromFullDuplexPush struct{ *rwCore }
 func (w rwHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1575,13 +1696,17 @@ type rwHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1589,10 +1714,13 @@ func (w rwHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, erro
 type rwHijackReadFromDeadline struct{ *rwCore }
 
 func (w rwHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -1602,15 +1730,19 @@ type rwHijackReadFromDeadlineWriteStr struct{ *rwCore }
 func (w rwHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwHijackReadFromDeadlinePush struct{ *rwCore }
@@ -1618,13 +1750,17 @@ type rwHijackReadFromDeadlinePush struct{ *rwCore }
 func (w rwHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1634,18 +1770,23 @@ type rwHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 func (w rwHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1655,15 +1796,19 @@ type rwHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 func (w rwHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
@@ -1671,18 +1816,23 @@ type rwHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 func (w rwHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1692,16 +1842,21 @@ type rwHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 func (w rwHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1711,21 +1866,27 @@ type rwHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1736,37 +1897,46 @@ func (w rwClose) CloseNotify() <-chan bool { return w.closeNotify() }
 
 type rwCloseWriteStr struct{ *rwCore }
 
-func (w rwCloseWriteStr) CloseNotify() <-chan bool          { return w.closeNotify() }
+func (w rwCloseWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwClosePush struct{ *rwCore }
 
-func (w rwClosePush) CloseNotify() <-chan bool                         { return w.closeNotify() }
+func (w rwClosePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwClosePush) Push(target string, opts *http.PushOptions) error { return w.push(target, opts) }
 
 type rwClosePushWriteStr struct{ *rwCore }
 
 func (w rwClosePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwClosePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwClosePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseFullDuplex struct{ *rwCore }
 
 func (w rwCloseFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwCloseFullDuplex) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwCloseFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwCloseFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwCloseFullDuplexWriteStr) CloseNotify() <-chan bool          { return w.closeNotify() }
-func (w rwCloseFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+func (w rwCloseFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
+func (w rwCloseFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseFullDuplexPush struct{ *rwCore }
 
 func (w rwCloseFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwCloseFullDuplexPush) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwCloseFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1774,18 +1944,23 @@ func (w rwCloseFullDuplexPush) Push(target string, opts *http.PushOptions) error
 type rwCloseFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwCloseFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwCloseFullDuplexPushWriteStr) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwCloseFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseFullDuplexPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseDeadline struct{ *rwCore }
 
 func (w rwCloseDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -1793,23 +1968,29 @@ func (w rwCloseDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwCloseDeadlineWriteStr struct{ *rwCore }
 
 func (w rwCloseDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseDeadlinePush struct{ *rwCore }
 
 func (w rwCloseDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1817,38 +1998,49 @@ func (w rwCloseDeadlinePush) Push(target string, opts *http.PushOptions) error {
 type rwCloseDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwCloseDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseDeadlinePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwCloseDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwCloseDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwCloseDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -1856,13 +2048,17 @@ func (w rwCloseDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 type rwCloseDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwCloseDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1870,70 +2066,91 @@ func (w rwCloseDeadlineFullDuplexPush) Push(target string, opts *http.PushOption
 type rwCloseDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwCloseDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwCloseReadFrom struct{ *rwCore }
 
-func (w rwCloseReadFrom) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwCloseReadFromWriteStr struct{ *rwCore }
 
-func (w rwCloseReadFromWriteStr) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwCloseReadFromWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwCloseReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseReadFromPush struct{ *rwCore }
 
-func (w rwCloseReadFromPush) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwCloseReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwCloseReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwCloseReadFromPushWriteStr) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFromPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwCloseReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseReadFromPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseReadFromFullDuplex struct{ *rwCore }
 
-func (w rwCloseReadFromFullDuplex) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFromFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwCloseReadFromFullDuplex) EnableFullDuplex() error               { return w.enableFullDuplex() }
+
+func (w rwCloseReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwCloseReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwCloseReadFromFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwCloseReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwCloseReadFromFullDuplexPush) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFromFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwCloseReadFromFullDuplexPush) EnableFullDuplex() error               { return w.enableFullDuplex() }
+
+func (w rwCloseReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1941,24 +2158,31 @@ func (w rwCloseReadFromFullDuplexPush) Push(target string, opts *http.PushOption
 type rwCloseReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwCloseReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwCloseReadFromDeadline struct{ *rwCore }
 
-func (w rwCloseReadFromDeadline) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwCloseReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -1966,27 +2190,35 @@ func (w rwCloseReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwCloseReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwCloseReadFromDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwCloseReadFromDeadlinePush) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwCloseReadFromDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwCloseReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -1994,18 +2226,23 @@ func (w rwCloseReadFromDeadlinePush) Push(target string, opts *http.PushOptions)
 type rwCloseReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwCloseReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2013,32 +2250,41 @@ func (w rwCloseReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) 
 type rwCloseReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwCloseReadFromDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwCloseReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwCloseReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2046,16 +2292,21 @@ func (w rwCloseReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, e
 type rwCloseReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwCloseReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2065,73 +2316,95 @@ type rwCloseReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwCloseReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwCloseHijack struct{ *rwCore }
 
-func (w rwCloseHijack) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijack) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
 
 type rwCloseHijackWriteStr struct{ *rwCore }
 
-func (w rwCloseHijackWriteStr) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwCloseHijackWriteStr) WriteString(s string) (int, error)            { return w.writeString(s) }
+
+func (w rwCloseHijackWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseHijackPush struct{ *rwCore }
 
-func (w rwCloseHijackPush) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwCloseHijackPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwCloseHijackPushWriteStr struct{ *rwCore }
 
-func (w rwCloseHijackPushWriteStr) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwCloseHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseHijackFullDuplex struct{ *rwCore }
 
-func (w rwCloseHijackFullDuplex) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwCloseHijackFullDuplex) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwCloseHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwCloseHijackFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
-func (w rwCloseHijackFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+
+func (w rwCloseHijackFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseHijackFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseHijackFullDuplexPush struct{ *rwCore }
 
-func (w rwCloseHijackFullDuplexPush) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwCloseHijackFullDuplexPush) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwCloseHijackFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2139,24 +2412,31 @@ func (w rwCloseHijackFullDuplexPush) Push(target string, opts *http.PushOptions)
 type rwCloseHijackFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwCloseHijackDeadline struct{ *rwCore }
 
-func (w rwCloseHijackDeadline) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwCloseHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -2164,27 +2444,35 @@ func (w rwCloseHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwCloseHijackDeadlineWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseHijackDeadlinePush struct{ *rwCore }
 
-func (w rwCloseHijackDeadlinePush) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwCloseHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2192,18 +2480,23 @@ func (w rwCloseHijackDeadlinePush) Push(target string, opts *http.PushOptions) e
 type rwCloseHijackDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2211,32 +2504,41 @@ func (w rwCloseHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 type rwCloseHijackDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwCloseHijackDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwCloseHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2244,16 +2546,21 @@ func (w rwCloseHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, err
 type rwCloseHijackDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwCloseHijackDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2263,45 +2570,59 @@ type rwCloseHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwCloseHijackDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwCloseHijackReadFrom struct{ *rwCore }
 
-func (w rwCloseHijackReadFrom) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwCloseHijackReadFrom) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwCloseHijackReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwCloseHijackReadFromWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwCloseHijackReadFromWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwCloseHijackReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwCloseHijackReadFromPush struct{ *rwCore }
 
-func (w rwCloseHijackReadFromPush) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwCloseHijackReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwCloseHijackReadFromPush) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwCloseHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwCloseHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2309,15 +2630,19 @@ func (w rwCloseHijackReadFromPush) Push(target string, opts *http.PushOptions) e
 type rwCloseHijackReadFromPushWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackReadFromPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2325,26 +2650,33 @@ func (w rwCloseHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 type rwCloseHijackReadFromFullDuplex struct{ *rwCore }
 
 func (w rwCloseHijackReadFromFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwCloseHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackReadFromFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2352,13 +2684,17 @@ func (w rwCloseHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, err
 type rwCloseHijackReadFromFullDuplexPush struct{ *rwCore }
 
 func (w rwCloseHijackReadFromFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwCloseHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2368,18 +2704,23 @@ type rwCloseHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwCloseHijackReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwCloseHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2387,13 +2728,17 @@ func (w rwCloseHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int,
 type rwCloseHijackReadFromDeadline struct{ *rwCore }
 
 func (w rwCloseHijackReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwCloseHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -2401,18 +2746,23 @@ func (w rwCloseHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) erro
 type rwCloseHijackReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackReadFromDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2420,18 +2770,23 @@ func (w rwCloseHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error
 type rwCloseHijackReadFromDeadlinePush struct{ *rwCore }
 
 func (w rwCloseHijackReadFromDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2439,21 +2794,27 @@ func (w rwCloseHijackReadFromDeadlinePush) Push(target string, opts *http.PushOp
 type rwCloseHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwCloseHijackReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2461,18 +2822,23 @@ func (w rwCloseHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, e
 type rwCloseHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwCloseHijackReadFromDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -2482,21 +2848,27 @@ type rwCloseHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 func (w rwCloseHijackReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2506,21 +2878,27 @@ type rwCloseHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 func (w rwCloseHijackReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2530,24 +2908,31 @@ type rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwCloseHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2558,12 +2943,14 @@ func (w rwFlushErr) FlushError() error { return w.flushError() }
 
 type rwFlushErrWriteStr struct{ *rwCore }
 
-func (w rwFlushErrWriteStr) FlushError() error                 { return w.flushError() }
+func (w rwFlushErrWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrPush struct{ *rwCore }
 
 func (w rwFlushErrPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2571,45 +2958,57 @@ func (w rwFlushErrPush) Push(target string, opts *http.PushOptions) error {
 type rwFlushErrPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrFullDuplex) FlushError() error       { return w.flushError() }
+func (w rwFlushErrFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushErrFullDuplexWriteStr) FlushError() error                 { return w.flushError() }
-func (w rwFlushErrFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+func (w rwFlushErrFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
+func (w rwFlushErrFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushErrFullDuplexPush) FlushError() error       { return w.flushError() }
+func (w rwFlushErrFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrFullDuplexPushWriteStr) FlushError() error       { return w.flushError() }
+func (w rwFlushErrFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrFullDuplexPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrDeadline struct{ *rwCore }
 
 func (w rwFlushErrDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -2617,23 +3016,29 @@ func (w rwFlushErrDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwFlushErrDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushErrDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrDeadlinePush struct{ *rwCore }
 
 func (w rwFlushErrDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2641,38 +3046,49 @@ func (w rwFlushErrDeadlinePush) Push(target string, opts *http.PushOptions) erro
 type rwFlushErrDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrDeadlinePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushErrDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2680,13 +3096,17 @@ func (w rwFlushErrDeadlineFullDuplexWriteStr) WriteString(s string) (int, error)
 type rwFlushErrDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2694,37 +3114,47 @@ func (w rwFlushErrDeadlineFullDuplexPush) Push(target string, opts *http.PushOpt
 type rwFlushErrDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrDeadlineFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrReadFrom struct{ *rwCore }
 
-func (w rwFlushErrReadFrom) FlushError() error                     { return w.flushError() }
+func (w rwFlushErrReadFrom) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushErrReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushErrReadFromWriteStr) FlushError() error                     { return w.flushError() }
+func (w rwFlushErrReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwFlushErrReadFromWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwFlushErrReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrReadFromPush struct{ *rwCore }
 
-func (w rwFlushErrReadFromPush) FlushError() error                     { return w.flushError() }
+func (w rwFlushErrReadFromPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushErrReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2732,27 +3162,35 @@ func (w rwFlushErrReadFromPush) Push(target string, opts *http.PushOptions) erro
 type rwFlushErrReadFromPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrReadFromPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrReadFromFullDuplex) FlushError() error                     { return w.flushError() }
+func (w rwFlushErrReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwFlushErrReadFromFullDuplex) EnableFullDuplex() error               { return w.enableFullDuplex() }
+
+func (w rwFlushErrReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrReadFromFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2760,10 +3198,13 @@ func (w rwFlushErrReadFromFullDuplexWriteStr) WriteString(s string) (int, error)
 type rwFlushErrReadFromFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2771,26 +3212,33 @@ func (w rwFlushErrReadFromFullDuplexPush) Push(target string, opts *http.PushOpt
 type rwFlushErrReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrReadFromFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushErrReadFromDeadline) FlushError() error                     { return w.flushError() }
+func (w rwFlushErrReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushErrReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -2798,15 +3246,19 @@ func (w rwFlushErrReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwFlushErrReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushErrReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2814,15 +3266,19 @@ func (w rwFlushErrReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 type rwFlushErrReadFromDeadlinePush struct{ *rwCore }
 
 func (w rwFlushErrReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2830,18 +3286,23 @@ func (w rwFlushErrReadFromDeadlinePush) Push(target string, opts *http.PushOptio
 type rwFlushErrReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrReadFromDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2849,32 +3310,41 @@ func (w rwFlushErrReadFromDeadlinePushWriteStr) WriteString(s string) (int, erro
 type rwFlushErrReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushErrReadFromDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrReadFromDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2882,18 +3352,23 @@ func (w rwFlushErrReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int
 type rwFlushErrReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrReadFromDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2901,40 +3376,51 @@ func (w rwFlushErrReadFromDeadlineFullDuplexPush) Push(target string, opts *http
 type rwFlushErrReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrReadFromDeadlineFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrHijack struct{ *rwCore }
 
-func (w rwFlushErrHijack) FlushError() error                            { return w.flushError() }
+func (w rwFlushErrHijack) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
 
 type rwFlushErrHijackWriteStr struct{ *rwCore }
 
-func (w rwFlushErrHijackWriteStr) FlushError() error                            { return w.flushError() }
+func (w rwFlushErrHijackWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushErrHijackWriteStr) WriteString(s string) (int, error)            { return w.writeString(s) }
+
+func (w rwFlushErrHijackWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrHijackPush struct{ *rwCore }
 
-func (w rwFlushErrHijackPush) FlushError() error                            { return w.flushError() }
+func (w rwFlushErrHijackPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushErrHijackPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2942,27 +3428,35 @@ func (w rwFlushErrHijackPush) Push(target string, opts *http.PushOptions) error 
 type rwFlushErrHijackPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrHijackFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrHijackFullDuplex) FlushError() error                            { return w.flushError() }
+func (w rwFlushErrHijackFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushErrHijackFullDuplex) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwFlushErrHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrHijackFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrHijackFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -2970,10 +3464,13 @@ func (w rwFlushErrHijackFullDuplexWriteStr) WriteString(s string) (int, error) {
 type rwFlushErrHijackFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrHijackFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -2981,24 +3478,31 @@ func (w rwFlushErrHijackFullDuplexPush) Push(target string, opts *http.PushOptio
 type rwFlushErrHijackFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrHijackDeadline struct{ *rwCore }
 
-func (w rwFlushErrHijackDeadline) FlushError() error                            { return w.flushError() }
+func (w rwFlushErrHijackDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushErrHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -3006,29 +3510,37 @@ func (w rwFlushErrHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwFlushErrHijackDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrHijackDeadlinePush struct{ *rwCore }
 
 func (w rwFlushErrHijackDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3036,18 +3548,23 @@ func (w rwFlushErrHijackDeadlinePush) Push(target string, opts *http.PushOptions
 type rwFlushErrHijackDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3055,32 +3572,41 @@ func (w rwFlushErrHijackDeadlinePushWriteStr) WriteString(s string) (int, error)
 type rwFlushErrHijackDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushErrHijackDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3088,16 +3614,21 @@ func (w rwFlushErrHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, 
 type rwFlushErrHijackDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrHijackDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3105,49 +3636,63 @@ func (w rwFlushErrHijackDeadlineFullDuplexPush) Push(target string, opts *http.P
 type rwFlushErrHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackDeadlineFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrHijackReadFrom struct{ *rwCore }
 
-func (w rwFlushErrHijackReadFrom) FlushError() error                            { return w.flushError() }
+func (w rwFlushErrHijackReadFrom) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushErrHijackReadFrom) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwFlushErrHijackReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushErrHijackReadFromWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrHijackReadFromPush struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushErrHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3155,15 +3700,19 @@ func (w rwFlushErrHijackReadFromPush) Push(target string, opts *http.PushOptions
 type rwFlushErrHijackReadFromPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3171,26 +3720,33 @@ func (w rwFlushErrHijackReadFromPushWriteStr) WriteString(s string) (int, error)
 type rwFlushErrHijackReadFromFullDuplex struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3198,13 +3754,17 @@ func (w rwFlushErrHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, 
 type rwFlushErrHijackReadFromFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3212,18 +3772,23 @@ func (w rwFlushErrHijackReadFromFullDuplexPush) Push(target string, opts *http.P
 type rwFlushErrHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3231,15 +3796,19 @@ func (w rwFlushErrHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (i
 type rwFlushErrHijackReadFromDeadline struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -3247,18 +3816,23 @@ func (w rwFlushErrHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) e
 type rwFlushErrHijackReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3266,18 +3840,23 @@ func (w rwFlushErrHijackReadFromDeadlineWriteStr) WriteString(s string) (int, er
 type rwFlushErrHijackReadFromDeadlinePush struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3285,21 +3864,27 @@ func (w rwFlushErrHijackReadFromDeadlinePush) Push(target string, opts *http.Pus
 type rwFlushErrHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3307,18 +3892,23 @@ func (w rwFlushErrHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int
 type rwFlushErrHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -3326,21 +3916,27 @@ func (w rwFlushErrHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 type rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3348,21 +3944,27 @@ func (w rwFlushErrHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string
 type rwFlushErrHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3372,186 +3974,243 @@ type rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrClose struct{ *rwCore }
 
-func (w rwFlushErrClose) FlushError() error        { return w.flushError() }
+func (w rwFlushErrClose) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrClose) CloseNotify() <-chan bool { return w.closeNotify() }
 
 type rwFlushErrCloseWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseWriteStr) FlushError() error                 { return w.flushError() }
-func (w rwFlushErrCloseWriteStr) CloseNotify() <-chan bool          { return w.closeNotify() }
+func (w rwFlushErrCloseWriteStr) FlushError() error { return w.flushError() }
+
+func (w rwFlushErrCloseWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrClosePush struct{ *rwCore }
 
-func (w rwFlushErrClosePush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrClosePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrClosePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrClosePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrClosePushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrClosePushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrClosePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrClosePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrClosePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrClosePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrCloseFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrCloseFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushErrCloseFullDuplex) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushErrCloseFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrCloseFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseFullDuplexWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushErrCloseFullDuplexWriteStr) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushErrCloseFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrCloseFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushErrCloseFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushErrCloseFullDuplexPush) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushErrCloseFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrCloseFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrCloseFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseFullDuplexPushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushErrCloseFullDuplexPushWriteStr) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushErrCloseFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrCloseFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseDeadline struct{ *rwCore }
 
-func (w rwFlushErrCloseDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushErrCloseDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseDeadlineWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrCloseDeadlinePush struct{ *rwCore }
 
-func (w rwFlushErrCloseDeadlinePush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrCloseDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseDeadlinePushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrCloseDeadlineFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrCloseDeadlineFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseDeadlineFullDuplexWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushErrCloseDeadlineFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3559,94 +4218,123 @@ func (w rwFlushErrCloseDeadlineFullDuplexPush) Push(target string, opts *http.Pu
 type rwFlushErrCloseDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseDeadlineFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseReadFrom struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFrom) FlushError() error                     { return w.flushError() }
-func (w rwFlushErrCloseReadFrom) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwFlushErrCloseReadFrom) FlushError() error { return w.flushError() }
+
+func (w rwFlushErrCloseReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushErrCloseReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrCloseReadFromPush struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromPush) FlushError() error                     { return w.flushError() }
-func (w rwFlushErrCloseReadFromPush) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwFlushErrCloseReadFromPush) FlushError() error { return w.flushError() }
+
+func (w rwFlushErrCloseReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushErrCloseReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrCloseReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromPushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrCloseReadFromFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromFullDuplexWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrCloseReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3654,66 +4342,85 @@ func (w rwFlushErrCloseReadFromFullDuplexPush) Push(target string, opts *http.Pu
 type rwFlushErrCloseReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseReadFromFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushErrCloseReadFromDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromDeadlineWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromDeadlinePush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3721,38 +4428,49 @@ func (w rwFlushErrCloseReadFromDeadlinePush) Push(target string, opts *http.Push
 type rwFlushErrCloseReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseReadFromDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseReadFromDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrCloseReadFromDeadlineFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseReadFromDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -3760,21 +4478,27 @@ func (w rwFlushErrCloseReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 type rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -3782,21 +4506,27 @@ func (w rwFlushErrCloseReadFromDeadlineFullDuplexWriteStr) WriteString(s string)
 type rwFlushErrCloseReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3806,97 +4536,127 @@ type rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijack struct{ *rwCore }
 
-func (w rwFlushErrCloseHijack) FlushError() error                            { return w.flushError() }
-func (w rwFlushErrCloseHijack) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushErrCloseHijack) FlushError() error { return w.flushError() }
+
+func (w rwFlushErrCloseHijack) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
 
 type rwFlushErrCloseHijackWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushErrCloseHijackPush struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackPush) FlushError() error                            { return w.flushError() }
-func (w rwFlushErrCloseHijackPush) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushErrCloseHijackPush) FlushError() error { return w.flushError() }
+
+func (w rwFlushErrCloseHijackPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushErrCloseHijackPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrCloseHijackPushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackPushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushErrCloseHijackFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackFullDuplexWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushErrCloseHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -3904,103 +4664,133 @@ func (w rwFlushErrCloseHijackFullDuplexPush) Push(target string, opts *http.Push
 type rwFlushErrCloseHijackFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackDeadline struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushErrCloseHijackDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackDeadlineWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackDeadlinePush struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackDeadlinePush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrCloseHijackDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackDeadlinePushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackDeadlineFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -4008,21 +4798,27 @@ func (w rwFlushErrCloseHijackDeadlineFullDuplex) EnableFullDuplex() error {
 type rwFlushErrCloseHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4030,21 +4826,27 @@ func (w rwFlushErrCloseHijackDeadlineFullDuplexWriteStr) WriteString(s string) (
 type rwFlushErrCloseHijackDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4054,92 +4856,119 @@ type rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackReadFrom struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackReadFrom) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackReadFrom) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushErrCloseHijackReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackReadFromWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackReadFromPush struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackReadFromPush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackReadFromPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushErrCloseHijackReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackReadFromPushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackReadFromFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -4147,18 +4976,23 @@ func (w rwFlushErrCloseHijackReadFromFullDuplex) EnableFullDuplex() error {
 type rwFlushErrCloseHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackReadFromFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4166,18 +5000,23 @@ func (w rwFlushErrCloseHijackReadFromFullDuplexWriteStr) WriteString(s string) (
 type rwFlushErrCloseHijackReadFromFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4187,38 +5026,49 @@ type rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 func (w rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackReadFromDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -4226,41 +5076,53 @@ func (w rwFlushErrCloseHijackReadFromDeadline) SetWriteDeadline(deadline time.Ti
 type rwFlushErrCloseHijackReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushErrCloseHijackReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushErrCloseHijackReadFromDeadlinePush) FlushError() error        { return w.flushError() }
+func (w rwFlushErrCloseHijackReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4268,24 +5130,31 @@ func (w rwFlushErrCloseHijackReadFromDeadlinePush) Push(target string, opts *htt
 type rwFlushErrCloseHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4293,21 +5162,27 @@ func (w rwFlushErrCloseHijackReadFromDeadlinePushWriteStr) WriteString(s string)
 type rwFlushErrCloseHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplex) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -4317,24 +5192,31 @@ type rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4344,24 +5226,31 @@ type rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4371,27 +5260,35 @@ type rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4402,56 +5299,70 @@ func (w rwFlush) Flush() { w.flush() }
 
 type rwFlushWriteStr struct{ *rwCore }
 
-func (w rwFlushWriteStr) Flush()                            { w.flush() }
+func (w rwFlushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushPush struct{ *rwCore }
 
-func (w rwFlushPush) Flush()                                           { w.flush() }
+func (w rwFlushPush) Flush() { w.flush() }
+
 func (w rwFlushPush) Push(target string, opts *http.PushOptions) error { return w.push(target, opts) }
 
 type rwFlushPushWriteStr struct{ *rwCore }
 
 func (w rwFlushPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFullDuplex struct{ *rwCore }
 
-func (w rwFlushFullDuplex) Flush()                  { w.flush() }
+func (w rwFlushFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFullDuplexWriteStr) Flush()                            { w.flush() }
-func (w rwFlushFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+func (w rwFlushFullDuplexWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFullDuplexPush) Flush()                  { w.flush() }
+func (w rwFlushFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFullDuplexPushWriteStr) Flush()                  { w.flush() }
+func (w rwFlushFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFullDuplexPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushDeadline struct{ *rwCore }
 
 func (w rwFlushDeadline) Flush() { w.flush() }
+
 func (w rwFlushDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -4459,23 +5370,29 @@ func (w rwFlushDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwFlushDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushDeadlinePush struct{ *rwCore }
 
 func (w rwFlushDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4483,38 +5400,49 @@ func (w rwFlushDeadlinePush) Push(target string, opts *http.PushOptions) error {
 type rwFlushDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushDeadlinePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4522,13 +5450,17 @@ func (w rwFlushDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 type rwFlushDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4536,70 +5468,91 @@ func (w rwFlushDeadlineFullDuplexPush) Push(target string, opts *http.PushOption
 type rwFlushDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushReadFrom struct{ *rwCore }
 
-func (w rwFlushReadFrom) Flush()                                { w.flush() }
+func (w rwFlushReadFrom) Flush() { w.flush() }
+
 func (w rwFlushReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushReadFromWriteStr) Flush()                                { w.flush() }
+func (w rwFlushReadFromWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwFlushReadFromWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwFlushReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushReadFromPush struct{ *rwCore }
 
-func (w rwFlushReadFromPush) Flush()                                { w.flush() }
+func (w rwFlushReadFromPush) Flush() { w.flush() }
+
 func (w rwFlushReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushReadFromPushWriteStr) Flush()                                { w.flush() }
+func (w rwFlushReadFromPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushReadFromPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushReadFromFullDuplex) Flush()                                { w.flush() }
+func (w rwFlushReadFromFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwFlushReadFromFullDuplex) EnableFullDuplex() error               { return w.enableFullDuplex() }
+
+func (w rwFlushReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushReadFromFullDuplexPush) Flush()                                { w.flush() }
+func (w rwFlushReadFromFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwFlushReadFromFullDuplexPush) EnableFullDuplex() error               { return w.enableFullDuplex() }
+
+func (w rwFlushReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4607,24 +5560,31 @@ func (w rwFlushReadFromFullDuplexPush) Push(target string, opts *http.PushOption
 type rwFlushReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushReadFromDeadline) Flush()                                { w.flush() }
+func (w rwFlushReadFromDeadline) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -4632,27 +5592,35 @@ func (w rwFlushReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwFlushReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushReadFromDeadlinePush) Flush()                                { w.flush() }
+func (w rwFlushReadFromDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4660,18 +5628,23 @@ func (w rwFlushReadFromDeadlinePush) Push(target string, opts *http.PushOptions)
 type rwFlushReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4679,32 +5652,41 @@ func (w rwFlushReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) 
 type rwFlushReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4712,16 +5694,21 @@ func (w rwFlushReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, e
 type rwFlushReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4729,73 +5716,95 @@ func (w rwFlushReadFromDeadlineFullDuplexPush) Push(target string, opts *http.Pu
 type rwFlushReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushHijack struct{ *rwCore }
 
-func (w rwFlushHijack) Flush()                                       { w.flush() }
+func (w rwFlushHijack) Flush() { w.flush() }
+
 func (w rwFlushHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
 
 type rwFlushHijackWriteStr struct{ *rwCore }
 
-func (w rwFlushHijackWriteStr) Flush()                                       { w.flush() }
+func (w rwFlushHijackWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushHijackWriteStr) WriteString(s string) (int, error)            { return w.writeString(s) }
+
+func (w rwFlushHijackWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushHijackPush struct{ *rwCore }
 
-func (w rwFlushHijackPush) Flush()                                       { w.flush() }
+func (w rwFlushHijackPush) Flush() { w.flush() }
+
 func (w rwFlushHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushHijackPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushHijackPushWriteStr struct{ *rwCore }
 
-func (w rwFlushHijackPushWriteStr) Flush()                                       { w.flush() }
+func (w rwFlushHijackPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushHijackFullDuplex struct{ *rwCore }
 
-func (w rwFlushHijackFullDuplex) Flush()                                       { w.flush() }
+func (w rwFlushHijackFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushHijackFullDuplex) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwFlushHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushHijackFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
-func (w rwFlushHijackFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+
+func (w rwFlushHijackFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushHijackFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushHijackFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushHijackFullDuplexPush) Flush()                                       { w.flush() }
+func (w rwFlushHijackFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushHijackFullDuplexPush) EnableFullDuplex() error                      { return w.enableFullDuplex() }
+
+func (w rwFlushHijackFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4803,24 +5812,31 @@ func (w rwFlushHijackFullDuplexPush) Push(target string, opts *http.PushOptions)
 type rwFlushHijackFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushHijackDeadline struct{ *rwCore }
 
-func (w rwFlushHijackDeadline) Flush()                                       { w.flush() }
+func (w rwFlushHijackDeadline) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -4828,27 +5844,35 @@ func (w rwFlushHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 type rwFlushHijackDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushHijackDeadlinePush struct{ *rwCore }
 
-func (w rwFlushHijackDeadlinePush) Flush()                                       { w.flush() }
+func (w rwFlushHijackDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4856,18 +5880,23 @@ func (w rwFlushHijackDeadlinePush) Push(target string, opts *http.PushOptions) e
 type rwFlushHijackDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4875,32 +5904,41 @@ func (w rwFlushHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 type rwFlushHijackDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushHijackDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4908,16 +5946,21 @@ func (w rwFlushHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, err
 type rwFlushHijackDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushHijackDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4925,45 +5968,59 @@ func (w rwFlushHijackDeadlineFullDuplexPush) Push(target string, opts *http.Push
 type rwFlushHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushHijackReadFrom struct{ *rwCore }
 
-func (w rwFlushHijackReadFrom) Flush()                                       { w.flush() }
+func (w rwFlushHijackReadFrom) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushHijackReadFrom) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwFlushHijackReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushHijackReadFromWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwFlushHijackReadFromWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwFlushHijackReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushHijackReadFromPush struct{ *rwCore }
 
-func (w rwFlushHijackReadFromPush) Flush()                                       { w.flush() }
+func (w rwFlushHijackReadFromPush) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushHijackReadFromPush) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwFlushHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -4971,15 +6028,19 @@ func (w rwFlushHijackReadFromPush) Push(target string, opts *http.PushOptions) e
 type rwFlushHijackReadFromPushWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -4987,26 +6048,33 @@ func (w rwFlushHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 type rwFlushHijackReadFromFullDuplex struct{ *rwCore }
 
 func (w rwFlushHijackReadFromFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -5014,13 +6082,17 @@ func (w rwFlushHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, err
 type rwFlushHijackReadFromFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushHijackReadFromFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -5028,18 +6100,23 @@ func (w rwFlushHijackReadFromFullDuplexPush) Push(target string, opts *http.Push
 type rwFlushHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -5047,13 +6124,17 @@ func (w rwFlushHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int,
 type rwFlushHijackReadFromDeadline struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadline) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
@@ -5061,18 +6142,23 @@ func (w rwFlushHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) erro
 type rwFlushHijackReadFromDeadlineWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -5080,18 +6166,23 @@ func (w rwFlushHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error
 type rwFlushHijackReadFromDeadlinePush struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -5099,21 +6190,27 @@ func (w rwFlushHijackReadFromDeadlinePush) Push(target string, opts *http.PushOp
 type rwFlushHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -5121,18 +6218,23 @@ func (w rwFlushHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, e
 type rwFlushHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -5140,21 +6242,27 @@ func (w rwFlushHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 type rwFlushHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -5162,21 +6270,27 @@ func (w rwFlushHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (
 type rwFlushHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -5184,407 +6298,535 @@ func (w rwFlushHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *h
 type rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushClose struct{ *rwCore }
 
-func (w rwFlushClose) Flush()                   { w.flush() }
+func (w rwFlushClose) Flush() { w.flush() }
+
 func (w rwFlushClose) CloseNotify() <-chan bool { return w.closeNotify() }
 
 type rwFlushCloseWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseWriteStr) Flush()                            { w.flush() }
-func (w rwFlushCloseWriteStr) CloseNotify() <-chan bool          { return w.closeNotify() }
+func (w rwFlushCloseWriteStr) Flush() { w.flush() }
+
+func (w rwFlushCloseWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushClosePush struct{ *rwCore }
 
-func (w rwFlushClosePush) Flush()                   { w.flush() }
+func (w rwFlushClosePush) Flush() { w.flush() }
+
 func (w rwFlushClosePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushClosePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushClosePushWriteStr struct{ *rwCore }
 
-func (w rwFlushClosePushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushClosePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushClosePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushClosePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushClosePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseFullDuplex struct{ *rwCore }
 
-func (w rwFlushCloseFullDuplex) Flush()                   { w.flush() }
+func (w rwFlushCloseFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushCloseFullDuplex) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushCloseFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushCloseFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseFullDuplexWriteStr) Flush()                            { w.flush() }
-func (w rwFlushCloseFullDuplexWriteStr) CloseNotify() <-chan bool          { return w.closeNotify() }
-func (w rwFlushCloseFullDuplexWriteStr) EnableFullDuplex() error           { return w.enableFullDuplex() }
+func (w rwFlushCloseFullDuplexWriteStr) Flush() { w.flush() }
+
+func (w rwFlushCloseFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
+func (w rwFlushCloseFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseFullDuplexWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushCloseFullDuplexPush) Flush()                   { w.flush() }
+func (w rwFlushCloseFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushCloseFullDuplexPush) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushCloseFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseFullDuplexPushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushCloseFullDuplexPushWriteStr) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushCloseFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseDeadline struct{ *rwCore }
 
-func (w rwFlushCloseDeadline) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadline) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushCloseDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseDeadlineWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseDeadlinePush struct{ *rwCore }
 
-func (w rwFlushCloseDeadlinePush) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseDeadlinePushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseDeadlinePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushCloseDeadlineFullDuplex) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushCloseDeadlineFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseDeadlineFullDuplexWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushCloseDeadlineFullDuplexPush) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseReadFrom struct{ *rwCore }
 
-func (w rwFlushCloseReadFrom) Flush()                                { w.flush() }
-func (w rwFlushCloseReadFrom) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwFlushCloseReadFrom) Flush() { w.flush() }
+
+func (w rwFlushCloseReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushCloseReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseReadFromWriteStr) Flush()                                { w.flush() }
-func (w rwFlushCloseReadFromWriteStr) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwFlushCloseReadFromWriteStr) Flush() { w.flush() }
+
+func (w rwFlushCloseReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
-func (w rwFlushCloseReadFromWriteStr) WriteString(s string) (int, error)     { return w.writeString(s) }
+
+func (w rwFlushCloseReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseReadFromPush struct{ *rwCore }
 
-func (w rwFlushCloseReadFromPush) Flush()                                { w.flush() }
-func (w rwFlushCloseReadFromPush) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwFlushCloseReadFromPush) Flush() { w.flush() }
+
+func (w rwFlushCloseReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushCloseReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseReadFromPushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseReadFromPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushCloseReadFromFullDuplex) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushCloseReadFromFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseReadFromFullDuplexWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushCloseReadFromFullDuplexPush) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseReadFromFullDuplexPushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushCloseReadFromDeadline) Flush()                                { w.flush() }
-func (w rwFlushCloseReadFromDeadline) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwFlushCloseReadFromDeadline) Flush() { w.flush() }
+
+func (w rwFlushCloseReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromDeadline) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushCloseReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushCloseReadFromDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseReadFromDeadlineWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushCloseReadFromDeadlinePush) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseReadFromDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseReadFromDeadlinePushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseReadFromDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushCloseReadFromDeadlineFullDuplex) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushCloseReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushCloseReadFromDeadlineFullDuplexPush) Flush()                   { w.flush() }
+func (w rwFlushCloseReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -5592,231 +6834,303 @@ func (w rwFlushCloseReadFromDeadlineFullDuplexPush) Push(target string, opts *ht
 type rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijack struct{ *rwCore }
 
-func (w rwFlushCloseHijack) Flush()                                       { w.flush() }
-func (w rwFlushCloseHijack) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushCloseHijack) Flush() { w.flush() }
+
+func (w rwFlushCloseHijack) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
 
 type rwFlushCloseHijackWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackWriteStr) Flush()                                       { w.flush() }
-func (w rwFlushCloseHijackWriteStr) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushCloseHijackWriteStr) Flush() { w.flush() }
+
+func (w rwFlushCloseHijackWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushCloseHijackWriteStr) WriteString(s string) (int, error)            { return w.writeString(s) }
+
+func (w rwFlushCloseHijackWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseHijackPush struct{ *rwCore }
 
-func (w rwFlushCloseHijackPush) Flush()                                       { w.flush() }
-func (w rwFlushCloseHijackPush) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushCloseHijackPush) Flush() { w.flush() }
+
+func (w rwFlushCloseHijackPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushCloseHijackPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseHijackPushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackPushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushCloseHijackFullDuplex struct{ *rwCore }
 
-func (w rwFlushCloseHijackFullDuplex) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushCloseHijackFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackFullDuplexWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseHijackFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushCloseHijackFullDuplexPush) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushCloseHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseHijackFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackFullDuplexPushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackDeadline struct{ *rwCore }
 
-func (w rwFlushCloseHijackDeadline) Flush()                                       { w.flush() }
-func (w rwFlushCloseHijackDeadline) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushCloseHijackDeadline) Flush() { w.flush() }
+
+func (w rwFlushCloseHijackDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushCloseHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushCloseHijackDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackDeadlineWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackDeadlinePush struct{ *rwCore }
 
-func (w rwFlushCloseHijackDeadlinePush) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseHijackDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackDeadlinePushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushCloseHijackDeadlineFullDuplex) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushCloseHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseHijackDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushCloseHijackDeadlineFullDuplexPush) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -5824,124 +7138,161 @@ func (w rwFlushCloseHijackDeadlineFullDuplexPush) Push(target string, opts *http
 type rwFlushCloseHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackReadFrom struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFrom) Flush()                                       { w.flush() }
-func (w rwFlushCloseHijackReadFrom) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushCloseHijackReadFrom) Flush() { w.flush() }
+
+func (w rwFlushCloseHijackReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
-func (w rwFlushCloseHijackReadFrom) ReadFrom(src io.Reader) (int64, error)        { return w.readFrom(src) }
+
+func (w rwFlushCloseHijackReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushCloseHijackReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackReadFromPush struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromPush) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromPush) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushCloseHijackReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromPushWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromFullDuplex) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushCloseHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseHijackReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromFullDuplexPush) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -5949,78 +7300,101 @@ func (w rwFlushCloseHijackReadFromFullDuplexPush) Push(target string, opts *http
 type rwFlushCloseHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseHijackReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromDeadline) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromDeadline) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushCloseHijackReadFromDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromDeadlineWriteStr) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushCloseHijackReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushCloseHijackReadFromDeadlinePush) Flush()                   { w.flush() }
+func (w rwFlushCloseHijackReadFromDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushCloseHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -6028,24 +7402,31 @@ func (w rwFlushCloseHijackReadFromDeadlinePush) Push(target string, opts *http.P
 type rwFlushCloseHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -6053,21 +7434,27 @@ func (w rwFlushCloseHijackReadFromDeadlinePushWriteStr) WriteString(s string) (i
 type rwFlushCloseHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -6075,24 +7462,31 @@ func (w rwFlushCloseHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 type rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -6100,24 +7494,31 @@ func (w rwFlushCloseHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s stri
 type rwFlushCloseHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -6125,424 +7526,553 @@ func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPush) Push(target string, op
 type rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushCloseHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErr struct{ *rwCore }
 
-func (w rwFlushFlushErr) Flush()            { w.flush() }
+func (w rwFlushFlushErr) Flush() { w.flush() }
+
 func (w rwFlushFlushErr) FlushError() error { return w.flushError() }
 
 type rwFlushFlushErrWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrWriteStr) Flush()                            { w.flush() }
-func (w rwFlushFlushErrWriteStr) FlushError() error                 { return w.flushError() }
+func (w rwFlushFlushErrWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFlushErrPush struct{ *rwCore }
 
-func (w rwFlushFlushErrPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrPushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFlushErrFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrFullDuplex) Flush()                  { w.flush() }
-func (w rwFlushFlushErrFullDuplex) FlushError() error       { return w.flushError() }
+func (w rwFlushFlushErrFullDuplex) Flush() { w.flush() }
+
+func (w rwFlushFlushErrFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrFullDuplexWriteStr) Flush()                  { w.flush() }
-func (w rwFlushFlushErrFullDuplexWriteStr) FlushError() error       { return w.flushError() }
+func (w rwFlushFlushErrFullDuplexWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrFullDuplexPush) Flush()                  { w.flush() }
-func (w rwFlushFlushErrFullDuplexPush) FlushError() error       { return w.flushError() }
+func (w rwFlushFlushErrFullDuplexPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrFullDuplexPushWriteStr) Flush()                  { w.flush() }
-func (w rwFlushFlushErrFullDuplexPushWriteStr) FlushError() error       { return w.flushError() }
+func (w rwFlushFlushErrFullDuplexPushWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrFullDuplexPushWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadline) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadline) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadlineWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFlushErrDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadlinePush) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadlinePushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadlineFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrDeadlineFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadlineFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadlineFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrReadFrom struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFrom) Flush()                                { w.flush() }
-func (w rwFlushFlushErrReadFrom) FlushError() error                     { return w.flushError() }
+func (w rwFlushFlushErrReadFrom) Flush() { w.flush() }
+
+func (w rwFlushFlushErrReadFrom) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushFlushErrReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFlushErrReadFromPush struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromPush) Flush()                                { w.flush() }
-func (w rwFlushFlushErrReadFromPush) FlushError() error                     { return w.flushError() }
+func (w rwFlushFlushErrReadFromPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrReadFromPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromPush) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
+
 func (w rwFlushFlushErrReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrReadFromFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromFullDuplexPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromDeadline) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromDeadline) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrReadFromDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromDeadlineWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromDeadlinePush) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrReadFromDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrReadFromDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromDeadlineFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
 
 type rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -6550,239 +8080,311 @@ func (w rwFlushFlushErrReadFromDeadlineFullDuplexPush) Push(target string, opts 
 type rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijack struct{ *rwCore }
 
-func (w rwFlushFlushErrHijack) Flush()                                       { w.flush() }
-func (w rwFlushFlushErrHijack) FlushError() error                            { return w.flushError() }
+func (w rwFlushFlushErrHijack) Flush() { w.flush() }
+
+func (w rwFlushFlushErrHijack) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
 
 type rwFlushFlushErrHijackWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFlushErrHijackPush struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackPush) Flush()                                       { w.flush() }
-func (w rwFlushFlushErrHijackPush) FlushError() error                            { return w.flushError() }
+func (w rwFlushFlushErrHijackPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrHijackPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
+
 func (w rwFlushFlushErrHijackPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrHijackPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrHijackFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrHijackFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackFullDuplexPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackDeadline) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackDeadline) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrHijackDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackDeadlineWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackDeadlinePush) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrHijackDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackDeadlinePushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackDeadlineFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
 
 type rwFlushFlushErrHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -6790,126 +8392,163 @@ func (w rwFlushFlushErrHijackDeadlineFullDuplexPush) Push(target string, opts *h
 type rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackReadFrom struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFrom) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFrom) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFrom) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushFlushErrHijackReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackReadFromPush struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrHijackReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
 
 type rwFlushFlushErrHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -6917,121 +8556,157 @@ func (w rwFlushFlushErrHijackReadFromFullDuplexPush) Push(target string, opts *h
 type rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromDeadline) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromDeadline) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrHijackReadFromDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromDeadlinePush) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -7039,24 +8714,31 @@ func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplex) EnableFullDuplex() erro
 type rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -7064,24 +8746,31 @@ func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s s
 type rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -7089,439 +8778,585 @@ func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPush) Push(target string,
 type rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrClose struct{ *rwCore }
 
-func (w rwFlushFlushErrClose) Flush()                   { w.flush() }
-func (w rwFlushFlushErrClose) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrClose) Flush() { w.flush() }
+
+func (w rwFlushFlushErrClose) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrClose) CloseNotify() <-chan bool { return w.closeNotify() }
 
 type rwFlushFlushErrCloseWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseWriteStr) Flush()                            { w.flush() }
-func (w rwFlushFlushErrCloseWriteStr) FlushError() error                 { return w.flushError() }
-func (w rwFlushFlushErrCloseWriteStr) CloseNotify() <-chan bool          { return w.closeNotify() }
+func (w rwFlushFlushErrCloseWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseWriteStr) FlushError() error { return w.flushError() }
+
+func (w rwFlushFlushErrCloseWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFlushErrClosePush struct{ *rwCore }
 
-func (w rwFlushFlushErrClosePush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrClosePush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrClosePush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrClosePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrClosePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrClosePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrClosePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrClosePushWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrClosePushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrClosePushWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrClosePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrClosePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrClosePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrClosePushWriteStr) WriteString(s string) (int, error) { return w.writeString(s) }
 
 type rwFlushFlushErrCloseFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseFullDuplex) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseFullDuplex) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushFlushErrCloseFullDuplex) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushFlushErrCloseFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrCloseFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseFullDuplexWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseFullDuplexWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseFullDuplexWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseFullDuplexWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushFlushErrCloseFullDuplexWriteStr) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushFlushErrCloseFullDuplexWriteStr) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrCloseFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseFullDuplexPush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseFullDuplexPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
-func (w rwFlushFlushErrCloseFullDuplexPush) EnableFullDuplex() error  { return w.enableFullDuplex() }
+
+func (w rwFlushFlushErrCloseFullDuplexPush) EnableFullDuplex() error { return w.enableFullDuplex() }
+
 func (w rwFlushFlushErrCloseFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadline) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseDeadline) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrCloseDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadlineWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseDeadlineWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseDeadlineWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadlinePush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseDeadlinePush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseDeadlinePush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadlinePushWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseDeadlinePushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseDeadlinePushWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadlinePushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadlineFullDuplex) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseDeadlineFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseDeadlineFullDuplex) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrCloseDeadlineFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFrom struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFrom) Flush()                                { w.flush() }
-func (w rwFlushFlushErrCloseReadFrom) FlushError() error                     { return w.flushError() }
-func (w rwFlushFlushErrCloseReadFrom) CloseNotify() <-chan bool              { return w.closeNotify() }
+func (w rwFlushFlushErrCloseReadFrom) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFrom) FlushError() error { return w.flushError() }
+
+func (w rwFlushFlushErrCloseReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFrom) ReadFrom(src io.Reader) (int64, error) { return w.readFrom(src) }
 
 type rwFlushFlushErrCloseReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseReadFromWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseReadFromWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFromPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromPush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseReadFromPush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseReadFromPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFromPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFromPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromPushWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseReadFromPushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseReadFromPushWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromFullDuplex) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseReadFromFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseReadFromFullDuplex) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrCloseReadFromFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromFullDuplexPush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseReadFromFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseReadFromFullDuplexPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromDeadline) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseReadFromDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseReadFromDeadline) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrCloseReadFromDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromDeadlinePush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseReadFromDeadlinePush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseReadFromDeadlinePush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseReadFromDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFromDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -7529,47 +9364,61 @@ func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplex) EnableFullDuplex() error
 type rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -7577,229 +9426,303 @@ func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPush) Push(target string, 
 type rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijack struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijack) Flush()                                       { w.flush() }
-func (w rwFlushFlushErrCloseHijack) FlushError() error                            { return w.flushError() }
-func (w rwFlushFlushErrCloseHijack) CloseNotify() <-chan bool                     { return w.closeNotify() }
+func (w rwFlushFlushErrCloseHijack) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijack) FlushError() error { return w.flushError() }
+
+func (w rwFlushFlushErrCloseHijack) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijack) Hijack() (net.Conn, *bufio.ReadWriter, error) { return w.hijack() }
 
 type rwFlushFlushErrCloseHijackWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackPush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackPush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseHijackPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackPushWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackPushWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackPushWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackPushWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackFullDuplex) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackFullDuplex) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackFullDuplex) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplex) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplex) EnableFullDuplex() error { return w.enableFullDuplex() }
 
 type rwFlushFlushErrCloseHijackFullDuplexWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackFullDuplexWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackFullDuplexPush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackFullDuplexPush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackFullDuplexPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseHijackFullDuplexPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackDeadline) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackDeadline) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrCloseHijackDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackDeadlinePush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackDeadlinePush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackDeadlinePush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseHijackDeadlinePushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackDeadlineFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -7807,47 +9730,61 @@ func (w rwFlushFlushErrCloseHijackDeadlineFullDuplex) EnableFullDuplex() error {
 type rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackDeadlineFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -7855,106 +9792,139 @@ func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPush) Push(target string, op
 type rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackReadFrom struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFrom) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackReadFrom) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackReadFrom) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackReadFrom) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFrom) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackReadFrom) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFrom) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
 
 type rwFlushFlushErrCloseHijackReadFromWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromWriteStr) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackReadFromWriteStr) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackReadFromWriteStr) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackReadFromWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromWriteStr) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackReadFromWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackReadFromPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromPush) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackReadFromPush) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackReadFromPush) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackReadFromPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromPush) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackReadFromPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
 
 type rwFlushFlushErrCloseHijackReadFromPushWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackReadFromFullDuplex struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -7962,41 +9932,53 @@ func (w rwFlushFlushErrCloseHijackReadFromFullDuplex) EnableFullDuplex() error {
 type rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackReadFromFullDuplexPush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -8004,88 +9986,115 @@ func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPush) Push(target string, op
 type rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackReadFromDeadline struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromDeadline) Flush()                   { w.flush() }
-func (w rwFlushFlushErrCloseHijackReadFromDeadline) FlushError() error        { return w.flushError() }
+func (w rwFlushFlushErrCloseHijackReadFromDeadline) Flush() { w.flush() }
+
+func (w rwFlushFlushErrCloseHijackReadFromDeadline) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadline) CloseNotify() <-chan bool { return w.closeNotify() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadline) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadline) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadline) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadline) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
 
 type rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
 type rwFlushFlushErrCloseHijackReadFromDeadlinePush struct{ *rwCore }
 
-func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) Flush()            { w.flush() }
+func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) FlushError() error { return w.flushError() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -8093,27 +10102,35 @@ func (w rwFlushFlushErrCloseHijackReadFromDeadlinePush) Push(target string, opts
 type rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -8121,24 +10138,31 @@ func (w rwFlushFlushErrCloseHijackReadFromDeadlinePushWriteStr) WriteString(s st
 type rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
@@ -8146,27 +10170,35 @@ func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplex) EnableFullDuplex()
 type rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
@@ -8174,27 +10206,35 @@ func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexWriteStr) WriteStrin
 type rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
@@ -8202,30 +10242,39 @@ func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPush) Push(target st
 type rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr struct{ *rwCore }
 
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Flush() { w.flush() }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) FlushError() error {
 	return w.flushError()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) CloseNotify() <-chan bool {
 	return w.closeNotify()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return w.hijack()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) ReadFrom(src io.Reader) (int64, error) {
 	return w.readFrom(src)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetReadDeadline(deadline time.Time) error {
 	return w.setReadDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) SetWriteDeadline(deadline time.Time) error {
 	return w.setWriteDeadline(deadline)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) EnableFullDuplex() error {
 	return w.enableFullDuplex()
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) Push(target string, opts *http.PushOptions) error {
 	return w.push(target, opts)
 }
+
 func (w rwFlushFlushErrCloseHijackReadFromDeadlineFullDuplexPushWriteStr) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }

@@ -304,74 +304,42 @@ func (c *rwCore) flushError() error {
 	return c.next.(httpFlushError).FlushError()
 }
 
+func (c *rwCore) target(selfBit, innerBit uint16) http.ResponseWriter {
+	if c.selfHooks&selfBit != 0 {
+		return c.overlay
+	}
+	if c.innerHooked&innerBit == 0 {
+		return c.base
+	}
+	return c.next
+}
+
 func (c *rwCore) closeNotify() <-chan bool {
-	if c.selfHooks&bitCloseNotifier != 0 {
-		return c.overlay.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by overlay.
-	}
-	if c.innerHooked&bitCloseNotifier == 0 {
-		return c.base.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by base writer.
-	}
-	return c.next.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by inner layer.
+	return c.target(bitCloseNotifier, bitCloseNotifier).(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by wrapped writer.
 }
 
 func (c *rwCore) hijack() (net.Conn, *bufio.ReadWriter, error) {
-	if c.selfHooks&bitHijacker != 0 {
-		return c.overlay.(http.Hijacker).Hijack()
-	}
-	if c.innerHooked&bitHijacker == 0 {
-		return c.base.(http.Hijacker).Hijack()
-	}
-	return c.next.(http.Hijacker).Hijack()
+	return c.target(bitHijacker, bitHijacker).(http.Hijacker).Hijack()
 }
 
 func (c *rwCore) readFrom(src io.Reader) (int64, error) {
-	if c.selfHooks&bitReaderFrom != 0 {
-		return c.overlay.(io.ReaderFrom).ReadFrom(src)
-	}
-	if c.innerHooked&bitReaderFrom == 0 {
-		return c.base.(io.ReaderFrom).ReadFrom(src)
-	}
-	return c.next.(io.ReaderFrom).ReadFrom(src)
+	return c.target(bitReaderFrom, bitReaderFrom).(io.ReaderFrom).ReadFrom(src)
 }
 
 func (c *rwCore) setReadDeadline(deadline time.Time) error {
-	if c.selfHooks&capReadDeadliner != 0 {
-		return c.overlay.(httpReadDeadliner).SetReadDeadline(deadline)
-	}
-	if c.innerHooked&bitDeadliner == 0 {
-		return c.base.(httpReadDeadliner).SetReadDeadline(deadline)
-	}
-	return c.next.(httpReadDeadliner).SetReadDeadline(deadline)
+	return c.target(capReadDeadliner, bitDeadliner).(httpReadDeadliner).SetReadDeadline(deadline)
 }
 
 func (c *rwCore) setWriteDeadline(deadline time.Time) error {
-	if c.selfHooks&capWriteDeadliner != 0 {
-		return c.overlay.(httpWriteDeadliner).SetWriteDeadline(deadline)
-	}
-	if c.innerHooked&bitDeadliner == 0 {
-		return c.base.(httpWriteDeadliner).SetWriteDeadline(deadline)
-	}
-	return c.next.(httpWriteDeadliner).SetWriteDeadline(deadline)
+	return c.target(capWriteDeadliner, bitDeadliner).(httpWriteDeadliner).SetWriteDeadline(deadline)
 }
 
 func (c *rwCore) enableFullDuplex() error {
-	if c.selfHooks&bitFullDuplexEnabler != 0 {
-		return c.overlay.(httpFullDuplexEnabler).EnableFullDuplex()
-	}
-	if c.innerHooked&bitFullDuplexEnabler == 0 {
-		return c.base.(httpFullDuplexEnabler).EnableFullDuplex()
-	}
-	return c.next.(httpFullDuplexEnabler).EnableFullDuplex()
+	return c.target(bitFullDuplexEnabler, bitFullDuplexEnabler).(httpFullDuplexEnabler).EnableFullDuplex()
 }
 
 func (c *rwCore) push(target string, opts *http.PushOptions) error {
-	if c.selfHooks&bitPusher != 0 {
-		return c.overlay.(http.Pusher).Push(target, opts)
-	}
-	if c.innerHooked&bitPusher == 0 {
-		return c.base.(http.Pusher).Push(target, opts)
-	}
-	return c.next.(http.Pusher).Push(target, opts)
+	return c.target(bitPusher, bitPusher).(http.Pusher).Push(target, opts)
 }
 
 func (c *rwCore) writeString(str string) (int, error) {

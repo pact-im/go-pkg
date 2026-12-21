@@ -3,7 +3,6 @@ package httpsnoop
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"errors"
 	"io"
 	"net"
@@ -13,8 +12,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"go.pact.im/x/netchan"
 )
 
 type httpDeadliner interface {
@@ -792,34 +789,17 @@ func TestWrap_Integration(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				lis := netchan.NewListener()
-				srv := &http.Server{
-					Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-						sw, _ := WrapValue(w, tt.overlay(w))
-						tt.handler(sw, r)
-					}),
-				}
-				done := make(chan struct{})
-				go func() {
-					defer close(done)
-					_ = srv.Serve(lis)
-				}()
-				defer func() {
-					_ = srv.Close()
-					_ = lis.Close()
-					<-done
-				}()
+				srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					sw, _ := WrapValue(w, tt.overlay(w))
+					tt.handler(sw, r)
+				}))
+				client := srv.Client()
 
-				client := &http.Client{
-					Transport: &http.Transport{
-						DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-							return lis.Dial(ctx)
-						},
-					},
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
+				if err != nil {
+					t.Fatal(err)
 				}
-				defer client.CloseIdleConnections()
-
-				res, err := client.Get("http://example.test/")
+				res, err := client.Do(req)
 				if err != nil {
 					t.Fatal(err)
 				}
