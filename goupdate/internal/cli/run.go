@@ -57,18 +57,18 @@ func runUpdate(
 
 	format, err := resolveFormat(uf.format, uf.outPath, ui.FormatText, ui.FormatJSON, ui.FormatHTML)
 	if err != nil {
-		return ExitError{Code: 2, Err: err}
+		return ExitError{Code: ExitUsage, Err: err}
 	}
 	pol, err := uf.toPolicy(fs.Args())
 	if err != nil {
-		return ExitError{Code: 2, Err: err}
+		return ExitError{Code: ExitUsage, Err: err}
 	}
 	if testModeStr == "" && (testShort || testRace) {
 		testModeStr = string(testrun.ModeWork)
 	}
 	testMode, err := testrun.ParseMode(testModeStr)
 	if err != nil {
-		return ExitError{Code: 2, Err: err}
+		return ExitError{Code: ExitUsage, Err: err}
 	}
 
 	ws, runner, colorMode, env, err := loadEnv(&cf, injectedRunner, injectedEnv)
@@ -86,11 +86,11 @@ func runUpdate(
 		Progress:   log,
 	})
 	if berr, ok := errors.AsType[*planner.BreakingError](err); ok {
-		rep := &ui.Report{Command: "run", Applied: false, Plan: berr.Plan}
+		rep := &ui.Report{Command: ui.CommandRun, Applied: false, Plan: berr.Plan}
 		if werr := writeReportOutput(rep, format, uf.outPath, cf.dir, colorMode, env, stdout); werr != nil {
 			return fmt.Errorf("render report: %w", werr)
 		}
-		return ExitError{Code: 1, Err: berr}
+		return ExitError{Code: ExitFailed, Err: berr}
 	}
 	if err != nil {
 		return handlePlannerError(err, colorMode, env, stderr)
@@ -117,7 +117,7 @@ func runUpdate(
 	}
 
 	rep := &ui.Report{
-		Command: "run",
+		Command: ui.CommandRun,
 		Applied: plan.HasChanges(),
 		Plan:    plan,
 		Tests:   testRep,
@@ -126,7 +126,7 @@ func runUpdate(
 		return err
 	}
 	if testRep != nil && testRep.Failed && failOnTest {
-		return ExitError{Code: 1, Err: errors.New("tests failed")}
+		return ExitError{Code: ExitFailed, Err: errTestsFailed}
 	}
 	return nil
 }

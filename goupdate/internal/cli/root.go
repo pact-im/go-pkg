@@ -7,12 +7,16 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"go/version"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"go.pact.im/x/atomicfile"
+
+	"go.pact.im/x/goupdate/internal/planner"
 	"go.pact.im/x/goupdate/internal/policy"
 	"go.pact.im/x/goupdate/internal/syncer"
 	"go.pact.im/x/goupdate/internal/toolchain"
@@ -34,29 +38,11 @@ Commands:
 Run "goupdate <command> -h" for command-specific flags.
 `
 
-// ExitError wraps an optional error with a specific process exit code.
-type ExitError struct {
-	Code int
-	Err  error
-}
-
-// Error implements the error interface.
-func (e ExitError) Error() string {
-	if e.Err == nil {
-		return ""
-	}
-	return e.Err.Error()
-}
-
-// Unwrap returns the underlying error, if any.
-func (e ExitError) Unwrap() error { return e.Err }
-
 // Run dispatches goupdate CLI arguments and writes output to stdout and stderr.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	return runWith(ctx, args, stdout, stderr, nil, nil)
 }
 
-// runWith allows tests to inject a custom toolchain.Runner and environment.
 func runWith(
 	ctx context.Context,
 	args []string,
@@ -66,7 +52,7 @@ func runWith(
 ) error {
 	if len(args) == 0 {
 		_, _ = io.WriteString(stderr, rootUsage)
-		return ExitError{Code: 2}
+		return ExitError{Code: ExitUsage}
 	}
 
 	sub := args[0]
@@ -92,7 +78,7 @@ func runWith(
 		return runSync(ctx, rest, stdout, stderr, runner, env)
 	default:
 		_, _ = fmt.Fprintf(stderr, "unknown command %q\n\n%s", sub, rootUsage)
-		return ExitError{Code: 2}
+		return ExitError{Code: ExitUsage}
 	}
 }
 
@@ -136,10 +122,10 @@ type upgradeFlags struct {
 
 func (u *upgradeFlags) register(fs *flag.FlagSet, defaultAPIDiff bool) {
 	fs.BoolVar(&u.all, "all", false, "Upgrade entire go list -m all graph instead of only go.mod requires")
-	fs.StringVar(&u.goVersion, "go", "", "Update go directive in all workspace go.mod files")
+	fs.StringVar(&u.goVersion, "go", "", "Update go directive in workspace go.mod files and go.work")
 	fs.Var(&u.include, "include", "Include dependency glob pattern (repeatable)")
 	fs.Var(&u.exclude, "exclude", "Exclude dependency glob pattern (repeatable)")
-	fs.StringVar(&u.bump, "bump", string(policy.BumpAll), "Maximum semver bump (all, minor, patch)")
+	fs.StringVar(&u.bump, "bump", string(policy.BumpAll), "Maximum semver bump (all, minor [v1+ only], patch)")
 	fs.DurationVar(&u.cooldown, "cooldown", 0, "Minimum release age before upgrading (e.g. 72h)")
 	fs.BoolVar(&u.allowGoUpgrade, "allow-go-upgrade", false, "Allow upgrades requiring a Go version newer than workspace go directive")
 	fs.StringVar(&u.breaking, "breaking", string(policy.BreakingAllow), "Breaking upgrade policy (allow, skip, fail)")
@@ -162,8 +148,15 @@ func (u *upgradeFlags) toPolicy(posArgs []string) (policy.Config, error) {
 	if err != nil {
 		return policy.Config{}, err
 	}
+	if u.goVersion != "" && !version.IsValid("go"+u.goVersion) {
+		return policy.Config{}, &planner.InvalidGoVersionError{Version: u.goVersion}
+	}
 	if u.cooldown < 0 {
-		return policy.Config{}, fmt.Errorf("invalid cooldown %s (must be non-negative)", u.cooldown)
+		return policy.Config{}, &InvalidFlagError{
+			Flag:   "-cooldown",
+			Value:  u.cooldown.String(),
+			Reason: "must be non-negative",
+		}
 	}
 	include := make([]string, 0, len(u.include)+len(posArgs))
 	include = append(include, u.include...)
@@ -194,11 +187,11 @@ func loadEnv(cf *commonFlags, injectedRunner toolchain.Runner, injectedEnv []str
 	}
 	colorMode, err := ui.ParseColorMode(cf.color)
 	if err != nil {
-		return nil, nil, "", nil, err
+		return nil, nil, "", nil, ExitError{Code: ExitUsage, Err: err}
 	}
 	spec, err := workspace.ParseSpec(cf.workspace)
 	if err != nil {
-		return nil, nil, "", nil, err
+		return nil, nil, "", nil, ExitError{Code: ExitUsage, Err: err}
 	}
 	dir := cmp.Or(cf.dir, ".")
 	ws, err := workspace.Load(dir, spec, env)
@@ -231,7 +224,7 @@ func writeReportOutput(
 	colorMode ui.ColorMode,
 	env []string,
 	stdout io.Writer,
-) error {
+) (retErr error) {
 	if outPath == "" {
 		return ui.New(stdout, colorMode, env).RenderReport(rep, format)
 	}
@@ -239,17 +232,26 @@ func writeReportOutput(
 	if dir != "" && !filepath.IsAbs(target) {
 		target = filepath.Join(dir, target)
 	}
-	var buf bytes.Buffer
-	if err := ui.New(&buf, ui.ColorNever, env).RenderReport(rep, format); err != nil {
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return fmt.Errorf("create report directory: %w", err)
+	}
+	f, err := atomicfile.Create(target, 0o644)
+	if err != nil {
 		return err
 	}
-	return workspace.WriteFileAtomic(target, bytes.TrimSpace(buf.Bytes()), 0o644)
+	defer func() {
+		retErr = errors.Join(retErr, f.Abort())
+	}()
+	if err := ui.New(f, ui.ColorNever, env).RenderReport(rep, format); err != nil {
+		return err
+	}
+	return f.Commit()
 }
 
 func handlePlannerError(err error, colorMode ui.ColorMode, env []string, stderr io.Writer) error {
 	if osc, ok := errors.AsType[*syncer.OscillationError](err); ok {
 		_ = ui.New(stderr, colorMode, env).RenderOscillation(osc)
-		return ExitError{Code: 1}
+		return ExitError{Code: ExitFailed}
 	}
 	return err
 }
@@ -263,7 +265,7 @@ func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) (help
 			return true, nil
 		}
 		_, _ = io.Copy(stderr, &buf)
-		return false, ExitError{Code: 2}
+		return false, ExitError{Code: ExitUsage}
 	}
 	return false, nil
 }

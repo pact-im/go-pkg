@@ -45,11 +45,11 @@ func runPlan(
 
 	format, err := resolveFormat(uf.format, uf.outPath, ui.FormatText, ui.FormatJSON, ui.FormatHTML)
 	if err != nil {
-		return ExitError{Code: 2, Err: err}
+		return ExitError{Code: ExitUsage, Err: err}
 	}
 	pol, err := uf.toPolicy(fs.Args())
 	if err != nil {
-		return ExitError{Code: 2, Err: err}
+		return ExitError{Code: ExitUsage, Err: err}
 	}
 
 	ws, runner, colorMode, env, err := loadEnv(&cf, injectedRunner, injectedEnv)
@@ -66,16 +66,16 @@ func runPlan(
 		Progress:   progressLogger(cf.verbose, stderr),
 	})
 	if berr, ok := errors.AsType[*planner.BreakingError](err); ok {
-		rep := &ui.Report{Command: "plan", Applied: false, Plan: berr.Plan}
+		rep := &ui.Report{Command: ui.CommandPlan, Applied: false, Plan: berr.Plan}
 		if werr := writeReportOutput(rep, format, uf.outPath, cf.dir, colorMode, env, stdout); werr != nil {
 			return fmt.Errorf("render report: %w", werr)
 		}
-		return ExitError{Code: 1, Err: berr}
+		return ExitError{Code: ExitFailed, Err: berr}
 	}
 	if err != nil {
 		return handlePlannerError(err, colorMode, env, stderr)
 	}
 
-	rep := &ui.Report{Command: "plan", Applied: false, Plan: plan}
+	rep := &ui.Report{Command: ui.CommandPlan, Applied: false, Plan: plan}
 	return writeReportOutput(rep, format, uf.outPath, cf.dir, colorMode, env, stdout)
 }

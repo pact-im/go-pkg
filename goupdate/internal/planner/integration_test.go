@@ -16,6 +16,7 @@ import (
 
 	"go.pact.im/x/goupdate/internal/policy"
 	"go.pact.im/x/goupdate/internal/syncer"
+	"go.pact.im/x/goupdate/internal/testrun"
 	"go.pact.im/x/goupdate/internal/toolchain"
 	"go.pact.im/x/goupdate/internal/workspace"
 )
@@ -100,11 +101,11 @@ func buildLocalProxy(t *testing.T, mods []proxyModule) (proxyURL, modCache strin
 
 func offlineEnv(proxyURL, modCache string) []string {
 	env := os.Environ()
-	env = replaceEnv(env, "GOPROXY", proxyURL)
-	env = replaceEnv(env, "GOSUMDB", "off")
-	env = replaceEnv(env, "GOMODCACHE", modCache)
-	env = replaceEnv(env, "GOFLAGS", "-modcacherw")
-	env = replaceEnv(env, "GOTOOLCHAIN", "local")
+	env = toolchain.SetEnv(env, "GOPROXY", proxyURL)
+	env = toolchain.SetEnv(env, "GOSUMDB", "off")
+	env = toolchain.SetEnv(env, "GOMODCACHE", modCache)
+	env = toolchain.SetEnv(env, "GOFLAGS", "-modcacherw")
+	env = toolchain.SetEnv(env, "GOTOOLCHAIN", "local")
 	return env
 }
 
@@ -301,8 +302,8 @@ func Summary() (string, int) {
 	if parentHold, ok := heldByPath["example.com/depparent"]; !ok || parentHold.CausedBy != "example.com/depbreak" {
 		t.Fatalf("expected depparent to be MVS-held by depbreak, got %+v", parentHold)
 	}
-	if futureHold, ok := heldByPath["example.com/depfuture"]; !ok || !strings.Contains(futureHold.Reason, "requires go 1.99.0") {
-		t.Fatalf("expected depfuture to be held by GoVersion ceiling, got %+v", futureHold)
+	if futureHold, ok := heldByPath["example.com/depfuture"]; !ok || futureHold.Reason.Code != policy.HoldGoVersion || futureHold.Reason.RequiredGo != "1.99.0" {
+		t.Fatalf("expected depfuture to be held by HoldGoVersion(1.99.0), got %+v", futureHold)
 	}
 
 	// Zero-dependency module ./zero must NOT appear in planned file changes.
@@ -334,32 +335,196 @@ func Summary() (string, int) {
 	}
 }
 
+func TestIntegrationIncludeTransitiveMultiModuleWalkAndSkipExhaustion(t *testing.T) {
+	proxyURL, modCache := buildLocalProxy(t, []proxyModule{
+		// leaf: transitive dependency bumped from v1.0.0 -> v1.1.0 by parent v1.1.0.
+		{
+			path:    "example.com/leaf",
+			version: "v1.0.0",
+			goMod:   "module example.com/leaf\n\ngo 1.25.0\n",
+			files:   map[string]string{"leaf.go": "package leaf\n\nfunc V() int { return 1 }\n"},
+		},
+		{
+			path:    "example.com/leaf",
+			version: "v1.1.0",
+			goMod:   "module example.com/leaf\n\ngo 1.25.0\n",
+			files:   map[string]string{"leaf.go": "package leaf\n\nfunc V() int { return 2 }\n"},
+		},
+		// parent: requires leaf v1.1.0 at v1.1.0.
+		{
+			path:    "example.com/parent",
+			version: "v1.0.0",
+			goMod:   "module example.com/parent\n\ngo 1.25.0\n\nrequire example.com/leaf v1.0.0\n",
+			files:   map[string]string{"parent.go": "package parent\n\nimport \"example.com/leaf\"\n\nfunc Call() int { return leaf.V() }\n"},
+		},
+		{
+			path:    "example.com/parent",
+			version: "v1.1.0",
+			goMod:   "module example.com/parent\n\ngo 1.25.0\n\nrequire example.com/leaf v1.1.0\n",
+			files:   map[string]string{"parent.go": "package parent\n\nimport \"example.com/leaf\"\n\nfunc Call() int { return leaf.V() }\n"},
+		},
+		// go127dep: requires go 1.27.0 at v1.1.0 (used only by m1 which has go 1.27.0).
+		{
+			path:    "example.com/go127dep",
+			version: "v1.0.0",
+			goMod:   "module example.com/go127dep\n\ngo 1.25.0\n",
+			files:   map[string]string{"d.go": "package go127dep\n\nfunc D() int { return 1 }\n"},
+		},
+		{
+			path:    "example.com/go127dep",
+			version: "v1.1.0",
+			goMod:   "module example.com/go127dep\n\ngo 1.27.0\n",
+			files:   map[string]string{"d.go": "package go127dep\n\nfunc D() int { return 2 }\n"},
+		},
+		// broken: v1.1.0 removes Run() so broken2.Use(v) is masked until attempt 1.
+		{
+			path:    "example.com/broken",
+			version: "v1.0.0",
+			goMod:   "module example.com/broken\n\ngo 1.25.0\n",
+			files:   map[string]string{"b.go": "package broken\n\nfunc Run() int { return 1 }\n"},
+		},
+		{
+			path:    "example.com/broken",
+			version: "v1.1.0",
+			goMod:   "module example.com/broken\n\ngo 1.25.0\n",
+			files:   map[string]string{"b.go": "package broken\n\nfunc Other() int { return 2 }\n"},
+		},
+		// broken2: v1.1.0 changes Use(int) -> Use(string), masked while broken.Run() is invalid.
+		{
+			path:    "example.com/broken2",
+			version: "v1.0.0",
+			goMod:   "module example.com/broken2\n\ngo 1.25.0\n",
+			files:   map[string]string{"b2.go": "package broken2\n\nfunc Use(x int) int { return x }\n"},
+		},
+		{
+			path:    "example.com/broken2",
+			version: "v1.1.0",
+			goMod:   "module example.com/broken2\n\ngo 1.25.0\n",
+			files:   map[string]string{"b2.go": "package broken2\n\nfunc Use(s string) int { return len(s) }\n"},
+		},
+	})
+
+	env := offlineEnv(proxyURL, modCache)
+	runner := toolchain.NewGoRunner()
+	runner.Env = env
+
+	// Multi-module ModeWalk workspace (NO go.work, NO root go.mod):
+	// m1 has go 1.27.0, m2 has go 1.25.0.
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "m1", "go.mod"), `module example.com/ws/m1
+
+go 1.27.0
+
+require (
+	example.com/broken v1.0.0
+	example.com/broken2 v1.0.0
+	example.com/go127dep v1.0.0
+	example.com/parent v1.0.0
+)
+`)
+	writeTestFile(t, filepath.Join(root, "m1", "m1.go"), `package m1
+
+import (
+	"example.com/broken"
+	"example.com/broken2"
+	"example.com/go127dep"
+	"example.com/parent"
+)
+
+func Sum() int {
+	v := broken.Run()
+	return parent.Call() + go127dep.D() + broken2.Use(v)
+}
+`)
+	writeTestFile(t, filepath.Join(root, "m1", "m1_test.go"), "package m1\n\nimport \"testing\"\n\nfunc TestSum(t *testing.T) { _ = Sum() }\n")
+
+	writeTestFile(t, filepath.Join(root, "m2", "go.mod"), "module example.com/ws/m2\n\ngo 1.25.0\n\nrequire example.com/parent v1.0.0\n")
+	writeTestFile(t, filepath.Join(root, "m2", "m2.go"), "package m2\n\nimport \"example.com/parent\"\n\nfunc Call() int { return parent.Call() }\n")
+	writeTestFile(t, filepath.Join(root, "m2", "m2_test.go"), "package m2\n\nimport \"testing\"\n\nfunc TestCall(t *testing.T) { _ = Call() }\n")
+
+	for _, dir := range []string{"m1", "m2"} {
+		if err := runner.ModTidy(t.Context(), filepath.Join(root, dir)); err != nil {
+			t.Fatalf("initial tidy %s: %v", dir, err)
+		}
+	}
+
+	ws, err := workspace.Load(root, workspace.Spec{Mode: workspace.ModeWalk}, env)
+	if err != nil {
+		t.Fatalf("workspace.Load(walk): %v", err)
+	}
+
+	// 1. -include=example.com/parent must upgrade parent (and MVS-bump leaf)
+	// rather than holding parent because leaf did not match -include.
+	incPlan, err := Build(t.Context(), ws, runner, Options{
+		Policy: policy.Config{
+			Include:  []string{"example.com/parent"},
+			Breaking: policy.BreakingSkip,
+			BreakOn:  policy.BreakCompile,
+		},
+		RunAPIDiff: true,
+		Env:        env,
+	})
+	if err != nil {
+		t.Fatalf("Build(include parent) error = %v", err)
+	}
+	if len(incPlan.Held) != 0 {
+		t.Fatalf("expected 0 holds for -include=example.com/parent, got %+v", incPlan.Held)
+	}
+	var incPaths []string
+	for _, u := range incPlan.Updated {
+		incPaths = append(incPaths, u.Path)
+	}
+	if !slices.Contains(incPaths, "example.com/parent") || !slices.Contains(incPaths, "example.com/leaf") {
+		t.Fatalf("expected parent and transitive leaf to upgrade, got %v", incPaths)
+	}
+
+	// 2. -all mode with mixed go versions (m1=1.27.0, m2=1.25.0) must NOT bump m2's go directive.
+	allPlan, err := Build(t.Context(), ws, runner, Options{
+		All: true,
+		Policy: policy.Config{
+			Breaking: policy.BreakingSkip,
+			BreakOn:  policy.BreakCompile,
+		},
+		RunAPIDiff: false, // also exercises lazy apidiff on compile error!
+		Env:        env,
+	})
+	if err != nil {
+		t.Fatalf("Build(-all walk) error = %v", err)
+	}
+	for _, fc := range allPlan.Files {
+		if fc.RelPath == "m2/go.mod" && strings.Contains(string(fc.After), "go 1.27") {
+			t.Fatalf("-all mode unexpectedly bumped m2/go.mod go directive:\n%s", fc.After)
+		}
+	}
+
+	// 3. Multi-module ModeWalk testrun executes per module cleanly.
+	tr, err := testrun.Run(t.Context(), ws, runner, testrun.ModeWork, true, false)
+	if err != nil || tr == nil || tr.Failed || tr.PassedPackages != 2 {
+		t.Fatalf("testrun.Run(walk) = (%+v, %v), want 2 passed packages", tr, err)
+	}
+
+	// 4. BreakingSkip exhausting MaxBacktrackRounds on a 2-step cascade must
+	// return *BreakingError (never nil error with broken shadow files).
+	_, err = Build(t.Context(), ws, runner, Options{
+		MaxBacktrackRounds: 1,
+		Policy: policy.Config{
+			Include:  []string{"example.com/broken*"},
+			Breaking: policy.BreakingSkip,
+			BreakOn:  policy.BreakCompile,
+		},
+		Env: env,
+	})
+	if berr, ok := errors.AsType[*BreakingError](err); !ok || berr.Cause != BreakingBacktrackExhausted {
+		t.Fatalf("BreakingSkip exhaustion = %v, want *BreakingError{Cause: BreakingBacktrackExhausted}", err)
+	}
+}
+
 func fileProxyURL(dir string) string {
 	s := filepath.ToSlash(dir)
 	if !strings.HasPrefix(s, "/") {
 		s = "/" + s
 	}
 	return "file://" + s
-}
-
-func replaceEnv(env []string, key, val string) []string {
-	out := make([]string, 0, len(env)+1)
-	replaced := false
-	for _, kv := range env {
-		k, _, ok := strings.Cut(kv, "=")
-		if ok && strings.EqualFold(k, key) {
-			if !replaced {
-				out = append(out, key+"="+val)
-				replaced = true
-			}
-			continue
-		}
-		out = append(out, kv)
-	}
-	if !replaced {
-		out = append(out, key+"="+val)
-	}
-	return out
 }
 
 func writeTestFile(t *testing.T, p, content string) {

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -52,14 +53,34 @@ type PackageRef struct {
 	ImportPath string
 }
 
+// TestAction identifies the event kind emitted by go test -json.
+type TestAction string
+
+// Standard go test -json event actions.
+const (
+	TestActionStart     TestAction = "start"
+	TestActionRun       TestAction = "run"
+	TestActionPause     TestAction = "pause"
+	TestActionCont      TestAction = "cont"
+	TestActionPass      TestAction = "pass"
+	TestActionBench     TestAction = "bench"
+	TestActionFail      TestAction = "fail"
+	TestActionOutput    TestAction = "output"
+	TestActionSkip      TestAction = "skip"
+	TestActionBuildOut  TestAction = "build-output"
+	TestActionBuildFail TestAction = "build-fail"
+)
+
 // TestEvent mirrors one JSON event emitted by go test -json.
 type TestEvent struct {
-	Time    time.Time `json:"Time"`
-	Action  string    `json:"Action"`
-	Package string    `json:"Package,omitzero"`
-	Test    string    `json:"Test,omitzero"`
-	Elapsed float64   `json:"Elapsed,omitzero"`
-	Output  *string   `json:"Output,omitzero"`
+	Time        time.Time  `json:"Time,omitzero"`
+	Action      TestAction `json:"Action"`
+	Package     string     `json:"Package,omitzero"`
+	Test        string     `json:"Test,omitzero"`
+	Elapsed     float64    `json:"Elapsed,omitzero"`
+	Output      *string    `json:"Output,omitzero"`
+	ImportPath  string     `json:"ImportPath,omitzero"`
+	FailedBuild string     `json:"FailedBuild,omitzero"`
 }
 
 // TestOptions configures a go test -json invocation.
@@ -111,7 +132,7 @@ func (r *GoRunner) envWithWork(workFile string) []string {
 		base = os.Environ()
 	}
 	val := cmp.Or(workFile, "off")
-	return setEnv(base, "GOWORK", val)
+	return SetEnv(base, "GOWORK", val)
 }
 
 // QueryUpgrades queries @upgrade metadata for modulePaths using go list -m -e -json
@@ -122,10 +143,7 @@ func (r *GoRunner) QueryUpgrades(ctx context.Context, dir, workFile string, modu
 	}
 
 	out := make([]ModuleInfo, 0, len(modulePaths))
-	for start := 0; start < len(modulePaths); start += upgradeQueryBatchSize {
-		end := min(start+upgradeQueryBatchSize, len(modulePaths))
-		batch := modulePaths[start:end]
-
+	for batch := range slices.Chunk(modulePaths, upgradeQueryBatchSize) {
 		args := make([]string, 0, 4+len(batch))
 		args = append(args, "list", "-m", "-e", "-json")
 		for _, p := range batch {
@@ -175,7 +193,10 @@ func (r *GoRunner) ListReachablePackages(ctx context.Context, dir, workFile stri
 	if err != nil {
 		return nil, fmt.Errorf("list reachable packages: %w", err)
 	}
+	return parseReachablePackages(stdout), nil
+}
 
+func parseReachablePackages(stdout []byte) []PackageRef {
 	seen := make(map[PackageRef]bool)
 	var refs []PackageRef
 	for line := range strings.Lines(string(stdout)) {
@@ -194,7 +215,7 @@ func (r *GoRunner) ListReachablePackages(ctx context.Context, dir, workFile stri
 		seen[ref] = true
 		refs = append(refs, ref)
 	}
-	return refs, nil
+	return refs
 }
 
 // ModTidy runs go mod tidy inside moduleDir with GOWORK=off.
@@ -238,33 +259,47 @@ func (r *GoRunner) RunTests(ctx context.Context, dir, workFile string, opts Test
 
 	var out TestOutput
 	if err := cmd.Run(); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, &CommandError{
+				Dir:    dir,
+				Args:   args,
+				Stderr: strings.TrimSpace(stderr.String()),
+				Err:    ctxErr,
+			}
+		}
 		if _, ok := errors.AsType[*exec.ExitError](err); ok {
 			out.Failed = true
 		} else {
-			return nil, fmt.Errorf("run go test: %w", err)
+			return nil, &CommandError{
+				Dir:    dir,
+				Args:   args,
+				Stderr: strings.TrimSpace(stderr.String()),
+				Err:    err,
+			}
 		}
 	}
 	out.Stderr = stderr.Bytes()
+	out.Events, out.RawTail, out.DecodeErr = decodeTestEvents(stdout.Bytes())
+	return &out, nil
+}
 
-	data := stdout.Bytes()
+func decodeTestEvents(data []byte) (events []TestEvent, rawTail []byte, decodeErr error) {
 	dec := jsontext.NewDecoder(bytes.NewReader(data))
 	for {
 		var ev TestEvent
 		err := json.UnmarshalDecode(dec, &ev)
 		if errors.Is(err, io.EOF) {
-			break
+			return events, nil, nil
 		}
 		if err != nil {
-			out.DecodeErr = err
 			offset := int(dec.InputOffset())
 			if offset >= 0 && offset < len(data) {
-				out.RawTail = bytes.Clone(data[offset:])
+				rawTail = bytes.Clone(data[offset:])
 			}
-			break
+			return events, rawTail, err
 		}
-		out.Events = append(out.Events, ev)
+		events = append(events, ev)
 	}
-	return &out, nil
 }
 
 func (r *GoRunner) runCapture(ctx context.Context, dir, workFile string, args ...string) ([]byte, error) {
@@ -275,11 +310,12 @@ func (r *GoRunner) runCapture(ctx context.Context, dir, workFile string, args ..
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg != "" {
-			return nil, fmt.Errorf("%w: %s", err, msg)
+		return nil, &CommandError{
+			Dir:    dir,
+			Args:   slices.Clone(args),
+			Stderr: strings.TrimSpace(stderr.String()),
+			Err:    err,
 		}
-		return nil, err
 	}
 	return stdout.Bytes(), nil
 }
@@ -300,9 +336,9 @@ func decodeStream[T any](data []byte) ([]T, error) {
 	}
 }
 
-// setEnv returns a copy of base with key set to val, replacing any existing
-// case-insensitive match so GOWORK is never duplicated on Windows.
-func setEnv(base []string, key, val string) []string {
+// SetEnv returns a copy of base with key set to val, replacing any existing
+// case-insensitive match so variables like GOWORK are never duplicated on Windows.
+func SetEnv(base []string, key, val string) []string {
 	out := make([]string, 0, len(base)+1)
 	replaced := false
 	entry := key + "=" + val

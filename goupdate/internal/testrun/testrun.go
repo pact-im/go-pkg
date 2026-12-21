@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"go.pact.im/x/goupdate/internal/toolchain"
 	"go.pact.im/x/goupdate/internal/workspace"
@@ -21,6 +22,19 @@ const (
 	ModeAll Mode = "all"
 )
 
+// InvalidModeError is returned when a -test mode string is not recognized.
+type InvalidModeError struct {
+	Value string
+}
+
+// Error implements the [error] interface.
+func (e *InvalidModeError) Error() string {
+	if e == nil {
+		return "invalid test mode"
+	}
+	return fmt.Sprintf("invalid test mode %q (expected none, work, or all)", e.Value)
+}
+
 // ParseMode parses a -test flag value.
 func ParseMode(raw string) (Mode, error) {
 	switch m := Mode(raw); m {
@@ -29,7 +43,7 @@ func ParseMode(raw string) (Mode, error) {
 	case ModeWork, ModeAll:
 		return m, nil
 	default:
-		return "", fmt.Errorf("invalid test mode %q (expected none, work, or all)", raw)
+		return "", &InvalidModeError{Value: raw}
 	}
 }
 
@@ -59,51 +73,74 @@ func Run(
 		return nil, nil
 	}
 
-	patterns := testPatterns(ws, mode)
-	out, err := runner.RunTests(ctx, ws.Root, ws.WorkFile, toolchain.TestOptions{
-		Patterns: patterns,
-		Short:    short,
-		Race:     race,
-	})
-	if err != nil {
-		return nil, err
-	}
+	rep := &Report{Mode: mode}
+	targets := buildTestTargets(ws, mode)
 
-	rep := &Report{
-		Mode:   mode,
-		Failed: out.Failed,
-		Events: out.Events,
-		Stderr: string(out.Stderr),
+	var stderrParts, decodeErrs, rawTails []string
+	for _, t := range targets {
+		out, err := runner.RunTests(ctx, t.dir, t.workFile, toolchain.TestOptions{
+			Patterns: t.patterns,
+			Short:    short,
+			Race:     race,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if out.Failed {
+			rep.Failed = true
+		}
+		rep.Events = append(rep.Events, out.Events...)
+		if len(out.Stderr) > 0 {
+			stderrParts = append(stderrParts, string(out.Stderr))
+		}
+		if out.DecodeErr != nil {
+			decodeErrs = append(decodeErrs, out.DecodeErr.Error())
+		}
+		if len(out.RawTail) > 0 {
+			rawTails = append(rawTails, string(out.RawTail))
+		}
 	}
-	if out.DecodeErr != nil {
-		rep.DecodeError = out.DecodeErr.Error()
-		rep.RawTail = string(out.RawTail)
-	}
+	rep.Stderr = strings.Join(stderrParts, "\n")
+	rep.DecodeError = strings.Join(decodeErrs, "; ")
+	rep.RawTail = strings.Join(rawTails, "\n")
 
 	summarizePackages(rep)
 	return rep, nil
 }
 
-func testPatterns(ws *workspace.Workspace, mode Mode) []string {
-	if mode == ModeAll {
-		return []string{"all"}
-	}
+type testTarget struct {
+	dir      string
+	workFile string
+	patterns []string
+}
+
+func buildTestTargets(ws *workspace.Workspace, mode Mode) []testTarget {
 	if ws.WorkFile != "" {
-		return []string{"work"}
-	}
-	relDirs := ws.RelDirs()
-	if len(relDirs) == 0 || (len(relDirs) == 1 && relDirs[0] == ".") {
-		return []string{"./..."}
-	}
-	out := make([]string, 0, len(relDirs))
-	for _, d := range relDirs {
-		if d == "." {
-			out = append(out, "./...")
-		} else {
-			out = append(out, "./"+d+"/...")
+		pat := "work"
+		if mode == ModeAll {
+			pat = "all"
 		}
+		return []testTarget{{
+			dir:      ws.Root,
+			workFile: ws.WorkFile,
+			patterns: []string{pat},
+		}}
 	}
-	return out
+	pat := "./..."
+	if mode == ModeAll {
+		pat = "all"
+	}
+	if len(ws.Modules) == 0 {
+		return []testTarget{{dir: ws.Root, patterns: []string{pat}}}
+	}
+	targets := make([]testTarget, 0, len(ws.Modules))
+	for _, m := range ws.Modules {
+		targets = append(targets, testTarget{
+			dir:      m.AbsDir,
+			patterns: []string{pat},
+		})
+	}
+	return targets
 }
 
 func summarizePackages(rep *Report) {
@@ -114,11 +151,11 @@ func summarizePackages(rep *Report) {
 			continue
 		}
 		switch ev.Action {
-		case "pass":
+		case toolchain.TestActionPass:
 			rep.PassedPackages++
-		case "skip":
+		case toolchain.TestActionSkip:
 			rep.SkippedCount++
-		case "fail":
+		case toolchain.TestActionFail:
 			if !seenFail[ev.Package] {
 				seenFail[ev.Package] = true
 				failed = append(failed, ev.Package)

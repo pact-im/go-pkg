@@ -21,7 +21,10 @@ func (r *Renderer) RenderReport(rep *Report, format Format) error {
 	case FormatText:
 		return r.renderReportText(rep)
 	default:
-		return fmt.Errorf("unsupported format %q", format)
+		return &InvalidFormatError{
+			Value:   string(format),
+			Allowed: []Format{FormatText, FormatJSON, FormatHTML},
+		}
 	}
 }
 
@@ -33,7 +36,10 @@ func (r *Renderer) RenderSync(rep *SyncReport, format Format) error {
 	case FormatText:
 		return r.renderSyncText(rep)
 	default:
-		return fmt.Errorf("unsupported format %q", format)
+		return &InvalidFormatError{
+			Value:   string(format),
+			Allowed: []Format{FormatText, FormatJSON},
+		}
 	}
 }
 
@@ -69,11 +75,11 @@ func (r *Renderer) renderDiffLines(file string, lines []syncer.DiffLine) error {
 		return err
 	}
 	for _, l := range lines {
-		styled := l.Kind + " " + l.Text
+		styled := string(l.Kind) + " " + l.Text
 		switch l.Kind {
-		case "+":
+		case syncer.DiffAdded:
 			styled = r.styles.added.Render(styled)
-		case "-":
+		case syncer.DiffRemoved:
 			styled = r.styles.removed.Render(styled)
 		}
 		if _, err := fmt.Fprintf(r.out, "      %s\n", styled); err != nil {
@@ -123,6 +129,9 @@ func (r *Renderer) renderSyncText(rep *SyncReport) error {
 }
 
 func (r *Renderer) renderReportText(rep *Report) error {
+	if rep == nil || rep.Plan == nil {
+		return nil
+	}
 	p := rep.Plan
 	header := "Plan"
 	if rep.Applied {
@@ -303,7 +312,7 @@ func (r *Renderer) renderHeldText(held []policy.HoldRecord) error {
 				"  %s %s %s\n",
 				r.styles.held.Render(h.Path),
 				r.styles.subtle.Render(verInfo),
-				r.styles.warn.Render("("+h.Reason+")"),
+				r.styles.warn.Render("("+h.Reason.String()+")"),
 			); err != nil {
 				return err
 			}
@@ -312,7 +321,7 @@ func (r *Renderer) renderHeldText(held []policy.HoldRecord) error {
 				r.out,
 				"  %s %s\n",
 				r.styles.held.Render(h.Path),
-				r.styles.warn.Render("("+h.Reason+")"),
+				r.styles.warn.Render("("+h.Reason.String()+")"),
 			); err != nil {
 				return err
 			}
@@ -355,11 +364,11 @@ func (r *Renderer) renderWarningsText(warnings []planner.Warning) error {
 	}
 	for _, w := range warnings {
 		if w.Module != "" {
-			if _, err := fmt.Fprintf(r.out, "  %s: %s\n", w.Module, w.Message); err != nil {
+			if _, err := fmt.Fprintf(r.out, "  %s: %s\n", w.Module, w.String()); err != nil {
 				return err
 			}
 		} else {
-			if _, err := fmt.Fprintf(r.out, "  %s\n", w.Message); err != nil {
+			if _, err := fmt.Fprintf(r.out, "  %s\n", w.String()); err != nil {
 				return err
 			}
 		}

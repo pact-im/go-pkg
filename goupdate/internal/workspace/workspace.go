@@ -2,9 +2,9 @@ package workspace
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"golang.org/x/mod/modfile"
+
+	"go.pact.im/x/atomicfile"
 )
 
 // Standard Go workspace and module filenames.
@@ -55,35 +57,34 @@ func ParseSpec(raw string) (Spec, error) {
 	switch Mode(modeStr) {
 	case ModeAuto:
 		if hasArg {
-			return Spec{}, fmt.Errorf("workspace mode %q does not accept an argument", ModeAuto)
+			return Spec{}, &SpecError{Raw: raw, Mode: ModeAuto, Code: SpecUnexpectedArg}
 		}
 		return Spec{Mode: ModeAuto}, nil
 	case ModeWalk:
 		if hasArg {
-			return Spec{}, fmt.Errorf("workspace mode %q does not accept an argument", ModeWalk)
+			return Spec{}, &SpecError{Raw: raw, Mode: ModeWalk, Code: SpecUnexpectedArg}
 		}
 		return Spec{Mode: ModeWalk}, nil
 	case ModeWork:
 		if hasArg && arg == "" {
-			return Spec{}, fmt.Errorf("workspace mode %q requires a non-empty file path after ':'", ModeWork)
+			return Spec{}, &SpecError{Raw: raw, Mode: ModeWork, Code: SpecEmptyWorkFile}
 		}
 		return Spec{Mode: ModeWork, File: arg}, nil
 	case ModeModules:
 		if !hasArg || arg == "" {
-			return Spec{}, fmt.Errorf("workspace mode %q requires comma-separated module dirs (e.g. modules:a,b)", ModeModules)
+			return Spec{}, &SpecError{Raw: raw, Mode: ModeModules, Code: SpecMissingModules}
 		}
-		parts := strings.Split(arg, ",")
-		dirs := make([]string, 0, len(parts))
-		for _, p := range parts {
+		var dirs []string
+		for p := range strings.SplitSeq(arg, ",") {
 			trimmed := strings.TrimSpace(p)
 			if trimmed == "" {
-				return Spec{}, fmt.Errorf("workspace mode %q contains an empty directory entry", ModeModules)
+				return Spec{}, &SpecError{Raw: raw, Mode: ModeModules, Code: SpecEmptyModuleDir}
 			}
 			dirs = append(dirs, trimmed)
 		}
 		return Spec{Mode: ModeModules, Dirs: dirs}, nil
 	default:
-		return Spec{}, fmt.Errorf("invalid workspace %q (expected auto, walk, work[:file], or modules:dir,...)", raw)
+		return Spec{}, &SpecError{Raw: raw, Mode: Mode(modeStr), Code: SpecInvalidMode}
 	}
 }
 
@@ -112,15 +113,21 @@ type Require struct {
 	Path          string
 	Version       string
 	Indirect      bool
+	Replaced      bool
 	LocalReplaced bool
 }
 
-// LocalReplace records a local filesystem replace directive in a module's go.mod.
+// LocalReplace records a local filesystem replace directive in a go.mod or go.work file.
 type LocalReplace struct {
 	OldPath    string
 	OldVersion string
 	RawTarget  string
 	AbsTarget  string
+}
+
+type workReplaceRule struct {
+	oldPath    string
+	oldVersion string
 }
 
 // Module represents a single Go module in a workspace.
@@ -131,18 +138,19 @@ type Module struct {
 	GoVersion     string
 	Requires      []Require
 	LocalReplaces []LocalReplace
-	Tools         []string
 }
 
 // Workspace holds the discovered workspace metadata and parsed modules.
 type Workspace struct {
-	Root     string
-	WorkFile string // absolute path to go.work (empty when not in workspace mode)
-	WorkRel  string // slash-separated path of WorkFile relative to Root
-	Info     Info
-	Modules  []*Module
-	ByPath   map[string]*Module
-	ByRelDir map[string]*Module
+	Root              string
+	WorkFile          string // absolute path to go.work (empty when not in workspace mode)
+	WorkRel           string // slash-separated path of WorkFile relative to Root
+	Info              Info
+	Modules           []*Module
+	ByPath            map[string]*Module
+	ByRelDir          map[string]*Module
+	WorkLocalReplaces []LocalReplace
+	workReplaces      []workReplaceRule
 }
 
 // Load discovers the workspace or single module starting from dir using spec and env.
@@ -173,6 +181,7 @@ func Load(dir string, spec Spec, env []string) (*Workspace, error) {
 		modDirs, err = walkModuleDirs(startDir)
 		info = Info{Mode: ModeWalk}
 	case ModeModules:
+		seen := make(map[string]bool, len(spec.Dirs))
 		modDirs = make([]string, 0, len(spec.Dirs))
 		for _, d := range spec.Dirs {
 			p := d
@@ -183,17 +192,21 @@ func Load(dir string, spec Spec, env []string) (*Workspace, error) {
 			if aerr != nil {
 				return nil, fmt.Errorf("resolve module dir %q: %w", d, aerr)
 			}
+			if seen[abs] {
+				continue
+			}
+			seen[abs] = true
 			modDirs = append(modDirs, abs)
 		}
 		info = Info{Mode: ModeModules, Dirs: slices.Clone(spec.Dirs)}
 	default:
-		return nil, fmt.Errorf("unsupported workspace mode %q", spec.Mode)
+		return nil, &SpecError{Mode: spec.Mode, Code: SpecInvalidMode}
 	}
 	if err != nil {
 		return nil, err
 	}
 	if len(modDirs) == 0 {
-		return nil, errors.New("no Go modules found in workspace")
+		return nil, &NoModulesError{}
 	}
 
 	return buildWorkspace(workFile, modDirs, info)
@@ -237,7 +250,7 @@ func discoverAuto(startDir string, env []string) (workFile string, modDirs []str
 func discoverSingleModule(startDir string) (workFile string, modDirs []string, info Info, err error) {
 	goMod, ok := findUpward(startDir, GoModFile)
 	if !ok {
-		return "", nil, Info{}, fmt.Errorf("no %s or %s found from %s", DefaultWorkFile, GoModFile, startDir)
+		return "", nil, Info{}, &NoModulesError{Dir: startDir}
 	}
 	modDir := filepath.Dir(goMod)
 	return "", []string{modDir}, Info{Mode: ModeModules, Dirs: []string{"."}}, nil
@@ -305,23 +318,33 @@ func buildWorkspace(workFile string, modDirs []string, info Info) (*Workspace, e
 	}
 	root := commonAncestorDir(anchors)
 
-	var workRel string
+	var (
+		workRel           string
+		workLocalReplaces []LocalReplace
+		workReplaces      []workReplaceRule
+	)
 	if workFile != "" {
 		rel, err := filepath.Rel(root, workFile)
 		if err != nil {
 			return nil, fmt.Errorf("relative path for %s: %w", workFile, err)
 		}
 		workRel = filepath.ToSlash(rel)
+		workLocalReplaces, workReplaces, err = parseWorkReplaces(workFile)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	ws := &Workspace{
-		Root:     root,
-		WorkFile: workFile,
-		WorkRel:  workRel,
-		Info:     info,
-		Modules:  make([]*Module, 0, len(modDirs)),
-		ByPath:   make(map[string]*Module, len(modDirs)),
-		ByRelDir: make(map[string]*Module, len(modDirs)),
+		Root:              root,
+		WorkFile:          workFile,
+		WorkRel:           workRel,
+		Info:              info,
+		Modules:           make([]*Module, 0, len(modDirs)),
+		ByPath:            make(map[string]*Module, len(modDirs)),
+		ByRelDir:          make(map[string]*Module, len(modDirs)),
+		WorkLocalReplaces: workLocalReplaces,
+		workReplaces:      workReplaces,
 	}
 
 	for _, dir := range modDirs {
@@ -347,8 +370,16 @@ func buildWorkspace(workFile string, modDirs []string, info Info) (*Workspace, e
 	return ws, nil
 }
 
-// Reload re-parses every go.mod file in ws from disk in place.
+// Reload re-parses every go.mod file (and optional go.work) in ws from disk in place.
 func (w *Workspace) Reload() error {
+	if w.WorkFile != "" {
+		localReplaces, replaces, err := parseWorkReplaces(w.WorkFile)
+		if err != nil {
+			return err
+		}
+		w.WorkLocalReplaces = localReplaces
+		w.workReplaces = replaces
+	}
 	clear(w.ByPath)
 	clear(w.ByRelDir)
 	for i, m := range w.Modules {
@@ -361,6 +392,16 @@ func (w *Workspace) Reload() error {
 		w.ByRelDir[reloaded.RelDir] = reloaded
 	}
 	return nil
+}
+
+// IsWorkReplaced reports whether w's go.work file replaces modPath at ver.
+func (w *Workspace) IsWorkReplaced(modPath, ver string) bool {
+	for _, r := range w.workReplaces {
+		if r.oldPath == modPath && (r.oldVersion == "" || r.oldVersion == ver) {
+			return true
+		}
+	}
+	return false
 }
 
 // RelDirs returns the sorted list of module relative directories in w.
@@ -378,13 +419,11 @@ func (w *Workspace) RelDirs() []string {
 // A/go.mod while A/go.mod is being written.
 func (w *Workspace) LocalReplaceLayers(subset map[string]bool) [][]*Module {
 	var selected []*Module
-	inSubset := make(map[string]bool, len(w.Modules))
 	for _, m := range w.Modules {
 		if subset != nil && !subset[m.RelDir] {
 			continue
 		}
 		selected = append(selected, m)
-		inSubset[m.RelDir] = true
 	}
 	if len(selected) == 0 {
 		return nil
@@ -426,14 +465,14 @@ func (w *Workspace) LocalReplaceLayers(subset map[string]bool) [][]*Module {
 			}
 		}
 		if len(ready) == 0 {
-			// Cycle fallback: flush remaining modules in deterministic order.
+			// Cycle fallback: emit remaining modules as sequential single-module
+			// layers so cyclic replace targets are never tidied concurrently.
 			for _, m := range selected {
 				if !done[m.RelDir] {
-					ready = append(ready, m)
+					layers = append(layers, []*Module{m})
 					done[m.RelDir] = true
 				}
 			}
-			layers = append(layers, ready)
 			break
 		}
 		layers = append(layers, ready)
@@ -488,143 +527,146 @@ func (w *Workspace) LocalReplaceDependents(changedDirs []string) map[string]bool
 }
 
 // RewriteRequires updates required module versions in goModPath using modfile
-// directly in memory. Locally replaced requirements are never modified.
+// directly in memory. Replaced requirements are never modified.
 func RewriteRequires(goModPath string, updates map[string]string) (bool, error) {
-	orig, err := os.ReadFile(goModPath)
-	if err != nil {
-		return false, fmt.Errorf("read %s: %w", goModPath, err)
-	}
-	mf, err := modfile.Parse(goModPath, orig, nil)
-	if err != nil {
-		return false, fmt.Errorf("parse %s: %w", goModPath, err)
-	}
+	return editFileBytes(goModPath, func(orig []byte) ([]byte, bool, error) {
+		return rewriteRequiresBytes(goModPath, orig, updates)
+	})
+}
 
-	changed := false
-	for _, req := range mf.Require {
-		if isLocallyReplaced(mf.Replace, req.Mod.Path, req.Mod.Version) {
-			continue
+func rewriteRequiresBytes(filename string, orig []byte, updates map[string]string) ([]byte, bool, error) {
+	return editGoModBytes(filename, orig, func(mf *modfile.File) (bool, error) {
+		changed := false
+		for _, req := range mf.Require {
+			if isReplaced(mf.Replace, req.Mod.Path, req.Mod.Version) {
+				continue
+			}
+			target, ok := updates[req.Mod.Path]
+			if !ok || req.Mod.Version == target {
+				continue
+			}
+			if err := mf.AddRequire(req.Mod.Path, target); err != nil {
+				return false, fmt.Errorf("update require %s in %s: %w", req.Mod.Path, filename, err)
+			}
+			changed = true
 		}
-		target, ok := updates[req.Mod.Path]
-		if !ok || req.Mod.Version == target {
-			continue
-		}
-		if err := mf.AddRequire(req.Mod.Path, target); err != nil {
-			return false, fmt.Errorf("update require %s in %s: %w", req.Mod.Path, goModPath, err)
-		}
-		changed = true
-	}
-	if !changed {
-		return false, nil
-	}
-
-	mf.Cleanup()
-	formatted, err := mf.Format()
-	if err != nil {
-		return false, fmt.Errorf("format %s: %w", goModPath, err)
-	}
-	if err := WriteFileAtomic(goModPath, formatted, 0o644); err != nil {
-		return false, err
-	}
-	return true, nil
+		return changed, nil
+	})
 }
 
 // AddRequires adds or updates the given module@version requirements in
-// goModPath in memory (used by -all mode for transitive upgrades).
+// goModPath in memory (used by -all mode for transitive upgrades). Replaced
+// requirements are never modified.
 func AddRequires(goModPath string, updates map[string]string) (bool, error) {
-	orig, err := os.ReadFile(goModPath)
-	if err != nil {
-		return false, fmt.Errorf("read %s: %w", goModPath, err)
-	}
-	mf, err := modfile.Parse(goModPath, orig, nil)
-	if err != nil {
-		return false, fmt.Errorf("parse %s: %w", goModPath, err)
-	}
+	return editFileBytes(goModPath, func(orig []byte) ([]byte, bool, error) {
+		return addRequiresBytes(goModPath, orig, updates)
+	})
+}
 
-	existing := make(map[string]string, len(mf.Require))
-	for _, req := range mf.Require {
-		existing[req.Mod.Path] = req.Mod.Version
-	}
+func addRequiresBytes(filename string, orig []byte, updates map[string]string) ([]byte, bool, error) {
+	return editGoModBytes(filename, orig, func(mf *modfile.File) (bool, error) {
+		existing := make(map[string]string, len(mf.Require))
+		for _, req := range mf.Require {
+			existing[req.Mod.Path] = req.Mod.Version
+		}
 
-	changed := false
-	for modPath, target := range updates {
-		if isLocallyReplaced(mf.Replace, modPath, existing[modPath]) {
-			continue
+		changed := false
+		for _, modPath := range slices.Sorted(maps.Keys(updates)) {
+			target := updates[modPath]
+			if isReplaced(mf.Replace, modPath, existing[modPath]) {
+				continue
+			}
+			if existing[modPath] == target {
+				continue
+			}
+			if err := mf.AddRequire(modPath, target); err != nil {
+				return false, fmt.Errorf("add require %s@%s in %s: %w", modPath, target, filename, err)
+			}
+			changed = true
 		}
-		if existing[modPath] == target {
-			continue
-		}
-		if err := mf.AddRequire(modPath, target); err != nil {
-			return false, fmt.Errorf("add require %s@%s in %s: %w", modPath, target, goModPath, err)
-		}
-		changed = true
-	}
-	if !changed {
-		return false, nil
-	}
-
-	mf.Cleanup()
-	formatted, err := mf.Format()
-	if err != nil {
-		return false, fmt.Errorf("format %s: %w", goModPath, err)
-	}
-	if err := WriteFileAtomic(goModPath, formatted, 0o644); err != nil {
-		return false, err
-	}
-	return true, nil
+		return changed, nil
+	})
 }
 
 // SetGoVersion updates the go directive in goModPath in memory.
 func SetGoVersion(goModPath, goVer string) (oldVer string, changed bool, err error) {
-	orig, err := os.ReadFile(goModPath)
+	changed, err = editFileBytes(goModPath, func(orig []byte) ([]byte, bool, error) {
+		var out []byte
+		var ch bool
+		oldVer, out, ch, err = setGoVersionBytes(goModPath, orig, goVer)
+		return out, ch, err
+	})
+	return oldVer, changed, err
+}
+
+func setGoVersionBytes(filename string, orig []byte, goVer string) (oldVer string, out []byte, changed bool, err error) {
+	out, changed, err = editGoModBytes(filename, orig, func(mf *modfile.File) (bool, error) {
+		if mf.Go != nil {
+			oldVer = mf.Go.Version
+		}
+		if oldVer == goVer {
+			return false, nil
+		}
+		if err := mf.AddGoStmt(goVer); err != nil {
+			return false, fmt.Errorf("set go %s in %s: %w", goVer, filename, err)
+		}
+		return true, nil
+	})
+	return oldVer, out, changed, err
+}
+
+func editGoModBytes(filename string, orig []byte, mutate func(mf *modfile.File) (bool, error)) ([]byte, bool, error) {
+	mf, err := modfile.Parse(filename, orig, nil)
 	if err != nil {
-		return "", false, fmt.Errorf("read %s: %w", goModPath, err)
+		return nil, false, fmt.Errorf("parse %s: %w", filename, err)
 	}
-	mf, err := modfile.Parse(goModPath, orig, nil)
-	if err != nil {
-		return "", false, fmt.Errorf("parse %s: %w", goModPath, err)
-	}
-	if mf.Go != nil {
-		oldVer = mf.Go.Version
-	}
-	if oldVer == goVer {
-		return oldVer, false, nil
-	}
-	if err := mf.AddGoStmt(goVer); err != nil {
-		return "", false, fmt.Errorf("set go %s in %s: %w", goVer, goModPath, err)
+	changed, err := mutate(mf)
+	if err != nil || !changed {
+		return nil, false, err
 	}
 	mf.Cleanup()
 	formatted, err := mf.Format()
 	if err != nil {
-		return "", false, fmt.Errorf("format %s: %w", goModPath, err)
+		return nil, false, fmt.Errorf("format %s: %w", filename, err)
 	}
-	if err := WriteFileAtomic(goModPath, formatted, 0o644); err != nil {
-		return "", false, err
+	return formatted, true, nil
+}
+
+func editFileBytes(path string, transform func(orig []byte) ([]byte, bool, error)) (bool, error) {
+	orig, err := os.ReadFile(path)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", path, err)
 	}
-	return oldVer, true, nil
+	updated, changed, err := transform(orig)
+	if err != nil || !changed {
+		return false, err
+	}
+	if err := atomicfile.WriteFile(path, updated, 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // SetWorkGoVersion updates the go directive in a go.work file in memory.
 func SetWorkGoVersion(workPath, goVer string) (bool, error) {
-	orig, err := os.ReadFile(workPath)
+	return editFileBytes(workPath, func(orig []byte) ([]byte, bool, error) {
+		return setWorkGoVersionBytes(workPath, orig, goVer)
+	})
+}
+
+func setWorkGoVersionBytes(filename string, orig []byte, goVer string) ([]byte, bool, error) {
+	wf, err := modfile.ParseWork(filename, orig, nil)
 	if err != nil {
-		return false, fmt.Errorf("read %s: %w", workPath, err)
-	}
-	wf, err := modfile.ParseWork(workPath, orig, nil)
-	if err != nil {
-		return false, fmt.Errorf("parse %s: %w", workPath, err)
+		return nil, false, fmt.Errorf("parse %s: %w", filename, err)
 	}
 	if wf.Go != nil && wf.Go.Version == goVer {
-		return false, nil
+		return nil, false, nil
 	}
 	if err := wf.AddGoStmt(goVer); err != nil {
-		return false, fmt.Errorf("set go %s in %s: %w", goVer, workPath, err)
+		return nil, false, fmt.Errorf("set go %s in %s: %w", goVer, filename, err)
 	}
 	wf.Cleanup()
-	formatted := modfile.Format(wf.Syntax)
-	if err := WriteFileAtomic(workPath, formatted, 0o644); err != nil {
-		return false, err
-	}
-	return true, nil
+	return modfile.Format(wf.Syntax), true, nil
 }
 
 func parseModule(absDir, relDir string) (*Module, error) {
@@ -633,12 +675,16 @@ func parseModule(absDir, relDir string) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", goModPath, err)
 	}
+	return parseModuleBytes(absDir, relDir, goModPath, data)
+}
+
+func parseModuleBytes(absDir, relDir, goModPath string, data []byte) (*Module, error) {
 	mf, err := modfile.Parse(goModPath, data, nil)
 	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", goModPath, err)
 	}
 	if mf.Module == nil || mf.Module.Mod.Path == "" {
-		return nil, fmt.Errorf("%s: missing module directive", goModPath)
+		return nil, &MissingModuleDirectiveError{Path: goModPath}
 	}
 
 	var goVer string
@@ -673,13 +719,9 @@ func parseModule(absDir, relDir string) (*Module, error) {
 			Path:          r.Mod.Path,
 			Version:       r.Mod.Version,
 			Indirect:      r.Indirect,
+			Replaced:      isReplaced(mf.Replace, r.Mod.Path, r.Mod.Version),
 			LocalReplaced: isLocallyReplaced(mf.Replace, r.Mod.Path, r.Mod.Version),
 		})
-	}
-
-	tools := make([]string, 0, len(mf.Tool))
-	for _, t := range mf.Tool {
-		tools = append(tools, t.Path)
 	}
 
 	return &Module{
@@ -689,8 +731,58 @@ func parseModule(absDir, relDir string) (*Module, error) {
 		GoVersion:     goVer,
 		Requires:      reqs,
 		LocalReplaces: localReplaces,
-		Tools:         tools,
 	}, nil
+}
+
+func parseWorkReplaces(workFile string) ([]LocalReplace, []workReplaceRule, error) {
+	data, err := os.ReadFile(workFile)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read %s: %w", workFile, err)
+	}
+	return parseWorkReplacesBytes(workFile, data)
+}
+
+func parseWorkReplacesBytes(workFile string, data []byte) ([]LocalReplace, []workReplaceRule, error) {
+	wf, err := modfile.ParseWork(workFile, data, nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("parse %s: %w", workFile, err)
+	}
+	workDir := filepath.Dir(workFile)
+	var localReplaces []LocalReplace
+	var rules []workReplaceRule
+	for _, rep := range wf.Replace {
+		rules = append(rules, workReplaceRule{
+			oldPath:    rep.Old.Path,
+			oldVersion: rep.Old.Version,
+		})
+		if rep.New.Version != "" {
+			continue
+		}
+		target := filepath.FromSlash(rep.New.Path)
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(workDir, target)
+		}
+		absTarget, err := absClean(target)
+		if err != nil {
+			absTarget = filepath.Clean(target)
+		}
+		localReplaces = append(localReplaces, LocalReplace{
+			OldPath:    rep.Old.Path,
+			OldVersion: rep.Old.Version,
+			RawTarget:  rep.New.Path,
+			AbsTarget:  absTarget,
+		})
+	}
+	return localReplaces, rules, nil
+}
+
+func isReplaced(replaces []*modfile.Replace, modPath, ver string) bool {
+	for _, rep := range replaces {
+		if rep.Old.Path == modPath && (rep.Old.Version == "" || rep.Old.Version == ver) {
+			return true
+		}
+	}
+	return false
 }
 
 func isLocallyReplaced(replaces []*modfile.Replace, modPath, ver string) bool {
