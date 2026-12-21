@@ -73,7 +73,7 @@ func appendAllKindsFString(b []byte, v string) []byte {
 	return appendString(b, 0x72, v)
 }
 
-func appendAllKindsFBytes(b []byte, v []byte) []byte {
+func appendAllKindsFBytes(b, v []byte) []byte {
 	return appendBytes(b, 0x7a, v)
 }
 
@@ -702,8 +702,7 @@ func decodeSubItemInto(b []byte, dst *subItem) bool {
 			return false
 		}
 		b = b[n:]
-		switch num {
-		case 1:
+		if num == 1 {
 			if typ == protowire.BytesType {
 				v, m := protowire.ConsumeString(b)
 				if m < 0 {
@@ -734,8 +733,7 @@ func decodeMyGroupInto(b []byte, dst *myGroup) bool {
 			return false
 		}
 		b = b[n:]
-		switch num {
-		case 1:
+		if num == 1 {
 			if typ == protowire.BytesType {
 				v, m := protowire.ConsumeString(b)
 				if m < 0 {
@@ -766,8 +764,7 @@ func decodeRepGroupInto(b []byte, dst *repGroup) bool {
 			return false
 		}
 		b = b[n:]
-		switch num {
-		case 1:
+		if num == 1 {
 			if typ == protowire.VarintType {
 				v, m := protowire.ConsumeVarint(b)
 				if m < 0 {

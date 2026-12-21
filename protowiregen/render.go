@@ -34,18 +34,16 @@ func render(m *fileModel) ([]byte, error) {
 	w.p("package %s", m.Package)
 	w.nl()
 
-	if m.NeedsMath || m.NeedsProtowire {
+	switch {
+	case m.NeedsMath && m.NeedsProtowire:
 		w.p("import (")
-		if m.NeedsMath {
-			w.p(`"math"`)
-		}
-		if m.NeedsMath && m.NeedsProtowire {
-			w.nl()
-		}
-		if m.NeedsProtowire {
-			w.p(`"google.golang.org/protobuf/encoding/protowire"`)
-		}
+		w.p(`"math"`)
+		w.nl()
+		w.p(`"google.golang.org/protobuf/encoding/protowire"`)
 		w.p(")")
+		w.nl()
+	case m.NeedsProtowire:
+		w.p(`import "google.golang.org/protobuf/encoding/protowire"`)
 		w.nl()
 	}
 	for _, em := range m.Enums {
@@ -67,7 +65,7 @@ func render(m *fileModel) ([]byte, error) {
 }
 
 func tagLiteral(num protoreflect.FieldNumber, typ protowire.Type) string {
-	raw := protowire.AppendTag(nil, protowire.Number(num), typ)
+	raw := protowire.AppendTag(nil, num, typ)
 	parts := make([]string, len(raw))
 	for i, b := range raw {
 		parts[i] = fmt.Sprintf("0x%02x", b)
@@ -186,7 +184,11 @@ func renderEncodeField(w *codeWriter, f encodeFieldModel, exported bool) {
 		w.p("return append(b, %s)", endTag)
 		w.p("}")
 	case encodeScalar:
-		w.p("func %s(b []byte, v %s) []byte {", f.FuncName, f.Spec.GoType)
+		if f.Spec.GoType == "[]byte" {
+			w.p("func %s(b, v []byte) []byte {", f.FuncName)
+		} else {
+			w.p("func %s(b []byte, v %s) []byte {", f.FuncName, f.Spec.GoType)
+		}
 		if f.Spec.Kind == protoreflect.BoolKind {
 			tag := tagLiteral(f.Number, f.Spec.WireNum)
 			if f.EmitZero {
@@ -219,7 +221,11 @@ func renderEncodeField(w *codeWriter, f encodeFieldModel, exported bool) {
 		w.p("}")
 	case encodeMapScalar:
 		entryTag := tagLiteral(f.Number, protowire.BytesType)
-		w.p("func %s(b []byte, k %s, v %s) []byte {", f.FuncName, f.KeySpec.GoType, f.Spec.GoType)
+		if f.KeySpec.GoType == f.Spec.GoType {
+			w.p("func %s(b []byte, k, v %s) []byte {", f.FuncName, f.Spec.GoType)
+		} else {
+			w.p("func %s(b []byte, k %s, v %s) []byte {", f.FuncName, f.KeySpec.GoType, f.Spec.GoType)
+		}
 		w.p("b = append(b, %s, 0)", entryTag)
 		w.p("pos := len(b) - 1")
 		renderAppendMapField(w, 1, f.KeySpec, "k")
@@ -380,9 +386,16 @@ func renderDecodeMsg(w *codeWriter, dm decodeMsgModel, cyclic bool) {
 	w.p("return false")
 	w.p("}")
 	w.p("b = b[n:]")
-	if len(dm.Fields) > 0 {
+	switch len(dm.Fields) {
+	case 0:
+	case 1:
+		w.p("if num == %d {", dm.Fields[0].Number)
+		renderDecodeField(w, dm.Fields[0], cyclic)
+		w.p("}")
+	default:
 		w.p("switch num {")
 		for _, f := range dm.Fields {
+			w.p("case %d:", f.Number)
 			renderDecodeField(w, f, cyclic)
 		}
 		w.p("}")
@@ -406,7 +419,6 @@ func renderDecodeField(w *codeWriter, f decodeFieldModel, cyclic bool) {
 		return fmt.Sprintf("%s(%s, %s)", f.SubIntoFn, rawArg, dstArg)
 	}
 
-	w.p("case %d:", f.Number)
 	switch f.Kind {
 	case decodeMessage, decodeGroup:
 		if f.Kind == decodeGroup {

@@ -517,7 +517,7 @@ func hasDecodeCycle(
 func validateModel(m *fileModel) error {
 	decls := make(map[string]protoreflect.FullName)
 	claim := func(name string, owner protoreflect.FullName, hint string, userDecl bool) error {
-		if !token.IsIdentifier(name) || token.IsKeyword(name) || name == "_" ||
+		if !token.IsIdentifier(name) || name == "_" ||
 			predeclaredUsed[name] || name == "init" ||
 			(m.Package == "main" && name == "main") ||
 			(m.NeedsMath && name == "math") ||
@@ -573,7 +573,7 @@ func validateModel(m *fileModel) error {
 		}
 		fieldDecls := make(map[string]protoreflect.FullName, len(dm.Fields))
 		for _, f := range dm.Fields {
-			if !token.IsIdentifier(f.FieldName) || token.IsKeyword(f.FieldName) || f.FieldName == "_" {
+			if !token.IsIdentifier(f.FieldName) || f.FieldName == "_" {
 				return fmt.Errorf("protowiregen: invalid Go field identifier %q for %s (use Config.FieldName to override)", f.FieldName, f.FullName)
 			}
 			if m.Exported && !token.IsExported(f.FieldName) {
@@ -620,5 +620,5 @@ func emittedHelpers(flags helperFlags, exported bool) []helperDecl {
 
 // isSingleByteTag reports whether a field tag fits in one varint byte (num <= 15).
 func isSingleByteTag(num protoreflect.FieldNumber) bool {
-	return protowire.SizeTag(protowire.Number(num)) == 1
+	return protowire.SizeTag(num) == 1
 }

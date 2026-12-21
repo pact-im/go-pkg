@@ -19,6 +19,7 @@
 package protowiregen
 
 import (
+	"errors"
 	"fmt"
 	"go/token"
 	"strings"
@@ -78,11 +79,11 @@ type Config struct {
 // Generate produces formatted Go source code for cfg. It returns an error on
 // invalid Package/Header, nil descriptors, or invalid/colliding identifiers.
 func Generate(cfg Config) ([]byte, error) {
-	if !token.IsIdentifier(cfg.Package) || token.IsKeyword(cfg.Package) || cfg.Package == "_" {
+	if !token.IsIdentifier(cfg.Package) || cfg.Package == "_" {
 		return nil, fmt.Errorf("protowiregen: invalid Package %q", cfg.Package)
 	}
 	if strings.ContainsAny(cfg.Header, "\r\n") {
-		return nil, fmt.Errorf("protowiregen: Header must be a single line")
+		return nil, errors.New("protowiregen: Header must be a single line")
 	}
 	model, err := plan(cfg)
 	if err != nil {

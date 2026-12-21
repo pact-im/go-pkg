@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
@@ -22,7 +21,7 @@ func ExampleGenerate() {
 			Field: []*descriptorpb.FieldDescriptorProto{
 				{
 					Name:   new("name"),
-					Number: proto.Int32(1),
+					Number: new(int32(1)),
 					Label:  descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
 					Type:   descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
 				},

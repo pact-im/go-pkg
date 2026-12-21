@@ -41,13 +41,12 @@ func goIdent(s string) string {
 		if isAllUpperWord(s) {
 			s = strings.ToLower(s)
 		}
-		r := []rune(s)
-		r[0] = unicode.ToUpper(r[0])
-		return string(r)
+		r, size := utf8.DecodeRuneInString(s)
+		return string(unicode.ToUpper(r)) + s[size:]
 	}
-	parts := strings.Split(s, "_")
 	var b strings.Builder
-	for _, p := range parts {
+	b.Grow(len(s))
+	for p := range strings.SplitSeq(s, "_") {
 		if p == "" {
 			continue
 		}
@@ -55,9 +54,10 @@ func goIdent(s string) string {
 			b.WriteString(upper)
 			continue
 		}
-		r := []rune(strings.ToLower(p))
-		r[0] = unicode.ToUpper(r[0])
-		b.WriteString(string(r))
+		lower := strings.ToLower(p)
+		r, size := utf8.DecodeRuneInString(lower)
+		b.WriteRune(unicode.ToUpper(r))
+		b.WriteString(lower[size:])
 	}
 	return b.String()
 }
