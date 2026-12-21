@@ -52,6 +52,7 @@ func (f *fullRW) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	f.hijackCalls++
 	return nil, nil, nil
 }
+
 func (f *fullRW) ReadFrom(src io.Reader) (int64, error) {
 	f.readFromCalls++
 	return io.Copy(&f.buf, src)
@@ -63,6 +64,7 @@ func (f *fullRW) Push(target string, _ *http.PushOptions) error {
 	f.pushTarget = target
 	return nil
 }
+
 func (f *fullRW) WriteString(s string) (int, error) {
 	f.writeStringCalls++
 	return f.buf.WriteString(s)
@@ -114,6 +116,7 @@ func (o *fullOverlay) WriteString(s string) (int, error) {
 	o.bytes += int64(n)
 	return n, err
 }
+
 func (o *fullOverlay) ReadFrom(r io.Reader) (int64, error) {
 	o.readFroms++
 	n, err := o.w.(io.ReaderFrom).ReadFrom(r)
@@ -124,24 +127,29 @@ func (o *fullOverlay) Flush()            { o.flushes++; o.w.(http.Flusher).Flush
 func (o *fullOverlay) FlushError() error { o.flushErrs++; return o.w.(httpFlushError).FlushError() }
 func (o *fullOverlay) CloseNotify() <-chan bool {
 	o.closeNotifs++
-	return o.w.(http.CloseNotifier).CloseNotify()
+	return o.w.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Test preservation of deprecated http.CloseNotifier.
 }
+
 func (o *fullOverlay) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	o.hijacks++
 	return o.w.(http.Hijacker).Hijack()
 }
+
 func (o *fullOverlay) SetReadDeadline(d time.Time) error {
 	o.readDL++
 	return o.w.(httpDeadliner).SetReadDeadline(d)
 }
+
 func (o *fullOverlay) SetWriteDeadline(d time.Time) error {
 	o.writeDL++
 	return o.w.(httpDeadliner).SetWriteDeadline(d)
 }
+
 func (o *fullOverlay) EnableFullDuplex() error {
 	o.fullDuplex++
 	return o.w.(httpFullDuplexEnabler).EnableFullDuplex()
 }
+
 func (o *fullOverlay) Push(t string, opts *http.PushOptions) error {
 	o.pushes++
 	return o.w.(http.Pusher).Push(t, opts)
@@ -172,7 +180,7 @@ func TestAll512Combinations(t *testing.T) {
 		}
 		fl, hasFlusher := sw.(http.Flusher)
 		fle, hasFlushErr := sw.(httpFlushError)
-		cn, hasClose := sw.(http.CloseNotifier)
+		cn, hasClose := sw.(http.CloseNotifier) //nolint:staticcheck // Test preservation of deprecated http.CloseNotifier.
 		hj, hasHijack := sw.(http.Hijacker)
 		rf, hasRF := sw.(io.ReaderFrom)
 		dler, hasDL := sw.(httpDeadliner)
@@ -239,7 +247,7 @@ func TestWrapAndWrapValue_FullInterfaceDelegation(t *testing.T) {
 		_, _ = io.Copy(sw, struct{ io.Reader }{strings.NewReader("!")})
 		sw.(http.Flusher).Flush()
 		_ = sw.(httpFlushError).FlushError()
-		_ = sw.(http.CloseNotifier).CloseNotify()
+		_ = sw.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Test preservation of deprecated http.CloseNotifier.
 		_, _, _ = sw.(http.Hijacker).Hijack()
 		dl := time.Unix(100, 0)
 		_ = sw.(httpDeadliner).SetReadDeadline(dl)
@@ -265,14 +273,14 @@ func TestWrapAndWrapValue_FullInterfaceDelegation(t *testing.T) {
 
 	t.Run("Wrap full overlay intercepts all optional interfaces", func(t *testing.T) {
 		base := newFullRW()
-		ov := &fullOverlay{minimalOverlay: minimalOverlay{w: base}}
+		ov := &fullOverlay{w: base}
 		sw := Wrap(base, ov)
 
 		_, _ = io.WriteString(sw, "abc")
 		_, _ = io.Copy(sw, struct{ io.Reader }{strings.NewReader("def")})
 		sw.(http.Flusher).Flush()
 		_ = sw.(httpFlushError).FlushError()
-		_ = sw.(http.CloseNotifier).CloseNotify()
+		_ = sw.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Test preservation of deprecated http.CloseNotifier.
 		_, _, _ = sw.(http.Hijacker).Hijack()
 		dl := time.Unix(200, 0)
 		_ = sw.(httpDeadliner).SetReadDeadline(dl)
@@ -293,7 +301,7 @@ func TestWrapAndWrapValue_FullInterfaceDelegation(t *testing.T) {
 
 	t.Run("FlushError falls back to overlay.Flush when overlay implements only Flusher", func(t *testing.T) {
 		base := newFullRW()
-		sw, ov := WrapValue(base, flushOnlyOverlay{minimalOverlay: minimalOverlay{w: base}})
+		sw, ov := WrapValue(base, flushOnlyOverlay{w: base})
 		if err := sw.(httpFlushError).FlushError(); err != nil {
 			t.Fatal(err)
 		}
@@ -310,7 +318,7 @@ func TestNestedWrapAndResponseController(t *testing.T) {
 	// Layer 1 (inner): minimal overlay
 	sw1, ov1 := WrapValue(base, minimalOverlay{w: base})
 	// Layer 2 (middle): intercepts Flush
-	sw2, ov2 := WrapValue(sw1, flushOnlyOverlay{minimalOverlay: minimalOverlay{w: sw1}})
+	sw2, ov2 := WrapValue(sw1, flushOnlyOverlay{w: sw1})
 	// Layer 3 (outer): minimal overlay
 	sw3, ov3 := WrapValue(sw2, minimalOverlay{w: sw2})
 
@@ -395,7 +403,7 @@ func TestUnwrap_NonWrappedAndNil(t *testing.T) {
 func TestEdgeCases_PartialDeadlineAndFlushErrorSymmetry(t *testing.T) {
 	t.Run("overlay implementing only SetWriteDeadline is invoked", func(t *testing.T) {
 		base := newFullRW()
-		sw1, ov := WrapValue(base, writeDeadlineOnlyOverlay{minimalOverlay: minimalOverlay{w: base}})
+		sw1, ov := WrapValue(base, writeDeadlineOnlyOverlay{w: base})
 		sw2, _ := WrapValue(sw1, minimalOverlay{w: sw1})
 
 		dl := time.Unix(300, 0)
@@ -416,7 +424,7 @@ func TestEdgeCases_PartialDeadlineAndFlushErrorSymmetry(t *testing.T) {
 
 	t.Run("FlushError-only overlay is invoked via Flusher.Flush", func(t *testing.T) {
 		base := &flushErrRW{}
-		sw1, ov := WrapValue(base, flushErrOverlay{minimalOverlay: minimalOverlay{w: base}})
+		sw1, ov := WrapValue(base, flushErrOverlay{w: base})
 		sw2 := Wrap(sw1, &minimalOverlay{w: sw1})
 
 		sw2.(http.Flusher).Flush()
@@ -437,7 +445,7 @@ func TestEdgeCases_PartialDeadlineAndFlushErrorSymmetry(t *testing.T) {
 
 	t.Run("overlay implementing only SetReadDeadline is invoked", func(t *testing.T) {
 		base := newFullRW()
-		sw1, ov := WrapValue(base, readDeadlineOnlyOverlay{minimalOverlay: minimalOverlay{w: base}})
+		sw1, ov := WrapValue(base, readDeadlineOnlyOverlay{w: base})
 		sw2 := Wrap(sw1, &minimalOverlay{w: sw1})
 
 		dl := time.Unix(400, 0)
@@ -458,14 +466,14 @@ func TestEdgeCases_PartialDeadlineAndFlushErrorSymmetry(t *testing.T) {
 
 	t.Run("nested fullOverlay inner + minimalOverlay outer forwards all hooked methods via next", func(t *testing.T) {
 		base := newFullRW()
-		inner := &fullOverlay{minimalOverlay: minimalOverlay{w: base}}
+		inner := &fullOverlay{w: base}
 		sw1 := Wrap(base, inner)
 		sw2, _ := WrapValue(sw1, minimalOverlay{w: sw1})
 
 		_, _ = io.Copy(sw2, struct{ io.Reader }{strings.NewReader("xyz")})
 		sw2.(http.Flusher).Flush()
 		_ = sw2.(httpFlushError).FlushError()
-		_ = sw2.(http.CloseNotifier).CloseNotify()
+		_ = sw2.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Test preservation of deprecated http.CloseNotifier.
 		_, _, _ = sw2.(http.Hijacker).Hijack()
 		dl := time.Unix(500, 0)
 		_ = sw2.(httpDeadliner).SetReadDeadline(dl)
@@ -604,7 +612,7 @@ func TestDetectCombo_EachOptionalInterfaceViaWrap(t *testing.T) {
 			check(bitFlusher, ok)
 			_, ok = sw.(httpFlushError)
 			check(bitFlushError, ok)
-			_, ok = sw.(http.CloseNotifier)
+			_, ok = sw.(http.CloseNotifier) //nolint:staticcheck // Test preservation of deprecated http.CloseNotifier.
 			check(bitCloseNotifier, ok)
 			_, ok = sw.(http.Hijacker)
 			check(bitHijacker, ok)
@@ -675,7 +683,7 @@ func TestWrap_ResponseControllerAndWriteStringFallback(t *testing.T) {
 	t.Run("ResponseController.Flush preserves FlushError via FlushError overlay", func(t *testing.T) {
 		wantErr := errors.New("flush failed")
 		base := &flushErrRW{err: wantErr}
-		sw, ov := WrapValue(base, flushErrOverlay{minimalOverlay: minimalOverlay{w: base}})
+		sw, ov := WrapValue(base, flushErrOverlay{w: base})
 		if err := http.NewResponseController(sw).Flush(); !errors.Is(err, wantErr) {
 			t.Fatalf("got err %v, want %v", err, wantErr)
 		}
@@ -699,6 +707,7 @@ func (o *rewriteOverlay) WriteHeader(code int) {
 	}
 	o.w.WriteHeader(code)
 }
+
 func (o *rewriteOverlay) Write(p []byte) (int, error) {
 	if o.writeErr != nil {
 		return 0, o.writeErr
@@ -872,7 +881,7 @@ func BenchmarkWrapNested3(b *testing.B) {
 
 func BenchmarkWrappedWriteString(b *testing.B) {
 	base := newFullRW()
-	sw, _ := WrapValue(base, fullOverlay{minimalOverlay: minimalOverlay{w: base}})
+	sw, _ := WrapValue(base, fullOverlay{w: base})
 	ws := sw.(io.StringWriter)
 	b.ReportAllocs()
 	for b.Loop() {

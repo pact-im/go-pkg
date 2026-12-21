@@ -176,7 +176,7 @@ func detectCaps(w http.ResponseWriter) uint16 {
 	if _, ok := w.(httpFlushError); ok {
 		caps |= bitFlushError
 	}
-	if _, ok := w.(http.CloseNotifier); ok {
+	if _, ok := w.(http.CloseNotifier); ok { //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by underlying writer.
 		caps |= bitCloseNotifier
 	}
 	if _, ok := w.(http.Hijacker); ok {
@@ -306,12 +306,12 @@ func (c *rwCore) flushError() error {
 
 func (c *rwCore) closeNotify() <-chan bool {
 	if c.selfHooks&bitCloseNotifier != 0 {
-		return c.overlay.(http.CloseNotifier).CloseNotify()
+		return c.overlay.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by overlay.
 	}
 	if c.innerHooked&bitCloseNotifier == 0 {
-		return c.base.(http.CloseNotifier).CloseNotify()
+		return c.base.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by base writer.
 	}
-	return c.next.(http.CloseNotifier).CloseNotify()
+	return c.next.(http.CloseNotifier).CloseNotify() //nolint:staticcheck // Preserve deprecated http.CloseNotifier when implemented by inner layer.
 }
 
 func (c *rwCore) hijack() (net.Conn, *bufio.ReadWriter, error) {
