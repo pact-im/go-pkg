@@ -107,7 +107,7 @@ func resolveGitDir(ctx context.Context, program, root string) (string, error) {
 			return candidate, nil
 		}
 	}
-	return "", fmt.Errorf("could not locate jj git store")
+	return "", errors.New("could not locate jj git store")
 }
 
 // Name returns "jj".
@@ -299,7 +299,7 @@ func (r *Repo) Push(ctx context.Context, remote, ref string, tags []string) erro
 	}
 	if len(tags) > 0 {
 		if r.gitDir == "" {
-			return fmt.Errorf("jj push tags: underlying git store not found")
+			return errors.New("jj push tags: underlying git store not found")
 		}
 		if remote == "" {
 			remote = "origin"

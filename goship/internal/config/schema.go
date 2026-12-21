@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 )
 
@@ -139,11 +140,11 @@ func ParseWorkFile(data []byte) (WorkFile, error) {
 		return WorkFile{}, fmt.Errorf("parse work config: %w", err)
 	}
 	if len(wf.Use) == 0 {
-		return WorkFile{}, fmt.Errorf("parse work config: use must not be empty")
+		return WorkFile{}, errors.New("parse work config: use must not be empty")
 	}
 	for name, dir := range wf.Use {
 		if name == "" {
-			return WorkFile{}, fmt.Errorf("parse work config: use key must not be empty")
+			return WorkFile{}, errors.New("parse work config: use key must not be empty")
 		}
 		if dir == "" {
 			return WorkFile{}, fmt.Errorf("parse work config: use.%s must not be empty", name)

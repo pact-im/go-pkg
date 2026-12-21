@@ -94,6 +94,7 @@ func MemHarness() Harness {
 	return Harness{
 		Name: "mem",
 		Setup: func(t *testing.T, fixture string) Fixture {
+			t.Helper()
 			ar := ParseFixture(t, fixture)
 			files := make(map[string][]byte, len(ar.Files))
 			for _, f := range ar.Files {
@@ -116,6 +117,7 @@ func GitHarness() Harness {
 		Name:     "git",
 		Binaries: []string{"git"},
 		Setup: func(t *testing.T, fixture string) Fixture {
+			t.Helper()
 			dir := t.TempDir()
 			RunCmd(t, dir, nil, "git", "init", "-b", "main")
 			RunCmd(t, dir, nil, "git", "config", "user.name", "Test User")
@@ -134,11 +136,13 @@ func GitHarness() Harness {
 				VCS: v,
 				Dir: dir,
 				CommitFile: func(t *testing.T, relPath, content string) {
+					t.Helper()
 					WriteFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
 					RunCmd(t, dir, nil, "git", "add", relPath)
 					RunCmd(t, dir, nil, "git", "commit", "-m", "update "+relPath)
 				},
 				CreateBranch: func(t *testing.T, name string) {
+					t.Helper()
 					RunCmd(t, dir, nil, "git", "branch", name)
 				},
 			}
@@ -153,6 +157,7 @@ func HgHarness() Harness {
 		Name:     "hg",
 		Binaries: []string{"hg"},
 		Setup: func(t *testing.T, fixture string) Fixture {
+			t.Helper()
 			dir := t.TempDir()
 			RunCmd(t, dir, hgEnv, "hg", "init")
 			hgrc := "[ui]\nusername = Test User <test@example.com>\n"
@@ -169,6 +174,7 @@ func HgHarness() Harness {
 				VCS: v,
 				Dir: dir,
 				CommitFile: func(t *testing.T, relPath, content string) {
+					t.Helper()
 					WriteFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
 					RunCmd(t, dir, hgEnv, "hg", "commit", "-m", "update "+relPath, relPath)
 				},
@@ -183,6 +189,7 @@ func FossilHarness() Harness {
 		Name:     "fossil",
 		Binaries: []string{"fossil"},
 		Setup: func(t *testing.T, fixture string) Fixture {
+			t.Helper()
 			base := t.TempDir()
 			repoDB := filepath.Join(base, "repo.fossil")
 			dir := filepath.Join(base, "work")
@@ -204,6 +211,7 @@ func FossilHarness() Harness {
 				VCS: v,
 				Dir: dir,
 				CommitFile: func(t *testing.T, relPath, content string) {
+					t.Helper()
 					RunCmd(t, dir, nil, "fossil", "update")
 					WriteFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
 					RunCmd(t, dir, nil,
@@ -223,6 +231,7 @@ func JJHarness() Harness {
 		Name:     "jj",
 		Binaries: []string{"jj", "git"},
 		Setup: func(t *testing.T, fixture string) Fixture {
+			t.Helper()
 			dir := t.TempDir()
 			RunCmd(t, dir, nil, "jj", "git", "init", "--colocate")
 			RunCmd(t, dir, nil, "jj", "config", "set", "--repo", "user.name", "Test User")
@@ -242,6 +251,7 @@ func JJHarness() Harness {
 				VCS: v,
 				Dir: dir,
 				CommitFile: func(t *testing.T, relPath, content string) {
+					t.Helper()
 					RunCmd(t, dir, nil, "jj", "new", "main")
 					WriteFile(t, filepath.Join(dir, filepath.FromSlash(relPath)), content)
 					RunCmd(t, dir, nil, "jj", "commit", "-m", "update "+relPath)
@@ -249,6 +259,7 @@ func JJHarness() Harness {
 					RunCmd(t, dir, nil, "jj", "edit", "main")
 				},
 				CreateBranch: func(t *testing.T, name string) {
+					t.Helper()
 					RunCmd(t, dir, nil, "jj", "bookmark", "create", name, "-r", "main")
 				},
 			}
@@ -361,7 +372,7 @@ func RunCmd(t *testing.T, dir string, extraEnv []string, name string, args ...st
 // output and failing t on error.
 func RunCmdOutput(t *testing.T, dir string, extraEnv []string, name string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command(name, args...)
+	cmd := exec.CommandContext(t.Context(), name, args...)
 	cmd.Dir = dir
 	if len(extraEnv) > 0 {
 		cmd.Env = append(os.Environ(), extraEnv...)
@@ -377,7 +388,7 @@ func RunCmdOutput(t *testing.T, dir string, extraEnv []string, name string, args
 // index without requiring OS symlink privileges on Windows.
 func AddGitSymlink(t *testing.T, dir string, extraEnv []string, relPath, target string) {
 	t.Helper()
-	cmd := exec.Command("git", "hash-object", "-w", "--stdin")
+	cmd := exec.CommandContext(t.Context(), "git", "hash-object", "-w", "--stdin")
 	cmd.Dir = dir
 	if len(extraEnv) > 0 {
 		cmd.Env = append(os.Environ(), extraEnv...)

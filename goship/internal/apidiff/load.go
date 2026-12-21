@@ -282,7 +282,7 @@ func loadCommitModulesWithPeers(
 		}
 		for _, pkg := range pkgs {
 			if len(pkg.Errors) > 0 {
-				return nil, fmt.Errorf("load %s (%s) at %s: %v", modDir, pkg.PkgPath, rev, pkg.Errors[0])
+				return nil, fmt.Errorf("load %s (%s) at %s: %w", modDir, pkg.PkgPath, rev, pkg.Errors[0])
 			}
 		}
 		out[modDir] = pkgs

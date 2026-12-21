@@ -79,7 +79,7 @@ func (s *session) Publish(ctx context.Context) (vcs.PublishResult, error) {
 
 	if len(s.tags) > 0 {
 		if s.repo.gitDir == "" {
-			return vcs.PublishResult{}, fmt.Errorf("jj publish tags: underlying git store not found")
+			return vcs.PublishResult{}, errors.New("jj publish tags: underlying git store not found")
 		}
 		// Export JJ commits into the underlying Git store before tagging.
 		if _, err := runJJ(ctx, s.repo.program, s.repo.root, "git", "export"); err != nil {

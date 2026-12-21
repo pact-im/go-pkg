@@ -493,12 +493,14 @@ func TestGitRepositoryLayouts(t *testing.T) {
 		{
 			name: "bare clone",
 			setup: func(t *testing.T, base vcstest.Fixture) (string, layoutVerifyFunc) {
+				t.Helper()
 				bare := filepath.Join(t.TempDir(), "repo.git")
 				vcstest.RunCmd(t, t.TempDir(), nil, "git", "clone", "--bare", base.Dir, bare)
 				vcstest.RunCmd(t, bare, nil, "git", "config", "user.name", "Test User")
 				vcstest.RunCmd(t, bare, nil, "git", "config", "user.email", "test@example.com")
 				startHead := gitOutput(t, bare, "rev-parse", "refs/heads/main")
 				return bare, func(t *testing.T, _ vcs.VCS, res *release.Result) {
+					t.Helper()
 					endHead := gitOutput(t, bare, "rev-parse", "refs/heads/main")
 					wantHead := res.Repos[0].Publish.FinalID
 					if endHead == startHead || endHead != wantHead {
@@ -510,11 +512,13 @@ func TestGitRepositoryLayouts(t *testing.T) {
 		{
 			name: "linked git worktree (.git file)",
 			setup: func(t *testing.T, base vcstest.Fixture) (string, layoutVerifyFunc) {
+				t.Helper()
 				wt := filepath.Join(t.TempDir(), "linked-wt")
 				vcstest.RunCmd(t, base.Dir, nil,
 					"git", "worktree", "add", "-b", "release-wt", wt, "main",
 				)
 				return wt, func(t *testing.T, _ vcs.VCS, res *release.Result) {
+					t.Helper()
 					got := gitOutput(t, wt, "rev-parse", "HEAD")
 					want := res.Repos[0].Publish.FinalID
 					if got != want {
@@ -526,6 +530,7 @@ func TestGitRepositoryLayouts(t *testing.T) {
 		{
 			name: "git submodule with its own go.mod is ignored",
 			setup: func(t *testing.T, base vcstest.Fixture) (string, layoutVerifyFunc) {
+				t.Helper()
 				sub := vcstest.GitHarness().Setup(t, "single.txtar")
 				vcstest.RunCmd(t, base.Dir, nil,
 					"git", "-c", "protocol.file.allow=always",
@@ -538,6 +543,7 @@ func TestGitRepositoryLayouts(t *testing.T) {
 		{
 			name: "tracked symlink (mode 120000) is skipped",
 			setup: func(t *testing.T, base vcstest.Fixture) (string, layoutVerifyFunc) {
+				t.Helper()
 				vcstest.AddGitSymlink(t, base.Dir, nil, "a/link.go", "a.go")
 				vcstest.RunCmd(t, base.Dir, nil, "git", "commit", "-m", "add symlink")
 				return base.Dir, nil
@@ -546,9 +552,11 @@ func TestGitRepositoryLayouts(t *testing.T) {
 		{
 			name: "detached HEAD tags commits without moving main",
 			setup: func(t *testing.T, base vcstest.Fixture) (string, layoutVerifyFunc) {
+				t.Helper()
 				startMain := gitOutput(t, base.Dir, "rev-parse", "refs/heads/main")
 				vcstest.RunCmd(t, base.Dir, nil, "git", "checkout", "--detach", "HEAD")
 				return base.Dir, func(t *testing.T, _ vcs.VCS, _ *release.Result) {
+					t.Helper()
 					got := gitOutput(t, base.Dir, "rev-parse", "refs/heads/main")
 					if got != startMain {
 						t.Fatalf("main moved from %s to %s on detached HEAD release", startMain, got)
@@ -559,9 +567,11 @@ func TestGitRepositoryLayouts(t *testing.T) {
 		{
 			name: "conflicting dirty go.mod fails safely with zero leaked tags",
 			setup: func(t *testing.T, base vcstest.Fixture) (string, layoutVerifyFunc) {
+				t.Helper()
 				dirtyMod := filepath.Join(base.Dir, "b", "go.mod")
 				vcstest.WriteFile(t, dirtyMod, "module example.com/b\n\n// conflicting local edit\n")
 				return base.Dir, func(t *testing.T, v vcs.VCS, _ *release.Result) {
+					t.Helper()
 					tags, err := v.Tags(ctx)
 					if err != nil {
 						t.Fatal(err)

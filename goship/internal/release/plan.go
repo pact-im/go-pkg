@@ -579,7 +579,7 @@ func filterChanged(
 				Repo:   m.Repo,
 				Path:   m.Path,
 				Dir:    m.Dir,
-				Reason: fmt.Sprintf("unchanged since %s", ch.LatestTag),
+				Reason: "unchanged since " + ch.LatestTag,
 			})
 		}
 	}

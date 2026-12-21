@@ -75,7 +75,7 @@ func Open(ctx context.Context, dir string, cfg Config) (vcs.VCS, error) {
 		}
 	}
 	if root == "" || repoDB == "" {
-		return nil, fmt.Errorf("could not determine fossil root and repository from status")
+		return nil, errors.New("could not determine fossil root and repository from status")
 	}
 	return &Repo{
 		root:    root,
