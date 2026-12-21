@@ -25,11 +25,11 @@ type Graph struct {
 
 // HoldRecord explains why a candidate upgrade was held back at CurrentVersion.
 type HoldRecord struct {
-	Path           string `json:"path"`
-	CurrentVersion string `json:"currentVersion,omitzero"`
-	TargetVersion  string `json:"targetVersion,omitzero"`
-	Reason         string `json:"reason"`
-	CausedBy       string `json:"causedBy,omitzero"`
+	Path           string     `json:"path"`
+	CurrentVersion string     `json:"currentVersion,omitzero"`
+	TargetVersion  string     `json:"targetVersion,omitzero"`
+	Reason         HoldReason `json:"reason"`
+	CausedBy       string     `json:"causedBy,omitzero"`
 }
 
 // NewGraph allocates an empty MVS implication Graph.
@@ -69,10 +69,8 @@ func (g *Graph) AddGoModBytes(modPath, filename string, data []byte) error {
 	return nil
 }
 
-// ReverseClose computes the reverse MVS closure of initialHolds over g in
-// O(|V| + |E|). Whenever candidate A@target requires a held module B at a
-// version strictly higher than B's current version, A is also held with a
-// causal explanation pointing to B.
+// ReverseClose computes the reverse MVS closure of initialHolds over g.
+// Any candidate requiring a held module at a disallowed version is also held.
 func ReverseClose(
 	g *Graph,
 	currentVersions map[string]string,
@@ -86,41 +84,70 @@ func ReverseClose(
 		return held
 	}
 
-	// Build reverse adjacency: to -> sorted incoming edges from active candidates.
+	// Build reverse adjacency across all modules in g.Edges so multi-hop
+	// transitive chains through intermediate non-candidate modules propagate.
 	rev := make(map[string][]ImplicationEdge)
 	for _, from := range slices.Sorted(maps.Keys(g.Edges)) {
-		if _, ok := candidateVersions[from]; !ok {
-			continue
-		}
 		for _, edge := range g.Edges[from] {
 			rev[edge.To] = append(rev[edge.To], edge)
 		}
 	}
 
-	queue := slices.Sorted(maps.Keys(held))
+	blocked := make(map[string]HoldRecord, len(held))
+	maps.Copy(blocked, held)
+
+	queue := slices.Sorted(maps.Keys(blocked))
 	for len(queue) > 0 {
 		b := queue[0]
 		queue = queue[1:]
 		curB := currentVersions[b]
-		reasonB := held[b].Reason
+		recB := blocked[b]
 
 		for _, edge := range rev[b] {
 			a := edge.From
-			if _, alreadyHeld := held[a]; alreadyHeld {
+			if _, alreadyBlocked := blocked[a]; alreadyBlocked {
 				continue
 			}
-			// Upgrading A forces B >= edge.MinVersion. If B is held at curB and
-			// edge.MinVersion > curB (or B wasn't in the graph at all), A cannot upgrade.
+			// Upgrading A forces B >= edge.MinVersion. If B is already at or above
+			// edge.MinVersion, A does not force B upward.
 			if curB != "" && semver.IsValid(curB) && semver.IsValid(edge.MinVersion) &&
 				semver.Compare(edge.MinVersion, curB) <= 0 {
 				continue
 			}
-			held[a] = HoldRecord{
+			// Version-specific policy holds (bump level, cooldown, Go version ceiling)
+			// only block edges that actually force a disallowed version of B.
+			switch recB.Reason.Code {
+			case HoldBump:
+				if curB != "" && CheckBump(recB.Reason.Bump, curB, edge.MinVersion) == nil {
+					continue
+				}
+			case HoldGoVersion, HoldCooldown:
+				if semver.IsValid(edge.MinVersion) && semver.IsValid(recB.TargetVersion) &&
+					semver.Compare(edge.MinVersion, recB.TargetVersion) < 0 {
+					continue
+				}
+			}
+
+			causedBy := b
+			if _, bHeld := held[b]; !bHeld && recB.CausedBy != "" {
+				causedBy = recB.CausedBy
+			}
+			cause := recB.Reason
+			recA := HoldRecord{
 				Path:           a,
 				CurrentVersion: currentVersions[a],
 				TargetVersion:  candidateVersions[a],
-				Reason:         fmt.Sprintf("requires %s@%s (held: %s)", b, edge.MinVersion, reasonB),
-				CausedBy:       b,
+				Reason: HoldReason{
+					Code:            HoldTransitive,
+					RequiredModule:  b,
+					RequiredVersion: edge.MinVersion,
+					Cause:           &cause,
+				},
+				CausedBy: causedBy,
+			}
+			blocked[a] = recA
+			if _, isCand := candidateVersions[a]; isCand {
+				held[a] = recA
 			}
 			queue = append(queue, a)
 		}

@@ -3,10 +3,8 @@ package ui
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"fmt"
 	"io"
 	"slices"
-	"strings"
 
 	"charm.land/lipgloss/v2"
 
@@ -35,7 +33,7 @@ func ParseColorMode(raw string) (ColorMode, error) {
 	case ColorAlways, ColorNever:
 		return m, nil
 	default:
-		return "", fmt.Errorf("invalid color mode %q (expected auto, always, or never)", raw)
+		return "", &InvalidColorModeError{Value: raw}
 	}
 }
 
@@ -61,16 +59,21 @@ func ParseFormat(raw string, allowed ...Format) (Format, error) {
 	if slices.Contains(allowed, f) {
 		return f, nil
 	}
-	names := make([]string, len(allowed))
-	for i, a := range allowed {
-		names[i] = string(a)
-	}
-	return "", fmt.Errorf("invalid format %q (expected %s)", raw, strings.Join(names, ", "))
+	return "", &InvalidFormatError{Value: raw, Allowed: slices.Clone(allowed)}
 }
+
+// Command identifies the CLI subcommand that produced a Report.
+type Command string
+
+// Supported report commands.
+const (
+	CommandPlan Command = "plan"
+	CommandRun  Command = "run"
+)
 
 // Report is the top-level report rendered for plan and run commands.
 type Report struct {
-	Command string          `json:"command"`
+	Command Command         `json:"command"`
 	Applied bool            `json:"applied"`
 	Plan    *planner.Plan   `json:"plan"`
 	Tests   *testrun.Report `json:"tests,omitzero"`

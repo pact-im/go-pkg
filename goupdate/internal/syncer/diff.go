@@ -35,18 +35,18 @@ func diffLines(before, after []byte) []DiffLine {
 			i++
 			j++
 		case dp[i+1][j] >= dp[i][j+1]:
-			out = append(out, DiffLine{Kind: "-", Text: a[i]})
+			out = append(out, DiffLine{Kind: DiffRemoved, Text: a[i]})
 			i++
 		default:
-			out = append(out, DiffLine{Kind: "+", Text: b[j]})
+			out = append(out, DiffLine{Kind: DiffAdded, Text: b[j]})
 			j++
 		}
 	}
 	for ; i < n; i++ {
-		out = append(out, DiffLine{Kind: "-", Text: a[i]})
+		out = append(out, DiffLine{Kind: DiffRemoved, Text: a[i]})
 	}
 	for ; j < m; j++ {
-		out = append(out, DiffLine{Kind: "+", Text: b[j]})
+		out = append(out, DiffLine{Kind: DiffAdded, Text: b[j]})
 	}
 	return out
 }

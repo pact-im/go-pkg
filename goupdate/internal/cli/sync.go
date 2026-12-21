@@ -4,6 +4,8 @@ import (
 	"context"
 	"flag"
 	"io"
+	"slices"
+	"strconv"
 
 	"go.pact.im/x/goupdate/internal/syncer"
 	"go.pact.im/x/goupdate/internal/toolchain"
@@ -47,10 +49,23 @@ func runSync(
 	if helped || err != nil {
 		return err
 	}
+	if fs.NArg() > 0 {
+		return ExitError{Code: ExitUsage, Err: &UnexpectedArgsError{Command: "sync", Args: slices.Clone(fs.Args())}}
+	}
+	if maxRounds < 0 {
+		return ExitError{
+			Code: ExitUsage,
+			Err: &InvalidFlagError{
+				Flag:   "-max-rounds",
+				Value:  strconv.Itoa(maxRounds),
+				Reason: "must be non-negative",
+			},
+		}
+	}
 
 	format, err := ui.ParseFormat(formatStr, ui.FormatText, ui.FormatJSON)
 	if err != nil {
-		return ExitError{Code: 2, Err: err}
+		return ExitError{Code: ExitUsage, Err: err}
 	}
 
 	ws, runner, colorMode, env, err := loadEnv(&cf, injectedRunner, injectedEnv)
@@ -109,7 +124,7 @@ func runSync(
 		return err
 	}
 	if check && len(changes) > 0 {
-		return ExitError{Code: 1}
+		return ExitError{Code: ExitFailed}
 	}
 	return nil
 }

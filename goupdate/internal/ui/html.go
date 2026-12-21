@@ -25,9 +25,10 @@ var htmlEscaper = strings.NewReplacer(
 )
 
 type htmlWriter struct {
-	w       io.Writer
-	docsURL string
-	err     error
+	w         io.Writer
+	docsURL   string
+	hasOutput bool
+	err       error
 }
 
 func renderHTML(w io.Writer, rep *Report) error {
@@ -44,6 +45,14 @@ func (h *htmlWriter) writeReport(rep *Report) {
 		return
 	}
 	p := rep.Plan
+	if p.GoVersion != "" {
+		h.tag("p", func() {
+			h.tagText("strong", "Go directive:")
+			h.text(" ")
+			h.tagText("code", p.GoVersion)
+		})
+		h.hasOutput = true
+	}
 	h.writeUpdated(p.Updated, p.APIDiff)
 	h.writeModuleRefs("\u2795", p.Added)   // heavy plus sign
 	h.writeModuleRefs("\u2796", p.Removed) // heavy minus sign
@@ -54,6 +63,9 @@ func (h *htmlWriter) writeReport(rep *Report) {
 	h.writeWarnings(p.Warnings)
 	if rep.Tests != nil {
 		h.writeTests(rep.Tests)
+	}
+	if !h.hasOutput {
+		h.tagText("p", "No dependency updates.")
 	}
 }
 
@@ -80,12 +92,15 @@ func (h *htmlWriter) writeUpdated(updated []planner.ModuleChange, diffRes *apidi
 }
 
 func (h *htmlWriter) writeUpdatedModule(u planner.ModuleChange, md *apidiff.ModuleDiff) {
-	unchanged := md == nil || md.Unchanged()
+	h.hasOutput = true
 	h.tag("details", func() {
 		h.tag("summary", func() {
-			if unchanged {
+			switch {
+			case md == nil:
+				h.raw("\u2B06\uFE0F ") // up arrow (apidiff not computed)
+			case md.Unchanged():
 				h.raw("\U0001F7F0 ") // heavy equals sign
-			} else {
+			default:
 				h.raw("\u2797 ") // heavy divide sign
 			}
 			h.anchor(h.docsURL+u.Path, u.Path)
@@ -176,6 +191,7 @@ func (h *htmlWriter) writeBrokenPackages(header string, pkgs []apidiff.BrokenPac
 
 func (h *htmlWriter) writeModuleRefs(prefix string, refs []planner.ModuleRef) {
 	for _, ref := range refs {
+		h.hasOutput = true
 		h.tag("details", func() {
 			h.tag("summary", func() {
 				h.raw(prefix + " ")
@@ -191,19 +207,23 @@ func (h *htmlWriter) writeHeld(held []policy.HoldRecord) {
 	if len(held) == 0 {
 		return
 	}
-	h.raw("<hr>")
+	h.divider()
+	h.hasOutput = true
 	h.tag("details", func() {
 		h.tagText("summary", fmt.Sprintf("\u23F8\uFE0F Held / skipped dependencies (%d)", len(held)))
 		h.tag("ul", func() {
 			for _, rec := range held {
 				h.tag("li", func() {
 					h.tagText("code", rec.Path)
-					if rec.CurrentVersion != "" && rec.TargetVersion != "" {
+					switch {
+					case rec.CurrentVersion != "" && rec.TargetVersion != "":
 						h.text(" (" + rec.CurrentVersion + " \u27f9 " + rec.TargetVersion + ")")
-					} else if rec.TargetVersion != "" {
+					case rec.TargetVersion != "":
 						h.text(" (" + rec.TargetVersion + ")")
+					case rec.CurrentVersion != "":
+						h.text(" (" + rec.CurrentVersion + ")")
 					}
-					h.text(": " + rec.Reason)
+					h.text(": " + rec.Reason.String())
 				})
 			}
 		})
@@ -214,7 +234,8 @@ func (h *htmlWriter) writeCompileErrors(errs []apidiff.CompileError) {
 	if len(errs) == 0 {
 		return
 	}
-	h.raw("<hr>")
+	h.divider()
+	h.hasOutput = true
 	h.tag("details", func() {
 		h.tagText("summary", fmt.Sprintf("\u274C Workspace compile errors (%d)", len(errs)))
 		h.tag("ul", func() {
@@ -234,7 +255,8 @@ func (h *htmlWriter) writeWarnings(warnings []planner.Warning) {
 	if len(warnings) == 0 {
 		return
 	}
-	h.raw("<hr>")
+	h.divider()
+	h.hasOutput = true
 	h.tag("details", func() {
 		h.tagText("summary", fmt.Sprintf("\u26A0\uFE0F Warnings (%d)", len(warnings)))
 		h.tag("ul", func() {
@@ -244,7 +266,7 @@ func (h *htmlWriter) writeWarnings(warnings []planner.Warning) {
 						h.tagText("code", w.Module)
 						h.text(": ")
 					}
-					h.text(w.Message)
+					h.text(w.String())
 				})
 			}
 		})
@@ -252,7 +274,8 @@ func (h *htmlWriter) writeWarnings(warnings []planner.Warning) {
 }
 
 func (h *htmlWriter) writeTests(t *testrun.Report) {
-	h.raw("<hr>")
+	h.divider()
+	h.hasOutput = true
 	h.tag("details", func() {
 		var label string
 		switch {
@@ -288,6 +311,12 @@ func (h *htmlWriter) writeTests(t *testrun.Report) {
 			h.preSamp(strings.TrimSuffix(t.Stderr, "\n"))
 		}
 	})
+}
+
+func (h *htmlWriter) divider() {
+	if h.hasOutput {
+		h.raw("<hr>")
+	}
 }
 
 func (h *htmlWriter) anchor(href, label string) {

@@ -6,11 +6,15 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	xapidiff "golang.org/x/exp/apidiff"
+	"golang.org/x/mod/module"
 	"golang.org/x/tools/go/packages"
 
 	"go.pact.im/x/goupdate/internal/toolchain"
@@ -150,6 +154,12 @@ func (r *Result) BreakingModules(includeAPIDiff bool) []string {
 	return slices.Sorted(maps.Keys(culprits))
 }
 
+// VersionPair records a module's version before and after an upgrade.
+type VersionPair struct {
+	Old string
+	New string
+}
+
 // CompareOptions configures Compare.
 type CompareOptions struct {
 	RealDir          string
@@ -158,26 +168,56 @@ type CompareOptions struct {
 	ShadowWorkFile   string
 	WorkspaceRelDirs []string
 	WorkspaceModules map[string]bool
-	UpdatedModules   map[string][2]string // modPath -> [oldVersion, newVersion]
+	UpdatedModules   map[string]VersionPair
 	RunAPIDiff       bool
 	CheckCompile     bool
 	Runner           toolchain.Runner
 	Env              []string
 }
 
-const (
-	depLoadMode = packages.NeedName |
-		packages.NeedTypes |
-		packages.NeedImports |
-		packages.NeedDeps |
-		packages.NeedModule
+const pkgLoadMode = packages.NeedName |
+	packages.NeedTypes |
+	packages.NeedImports |
+	packages.NeedDeps |
+	packages.NeedModule
 
-	compileLoadMode = packages.NeedName |
-		packages.NeedTypes |
-		packages.NeedImports |
-		packages.NeedDeps |
-		packages.NeedModule
-)
+type loadTarget struct {
+	relDir   string
+	dir      string
+	workFile string
+	patterns []string
+}
+
+func buildLoadTargets(baseDir, workFile string, relDirs []string) []loadTarget {
+	if workFile != "" {
+		return []loadTarget{{
+			relDir:   ".",
+			dir:      baseDir,
+			workFile: workFile,
+			patterns: []string{"work"},
+		}}
+	}
+	if len(relDirs) == 0 {
+		return []loadTarget{{
+			relDir:   ".",
+			dir:      baseDir,
+			patterns: []string{"./..."},
+		}}
+	}
+	targets := make([]loadTarget, 0, len(relDirs))
+	for _, relDir := range relDirs {
+		dir := baseDir
+		if relDir != "." {
+			dir = filepath.Join(baseDir, filepath.FromSlash(relDir))
+		}
+		targets = append(targets, loadTarget{
+			relDir:   relDir,
+			dir:      dir,
+			patterns: []string{"./..."},
+		})
+	}
+	return targets
+}
 
 // Compare runs targeted apidiff for reachable packages of UpdatedModules and/or
 // checks whether workspace packages compile cleanly in ShadowDir.
@@ -191,8 +231,6 @@ func Compare(ctx context.Context, opts CompareOptions) (*Result, error) {
 		baseEnv = os.Environ()
 	}
 
-	workPatterns := workspacePatterns(opts.ShadowWorkFile, opts.WorkspaceRelDirs)
-
 	var (
 		wg         sync.WaitGroup
 		modDiffs   []ModuleDiff
@@ -203,13 +241,13 @@ func Compare(ctx context.Context, opts CompareOptions) (*Result, error) {
 
 	if opts.RunAPIDiff && len(opts.UpdatedModules) > 0 {
 		wg.Go(func() {
-			modDiffs, diffErr = computeModuleDiffs(ctx, opts, baseEnv, workPatterns)
+			modDiffs, diffErr = computeModuleDiffs(ctx, opts, baseEnv)
 		})
 	}
 
 	if opts.CheckCompile {
 		wg.Go(func() {
-			compileErr, chkErr = checkWorkspaceCompile(ctx, opts, baseEnv, workPatterns)
+			compileErr, chkErr = checkWorkspaceCompile(ctx, opts, baseEnv)
 		})
 	}
 
@@ -232,22 +270,22 @@ func computeModuleDiffs(
 	ctx context.Context,
 	opts CompareOptions,
 	baseEnv []string,
-	workPatterns []string,
 ) ([]ModuleDiff, error) {
-	realPatterns := workspacePatterns(opts.RealWorkFile, opts.WorkspaceRelDirs)
+	realTargets := buildLoadTargets(opts.RealDir, opts.RealWorkFile, opts.WorkspaceRelDirs)
+	shadowTargets := buildLoadTargets(opts.ShadowDir, opts.ShadowWorkFile, opts.WorkspaceRelDirs)
 
 	var (
-		wg      sync.WaitGroup
-		oldRefs []toolchain.PackageRef
-		newRefs []toolchain.PackageRef
-		oldErr  error
-		newErr  error
+		wg       sync.WaitGroup
+		oldByDir map[string]map[string]bool
+		newByDir map[string]map[string]bool
+		oldErr   error
+		newErr   error
 	)
 	wg.Go(func() {
-		oldRefs, oldErr = opts.Runner.ListReachablePackages(ctx, opts.RealDir, opts.RealWorkFile, realPatterns)
+		oldByDir, oldErr = listUpdatedImportsByTarget(ctx, opts.Runner, realTargets, opts.UpdatedModules)
 	})
 	wg.Go(func() {
-		newRefs, newErr = opts.Runner.ListReachablePackages(ctx, opts.ShadowDir, opts.ShadowWorkFile, workPatterns)
+		newByDir, newErr = listUpdatedImportsByTarget(ctx, opts.Runner, shadowTargets, opts.UpdatedModules)
 	})
 	wg.Wait()
 	if oldErr != nil {
@@ -257,37 +295,30 @@ func computeModuleDiffs(
 		return nil, fmt.Errorf("list new reachable packages: %w", newErr)
 	}
 
-	oldImportSet := make(map[string]bool)
-	newImportSet := make(map[string]bool)
-	for _, ref := range oldRefs {
-		if _, ok := opts.UpdatedModules[ref.ModulePath]; ok && !isInternalPackage(ref.ImportPath) {
-			oldImportSet[ref.ImportPath] = true
-		}
+	newReachable := make(map[string]bool)
+	for _, imps := range newByDir {
+		maps.Copy(newReachable, imps)
 	}
-	for _, ref := range newRefs {
-		if _, ok := opts.UpdatedModules[ref.ModulePath]; ok && !isInternalPackage(ref.ImportPath) {
-			newImportSet[ref.ImportPath] = true
-		}
-	}
-
-	oldLoadPaths := slices.Sorted(maps.Keys(oldImportSet))
-	newLoadPaths := slices.Sorted(maps.Keys(newImportSet))
 
 	var (
 		oldPkgs []*packages.Package
 		newPkgs []*packages.Package
 	)
 	wg.Go(func() {
-		if len(oldLoadPaths) == 0 {
-			return
-		}
-		oldPkgs, oldErr = loadPackages(ctx, opts.RealDir, opts.RealWorkFile, baseEnv, depLoadMode, false, oldLoadPaths)
+		oldPkgs, oldErr = loadTargetImports(ctx, realTargets, oldByDir, nil, baseEnv)
 	})
 	wg.Go(func() {
-		if len(newLoadPaths) == 0 {
-			return
+		// Probe oldByDir packages in shadow too so packages that still exist in
+		// the upgraded module (but are no longer transitively imported) are diffed
+		// instead of falsely flagged as removed.
+		probeByDir := make(map[string]map[string]bool, len(shadowTargets))
+		for _, t := range shadowTargets {
+			combined := make(map[string]bool)
+			maps.Copy(combined, newByDir[t.relDir])
+			maps.Copy(combined, oldByDir[t.relDir])
+			probeByDir[t.relDir] = combined
 		}
-		newPkgs, newErr = loadPackages(ctx, opts.ShadowDir, opts.ShadowWorkFile, baseEnv, depLoadMode, false, newLoadPaths)
+		newPkgs, newErr = loadTargetImports(ctx, shadowTargets, probeByDir, newReachable, baseEnv)
 	})
 	wg.Wait()
 	if oldErr != nil {
@@ -300,10 +331,86 @@ func computeModuleDiffs(
 	return DiffLoadedPackages(opts.UpdatedModules, oldPkgs, newPkgs), nil
 }
 
+func listUpdatedImportsByTarget(
+	ctx context.Context,
+	runner toolchain.Runner,
+	targets []loadTarget,
+	updated map[string]VersionPair,
+) (map[string]map[string]bool, error) {
+	byDir := make(map[string]map[string]bool, len(targets))
+	for _, t := range targets {
+		refs, err := runner.ListReachablePackages(ctx, t.dir, t.workFile, t.patterns)
+		if err != nil {
+			return nil, err
+		}
+		imps := make(map[string]bool)
+		for _, ref := range refs {
+			if _, ok := updated[ref.ModulePath]; ok && !isInternalPackage(ref.ImportPath) {
+				imps[ref.ImportPath] = true
+			}
+		}
+		byDir[t.relDir] = imps
+	}
+	return byDir, nil
+}
+
+func loadTargetImports(
+	ctx context.Context,
+	targets []loadTarget,
+	importsByDir map[string]map[string]bool,
+	mustKeep map[string]bool,
+	baseEnv []string,
+) ([]*packages.Package, error) {
+	loaded := make(map[string]bool)
+	var out []*packages.Package
+	for _, t := range targets {
+		var paths []string
+		for _, p := range slices.Sorted(maps.Keys(importsByDir[t.relDir])) {
+			if !loaded[p] {
+				paths = append(paths, p)
+			}
+		}
+		if len(paths) == 0 {
+			continue
+		}
+		pkgs, err := loadPackages(ctx, t.dir, t.workFile, baseEnv, pkgLoadMode, false, paths)
+		if err != nil {
+			return nil, err
+		}
+		for _, pkg := range pkgs {
+			if mustKeep != nil && !mustKeep[pkg.PkgPath] && isMissingPackage(pkg) {
+				continue
+			}
+			if !loaded[pkg.PkgPath] {
+				loaded[pkg.PkgPath] = true
+				out = append(out, pkg)
+			}
+		}
+	}
+	return out, nil
+}
+
+func isMissingPackage(pkg *packages.Package) bool {
+	if len(pkg.Errors) == 0 {
+		return false
+	}
+	for _, e := range pkg.Errors {
+		msg := e.Msg
+		if strings.Contains(msg, "no required module provides package") ||
+			strings.Contains(msg, "cannot find package") ||
+			strings.Contains(msg, "is not in std") ||
+			strings.Contains(msg, "matched no packages") {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 // DiffLoadedPackages compares already-loaded old and new packages belonging to
 // updatedModules and produces deterministic ModuleDiff summaries.
 func DiffLoadedPackages(
-	updatedModules map[string][2]string,
+	updatedModules map[string]VersionPair,
 	oldPkgs, newPkgs []*packages.Package,
 ) []ModuleDiff {
 	oldByMod := groupByModule(oldPkgs, updatedModules)
@@ -316,9 +423,18 @@ func DiffLoadedPackages(
 		oldGood, oldBroken := splitBroken(oldByMod[modPath])
 		newGood, newBroken := splitBroken(newByMod[modPath])
 
+		oldBrokenSet := make(map[string]bool, len(oldBroken))
+		for _, bp := range oldBroken {
+			oldBrokenSet[bp.Path] = true
+		}
+		newBrokenSet := make(map[string]bool, len(newBroken))
+		for _, bp := range newBroken {
+			newBrokenSet[bp.Path] = true
+		}
+
 		var removed []string
 		for _, imp := range slices.Sorted(maps.Keys(oldGood)) {
-			if _, ok := newGood[imp]; !ok {
+			if _, ok := newGood[imp]; !ok && !newBrokenSet[imp] {
 				removed = append(removed, imp)
 			}
 		}
@@ -328,7 +444,9 @@ func DiffLoadedPackages(
 		for _, imp := range slices.Sorted(maps.Keys(newGood)) {
 			oldPkg, ok := oldGood[imp]
 			if !ok {
-				added = append(added, imp)
+				if !oldBrokenSet[imp] {
+					added = append(added, imp)
+				}
 				continue
 			}
 			newPkg := newGood[imp]
@@ -358,8 +476,8 @@ func DiffLoadedPackages(
 
 		diffs = append(diffs, ModuleDiff{
 			Path:            modPath,
-			OldVersion:      vers[0],
-			NewVersion:      vers[1],
+			OldVersion:      vers.Old,
+			NewVersion:      vers.New,
 			AddedPackages:   added,
 			RemovedPackages: removed,
 			ChangedPackages: changed,
@@ -374,45 +492,49 @@ func checkWorkspaceCompile(
 	ctx context.Context,
 	opts CompareOptions,
 	baseEnv []string,
-	workPatterns []string,
 ) ([]CompileError, error) {
-	pkgs, err := loadPackages(ctx, opts.ShadowDir, opts.ShadowWorkFile, baseEnv, compileLoadMode, true, workPatterns)
-	if err != nil {
-		return nil, fmt.Errorf("compile-check workspace: %w", err)
-	}
+	targets := buildLoadTargets(opts.ShadowDir, opts.ShadowWorkFile, opts.WorkspaceRelDirs)
 
 	byPkg := make(map[string]CompileError)
-	for _, pkg := range pkgs {
-		if len(pkg.Errors) == 0 {
-			continue
-		}
-		var modPath string
-		if pkg.Module != nil {
-			modPath = pkg.Module.Path
-		}
-		if len(opts.WorkspaceModules) > 0 && modPath != "" && !opts.WorkspaceModules[modPath] {
-			continue
+	for _, t := range targets {
+		pkgs, err := loadPackages(ctx, t.dir, t.workFile, baseEnv, pkgLoadMode, true, t.patterns)
+		if err != nil {
+			return nil, fmt.Errorf("compile-check workspace: %w", err)
 		}
 
-		errMsgs := make([]string, 0, len(pkg.Errors))
-		for _, e := range pkg.Errors {
-			errMsgs = append(errMsgs, e.Error())
-		}
-		suspects := collectSuspectDeps(pkg, opts.UpdatedModules)
-
-		existing, ok := byPkg[pkg.PkgPath]
-		if !ok {
-			byPkg[pkg.PkgPath] = CompileError{
-				Package:     pkg.PkgPath,
-				Module:      modPath,
-				Errors:      errMsgs,
-				SuspectDeps: suspects,
+		// Visit the full import graph so compile errors inside imported
+		// dependencies (which leave workspace packages IllTyped with empty
+		// Errors) are captured and blamed accurately.
+		packages.Visit(pkgs, func(pkg *packages.Package) bool {
+			if len(pkg.Errors) == 0 {
+				return true
 			}
-			continue
-		}
-		existing.Errors = mergeUniqueStrings(existing.Errors, errMsgs)
-		existing.SuspectDeps = mergeUniqueStrings(existing.SuspectDeps, suspects)
-		byPkg[pkg.PkgPath] = existing
+			var modPath string
+			if pkg.Module != nil {
+				modPath = pkg.Module.Path
+			}
+
+			errMsgs := make([]string, 0, len(pkg.Errors))
+			for _, e := range pkg.Errors {
+				errMsgs = append(errMsgs, e.Error())
+			}
+			suspects := collectSuspectDeps(pkg, opts.UpdatedModules)
+
+			existing, ok := byPkg[pkg.PkgPath]
+			if !ok {
+				byPkg[pkg.PkgPath] = CompileError{
+					Package:     pkg.PkgPath,
+					Module:      modPath,
+					Errors:      mergeUniqueStrings(nil, errMsgs),
+					SuspectDeps: suspects,
+				}
+				return true
+			}
+			existing.Errors = mergeUniqueStrings(existing.Errors, errMsgs)
+			existing.SuspectDeps = mergeUniqueStrings(existing.SuspectDeps, suspects)
+			byPkg[pkg.PkgPath] = existing
+			return true
+		}, nil)
 	}
 
 	keys := slices.Sorted(maps.Keys(byPkg))
@@ -423,7 +545,7 @@ func checkWorkspaceCompile(
 	return out, nil
 }
 
-func collectSuspectDeps(root *packages.Package, updated map[string][2]string) []string {
+func collectSuspectDeps(root *packages.Package, updated map[string]VersionPair) []string {
 	visited := make(map[*packages.Package]bool)
 	suspects := make(map[string]bool)
 	var walk func(p *packages.Package)
@@ -457,31 +579,13 @@ func loadPackages(
 		Context: ctx,
 		Mode:    mode,
 		Dir:     dir,
-		Env:     setEnv(baseEnv, "GOWORK", cmp.Or(workFile, "off")),
+		Env:     toolchain.SetEnv(baseEnv, "GOWORK", cmp.Or(workFile, "off")),
 		Tests:   tests,
 	}
 	return packages.Load(cfg, patterns...)
 }
 
-func workspacePatterns(workFile string, relDirs []string) []string {
-	if workFile != "" {
-		return []string{"work"}
-	}
-	if len(relDirs) == 0 || (len(relDirs) == 1 && relDirs[0] == ".") {
-		return []string{"./..."}
-	}
-	out := make([]string, 0, len(relDirs))
-	for _, d := range relDirs {
-		if d == "." {
-			out = append(out, "./...")
-		} else {
-			out = append(out, "./"+d+"/...")
-		}
-	}
-	return out
-}
-
-func groupByModule(pkgs []*packages.Package, updated map[string][2]string) map[string][]*packages.Package {
+func groupByModule(pkgs []*packages.Package, updated map[string]VersionPair) map[string][]*packages.Package {
 	byMod := make(map[string][]*packages.Package, len(updated))
 	for _, pkg := range pkgs {
 		if pkg.Module == nil {
@@ -526,55 +630,51 @@ func isInternalPackage(importPath string) bool {
 }
 
 func mentionsModule(errs []string, modPath string) bool {
-	base := modPath
-	if idx := strings.LastIndexByte(modPath, '/'); idx >= 0 && idx+1 < len(modPath) {
-		base = modPath[idx+1:]
+	prefix, _, ok := module.SplitPathVersion(modPath)
+	if !ok || prefix == "" {
+		prefix = modPath
 	}
-	qualPrefix := base + "."
+	base := prefix
+	if idx := strings.LastIndexByte(prefix, '/'); idx >= 0 && idx+1 < len(prefix) {
+		base = prefix[idx+1:]
+	}
 	for _, e := range errs {
-		if strings.Contains(e, modPath) || (base != "" && strings.Contains(e, qualPrefix)) {
+		if strings.Contains(e, modPath) || containsQualifiedIdent(e, base) {
 			return true
 		}
 	}
 	return false
 }
 
-func mergeUniqueStrings(a, b []string) []string {
-	seen := make(map[string]bool, len(a)+len(b))
-	out := make([]string, 0, len(a)+len(b))
-	for _, s := range a {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
-		}
+func containsQualifiedIdent(msg, ident string) bool {
+	if ident == "" {
+		return false
 	}
-	for _, s := range b {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
+	needle := ident + "."
+	offset := 0
+	for {
+		idx := strings.Index(msg[offset:], needle)
+		if idx < 0 {
+			return false
 		}
+		pos := offset + idx
+		if pos == 0 {
+			return true
+		}
+		prev, _ := utf8.DecodeLastRuneInString(msg[:pos])
+		if !isIdentRune(prev) {
+			return true
+		}
+		offset = pos + len(needle)
 	}
-	slices.Sort(out)
-	return out
 }
 
-func setEnv(base []string, key, val string) []string {
-	out := make([]string, 0, len(base)+1)
-	replaced := false
-	entry := key + "=" + val
-	for _, kv := range base {
-		k, _, ok := strings.Cut(kv, "=")
-		if ok && strings.EqualFold(k, key) {
-			if !replaced {
-				out = append(out, entry)
-				replaced = true
-			}
-			continue
-		}
-		out = append(out, kv)
-	}
-	if !replaced {
-		out = append(out, entry)
-	}
-	return out
+func isIdentRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
+func mergeUniqueStrings(a, b []string) []string {
+	out := slices.Concat(a, b)
+	slices.Sort(out)
+	return slices.Compact(out)
 }

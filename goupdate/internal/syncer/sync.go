@@ -3,6 +3,7 @@ package syncer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"strings"
@@ -31,10 +32,20 @@ type Result struct {
 	ChangedModules []string `json:"changedModules,omitzero"`
 }
 
+// DiffKind identifies whether a line was added or removed by go work sync.
+type DiffKind string
+
+const (
+	// DiffAdded marks a line added by go work sync relative to go mod tidy.
+	DiffAdded DiffKind = "+"
+	// DiffRemoved marks a line removed by go work sync relative to go mod tidy.
+	DiffRemoved DiffKind = "-"
+)
+
 // DiffLine represents a single added or removed line in an oscillation diff.
 type DiffLine struct {
-	Kind string `json:"kind"` // "+" added by go work sync, "-" removed by go work sync
-	Text string `json:"text"`
+	Kind DiffKind `json:"kind"`
+	Text string   `json:"text"`
 }
 
 // ModuleOscillation captures the exact go.mod/go.sum lines oscillating between
@@ -169,10 +180,14 @@ func Converge(
 		}
 
 		if prevRound, ok := seen[nextTidy.Digest]; ok {
+			mods := computeOscillations(nextTidy, afterSync)
+			if len(mods) == 0 {
+				mods = computeOscillations(afterTidy, afterSync)
+			}
 			return nil, &OscillationError{
 				CycleRounds: round - prevRound,
 				Round:       round,
-				Modules:     computeOscillations(nextTidy, afterSync),
+				Modules:     mods,
 			}
 		}
 
@@ -206,32 +221,42 @@ func tidySubset(
 			continue
 		}
 
-		errs := make([]error, len(layer))
 		layerCtx, cancel := context.WithCancel(ctx)
 		sem := make(chan struct{}, min(concurrency, len(layer)))
-		var wg sync.WaitGroup
-		for i, m := range layer {
+		var (
+			firstErrMu sync.Mutex
+			firstErr   error
+			wg         sync.WaitGroup
+		)
+		recordErr := func(err error) {
+			firstErrMu.Lock()
+			if firstErr == nil || (ctx.Err() == nil && errors.Is(firstErr, context.Canceled) && !errors.Is(err, context.Canceled)) {
+				firstErr = err
+			}
+			firstErrMu.Unlock()
+			cancel()
+		}
+		for _, m := range layer {
 			wg.Go(func() {
 				select {
 				case sem <- struct{}{}:
 					defer func() { <-sem }()
 				case <-layerCtx.Done():
-					errs[i] = layerCtx.Err()
 					return
 				}
 				if err := runner.ModTidy(layerCtx, m.AbsDir); err != nil {
-					errs[i] = err
-					cancel()
+					recordErr(err)
 				}
 			})
 		}
 		wg.Wait()
 		cancel()
 
-		for _, err := range errs {
-			if err != nil {
-				return total, err
-			}
+		if firstErr != nil {
+			return total, firstErr
+		}
+		if err := ctx.Err(); err != nil {
+			return total, err
 		}
 		total += len(layer)
 	}

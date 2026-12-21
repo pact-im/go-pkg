@@ -1,6 +1,6 @@
 // Command goupdate updates Go module dependencies across single modules and Go
-// workspaces with isolated shadow planning, targeted API diffs, breaking-change
-// policies, and verified tidy/sync convergence.
+// workspaces with isolated preflight planning, targeted API diffs,
+// breaking-change policies, and verified tidy/sync convergence.
 //
 // # Commands
 //
@@ -10,42 +10,37 @@
 //
 // Subcommands:
 //
-//   - plan: preview upgrades in an isolated hardlink-backed shadow workspace
-//     without touching any real files (-format=text|json|html, -apidiff)
-//   - run: compute a verified plan in a shadow workspace, atomically apply
-//     planned go.mod/go.sum changes, optionally run tests (-test=none|work|all,
-//     -test-short, -test-race), and write a report (-o report.html)
+//   - plan: preview upgrades without modifying any workspace files
+//     (-format=text|json|html, -apidiff)
+//   - run: compute a verified upgrade plan, atomically apply go.mod and go.sum
+//     changes, optionally run tests (-test=none|work|all, -test-short,
+//     -test-race), and write a report (-o report.html)
 //   - sync: converge GOWORK=off go mod tidy and go work sync to a verified
 //     fixed point, detecting oscillation cycles (-check for read-only CI check)
 //   - help: show help for goupdate or a specific subcommand
 //
-// # Architecture
+// # Staging model
 //
-// Unlike tools that mutate go.mod files in place, goupdate stages a lightweight
-// hardlink projection of the workspace in a temporary directory (copying only
-// go.mod, go.sum, and go.work). Upgrade resolution, pre-filters, in-memory MVS
-// reverse closure, tidy/sync convergence, targeted apidiff, and workspace
-// compile checks all run inside the shadow workspace before a single file is
-// written to disk.
+// goupdate validates upgrades, policy checks, tidy/sync convergence, API diffs,
+// and workspace compilation in an isolated temporary copy of the workspace
+// before modifying any file on disk.
 //
 // # Policies and breaking-change gates
 //
-// Pre-upgrade filters operate in memory on metadata returned by a batched
-// go list -m -e -json ...@upgrade call:
+// Pre-upgrade filters:
 //
 //   - -include / -exclude (or positional globs): filter module paths
 //   - Go version ceiling (enabled by default; disable with -allow-go-upgrade):
-//     hold candidates requiring a newer Go version than the workspace go directive
+//     hold candidates requiring a newer Go version than the requiring workspace
+//     modules' go directives
 //   - -cooldown: require a minimum release age before upgrading
 //   - -bump=all|minor|patch: cap the allowed semver bump
 //
-// Post-upgrade gates (-breaking=allow|skip|fail, -break-on=compile|apidiff)
-// compare the real and shadow workspaces:
+// Post-upgrade gates (-breaking=allow|skip|fail, -break-on=compile|apidiff):
 //
-//   - allow (default): apply upgrades and surface incompatible API changes
-//   - fail: abort without touching disk when breaking changes occur
-//   - skip: hold breaking modules and their MVS dependents via reverse closure
-//     over cached .mod files, then re-plan in the shadow workspace
+//   - allow (default): apply upgrades and report incompatible API changes
+//   - fail: abort without modifying disk when breaking changes occur
+//   - skip: hold breaking modules and their dependents, then re-plan
 //
 // # CI usage
 //
