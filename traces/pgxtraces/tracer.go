@@ -1,34 +1,33 @@
 package pgxtraces
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"go.pact.im/x/traces"
+	"go.pact.im/x/traces/internal/semconv"
+	"go.pact.im/x/traces/internal/spanctx"
 )
 
 const scopeName = "go.pact.im/x/traces/pgxtraces"
 
-const (
-	attrDBSystemName         = "db.system.name"
-	attrDBNamespace          = "db.namespace"
-	attrDBOperationName      = "db.operation.name"
-	attrDBQueryText          = "db.query.text"
-	attrDBCollectionName     = "db.collection.name"
-	attrDBBatchSize          = "db.operation.batch.size"
-	attrDBReturnedRows       = "db.response.returned_rows"
-	attrDBResponseStatusCode = "db.response.status_code"
-	attrServerAddress        = "server.address"
-	attrServerPort           = "server.port"
-	attrErrorType            = "error.type"
-	dbSystemPostgreSQL       = "postgresql"
-)
+// connMetaKey is the key under which *connMeta is cached inside
+// pgconn.PgConn.CustomData() so per-query tracing avoids calling conn.Config()
+// (which deep-copies TLSConfig, RuntimeParams, and Fallbacks on every call).
+const connMetaKey = "go.pact.im/x/traces/pgxtraces.connMeta"
+
+// attrPGXRowsAffected is a non-standard pgxtraces attribute recording the
+// affected row count for DML and COPY commands (INSERT, UPDATE, DELETE, MERGE,
+// COPY). OpenTelemetry database semantic conventions reserve
+// db.response.returned_rows strictly for SELECT queries.
+const attrPGXRowsAffected = "pgx.rows_affected"
 
 const (
 	opBatch   = "BATCH"
@@ -38,20 +37,46 @@ const (
 	opAcquire = "ACQUIRE"
 )
 
+// SpanNameInfo contains the parsed context passed to [Tracer.WithSpanName] to
+// compute a span’s name.
+type SpanNameInfo struct {
+	// Operation is the uppercased SQL verb (such as "SELECT") or one of
+	// "BATCH", "COPY", "PREPARE", "CONNECT", or "ACQUIRE".
+	Operation string
+	// Collection is the target table name (db.collection.name), if recognized.
+	Collection string
+	// Database is the database name (db.namespace), if available.
+	Database string
+	// Summary is the query summary (db.query.summary), if extracted via
+	// [Tracer.WithQuerySummary].
+	Summary string
+	// SQL is the raw SQL statement, when applicable.
+	SQL string
+}
+
 // Tracer traces pgx v5 operations using [traces.Tracer]. It implements
 // [pgx.QueryTracer], [pgx.BatchTracer], [pgx.CopyFromTracer],
 // [pgx.PrepareTracer], [pgx.ConnectTracer], and [pgxpool.AcquireTracer].
+// Construct one with [New]; it is immutable and safe for concurrent use.
 //
-// Assign a Tracer to [pgx.ConnConfig.Tracer] (or pgxpool.Config.ConnConfig.Tracer).
-// Query arguments are never recorded; SQL text is recorded in db.query.text by
-// default and can be redacted or omitted via [Tracer.WithQueryText].
-// [pgx.ErrNoRows] is not marked as a span error.
+// When composing with [github.com/jackc/pgx/v5/multitracer.New], place
+// pgxtraces first so downstream tracers observe the active [traces.SpanRef].
+// Alongside OpenTelemetry database attributes (including
+// db.response.returned_rows for SELECT), Tracer records pgx.rows_affected for
+// INSERT, UPDATE, DELETE, MERGE, and COPY commands.
 type Tracer struct {
-	tracer    *traces.Tracer
-	filter    func(ctx context.Context, op string) bool
-	queryText func(sql string) (string, bool)
-	spanName  func(op, db string) string
-	attrs     func(ctx context.Context) []traces.Attr
+	tracer       *traces.Tracer
+	connMeta     *connMeta
+	filter       func(ctx context.Context, op string) bool
+	queryText    func(ctx context.Context, sql string) (string, bool)
+	querySummary func(ctx context.Context, sql string) string
+	spanName     func(ctx context.Context, info SpanNameInfo) string
+	isError      func(ctx context.Context, err error) bool
+	spanInit     func(ctx context.Context, s *traces.SpanInit)
+	// Per-instance non-zero-sized context keys isolate spans across distinct
+	// Tracer instances (e.g. via multitracer.New) while boxing as a single
+	// pointer with zero allocations.
+	keys [spanKindCount]spanKey
 }
 
 var (
@@ -63,19 +88,38 @@ var (
 	_ pgxpool.AcquireTracer = (*Tracer)(nil)
 )
 
-// New returns a new [Tracer] instance using tr.
+// New returns a new [Tracer] instance using tr. It panics if tr is nil.
 func New(tr *traces.Tracer) *Tracer {
+	if tr == nil {
+		panic("pgxtraces: nil Tracer")
+	}
 	return &Tracer{
-		tracer:    tr.WithScope(traces.Scope{Name: scopeName}),
-		queryText: defaultQueryText,
-		spanName:  defaultSpanName,
+		tracer: tr.WithScope(traces.Scope{Name: scopeName, SchemaURL: semconv.SchemaURL}),
 	}
 }
 
+// WithConnConfig returns a [Tracer] using precomputed connection metadata from
+// cfg for query, batch, copy, prepare, and acquire spans (recommended with
+// [pgxpool.Config.ConnConfig]). [Tracer.TraceConnectStart] still reads
+// data.ConnConfig; pass nil if BeforeConnect varies host, port, or database
+// dynamically.
+func (t *Tracer) WithConnConfig(cfg *pgx.ConnConfig) *Tracer {
+	c := *t
+	if cfg == nil {
+		c.connMeta = nil
+	} else {
+		m := makeConnMeta(cfg)
+		c.connMeta = &m
+	}
+	return &c
+}
+
 // WithFilter returns a [Tracer] that only traces operations for which f returns
-// true. The op argument is the uppercased SQL verb (such as "SELECT") or one of
-// "BATCH", "COPY", "PREPARE", "CONNECT", or "ACQUIRE". If f is nil, all
-// operations are traced.
+// true. The op argument is the uppercased SQL verb (such as "SELECT"), "" for
+// SQL statements without a recognized leading verb, or one of "BATCH", "COPY",
+// "PREPARE", "CONNECT", or "ACQUIRE". f is not called when the underlying
+// [traces.Tracer] uses [traces.DiscardHandler]. If f is nil, all operations
+// are traced.
 func (t *Tracer) WithFilter(f func(ctx context.Context, op string) bool) *Tracer {
 	c := *t
 	c.filter = f
@@ -83,226 +127,353 @@ func (t *Tracer) WithFilter(f func(ctx context.Context, op string) bool) *Tracer
 }
 
 // WithQueryText returns a [Tracer] using f to transform or filter SQL text
-// before recording it in db.query.text. Returning ok == false omits
-// db.query.text. If f is nil, it restores recording the SQL string as-is.
-func (t *Tracer) WithQueryText(f func(sql string) (text string, ok bool)) *Tracer {
-	if f == nil {
-		f = defaultQueryText
-	}
+// before recording it in db.query.text. Returning ok == false (or passing a nil
+// f) omits db.query.text. Pass [RawQueryText] to record non-empty SQL as-is.
+func (t *Tracer) WithQueryText(f func(ctx context.Context, sql string) (text string, ok bool)) *Tracer {
 	c := *t
 	c.queryText = f
 	return &c
 }
 
-// WithSpanName returns a [Tracer] using f to compute the span name from the
-// operation and database namespace. If f is nil, it restores the default
-// "{op} {db}" naming.
-func (t *Tracer) WithSpanName(f func(op, db string) string) *Tracer {
-	if f == nil {
-		f = defaultSpanName
-	}
+// RawQueryText is a [Tracer.WithQueryText] function that records non-empty SQL
+// statements verbatim in db.query.text.
+func RawQueryText(_ context.Context, sql string) (string, bool) {
+	return sql, sql != ""
+}
+
+// WithQuerySummary returns a [Tracer] using f to extract db.query.summary from
+// SQL statements (for example [SQLCQueryName]). If f is nil, db.query.summary
+// is not recorded.
+func (t *Tracer) WithQuerySummary(f func(ctx context.Context, sql string) string) *Tracer {
+	c := *t
+	c.querySummary = f
+	return &c
+}
+
+// WithSpanName returns a [Tracer] using f to compute the span name from
+// [SpanNameInfo]. If f is nil or returns "", the default OpenTelemetry
+// Database Semantic Conventions fallback order is used:
+//
+//   - "{Summary}" (or "PREPARE {Summary}" for prepare spans)
+//   - "{Operation} {Collection}" or "{Operation} {Database}"
+//   - "{Operation}"
+//   - "{Collection}" or "{Database}"
+//   - "postgresql"
+func (t *Tracer) WithSpanName(f func(ctx context.Context, info SpanNameInfo) string) *Tracer {
 	c := *t
 	c.spanName = f
 	return &c
 }
 
-// WithAttrs returns a [Tracer] using f to attach additional start-time
-// attributes for each operation. If f is nil, only default attributes are
-// added.
-func (t *Tracer) WithAttrs(f func(ctx context.Context) []traces.Attr) *Tracer {
+// WithErrorFilter returns a [Tracer] using f to decide whether a non-nil error
+// marks a span as errored. Note that f replaces the default predicate
+// completely (including ignoring [pgx.ErrNoRows]), and [*pgconn.PgError]
+// SQLSTATE codes are still recorded in db.response.status_code even when f
+// returns false. If f is nil, it restores ignoring [pgx.ErrNoRows].
+func (t *Tracer) WithErrorFilter(f func(ctx context.Context, err error) bool) *Tracer {
 	c := *t
-	c.attrs = f
+	c.isError = f
 	return &c
 }
 
-func (t *Tracer) connAttrs(
-	ctx context.Context,
-	cfg *pgx.ConnConfig,
-	op string,
-) []traces.Attr {
-	attrs := []traces.Attr{
-		traces.String(attrDBSystemName, dbSystemPostgreSQL),
-	}
-	if op != "" {
-		attrs = append(attrs, traces.String(attrDBOperationName, op))
-	}
-	if cfg != nil {
-		if cfg.Database != "" {
-			attrs = append(attrs, traces.String(attrDBNamespace, cfg.Database))
-		}
-		if cfg.Host != "" {
-			attrs = append(attrs, traces.String(attrServerAddress, cfg.Host))
-		}
-		if cfg.Port != 0 {
-			attrs = append(attrs, traces.Int(attrServerPort, int(cfg.Port)))
-		}
-	}
-	if t.attrs != nil {
-		attrs = append(attrs, t.attrs(ctx)...)
-	}
-	return attrs
+// WithSpanInit returns a [Tracer] calling f during span initialization when
+// needed for sampling or recording, after default start attributes are set.
+func (t *Tracer) WithSpanInit(f func(ctx context.Context, s *traces.SpanInit)) *Tracer {
+	c := *t
+	c.spanInit = f
+	return &c
 }
 
-func defaultQueryText(sql string) (string, bool) {
-	if sql == "" {
-		return "", false
-	}
-	return sql, true
+// connMeta holds the immutable connection-level attributes derived from a
+// pgx.ConnConfig.
+type connMeta struct {
+	database string
+	attrs    [4]traces.Attr
+	nAttrs   uint8
 }
 
-func defaultSpanName(op, db string) string {
-	switch {
-	case op != "" && db != "":
-		return op + " " + db
-	case op != "":
-		return op
-	case db != "":
-		return db
-	default:
-		return dbSystemPostgreSQL
-	}
-}
+var defaultConnMeta = makeConnMeta(nil)
 
-func dbName(cfg *pgx.ConnConfig) string {
+func makeConnMeta(cfg *pgx.ConnConfig) connMeta {
+	m := connMeta{
+		attrs:  [4]traces.Attr{traces.String(semconv.AttrDBSystemName, semconv.DBSystemPostgreSQL)},
+		nAttrs: 1,
+	}
 	if cfg == nil {
-		return ""
+		return m
 	}
-	return cfg.Database
+	m.database = cfg.Database
+	if cfg.Database != "" {
+		m.attrs[m.nAttrs] = traces.String(semconv.AttrDBNamespace, cfg.Database)
+		m.nAttrs++
+	}
+	if cfg.Host != "" {
+		m.attrs[m.nAttrs] = traces.String(semconv.AttrServerAddress, cfg.Host)
+		m.nAttrs++
+		// Omit server.port for Unix domain socket paths (pgx still fills the
+		// default TCP port 5432 in ConnConfig.Port).
+		if cfg.Port != 0 && !strings.HasPrefix(cfg.Host, "/") {
+			m.attrs[m.nAttrs] = traces.Int(semconv.AttrServerPort, int(cfg.Port))
+			m.nAttrs++
+		}
+	}
+	return m
+}
+
+func (t *Tracer) connMetaForConn(conn *pgx.Conn) *connMeta {
+	if t.connMeta != nil {
+		return t.connMeta
+	}
+	if conn == nil {
+		return &defaultConnMeta
+	}
+	// pgconn.ConnectConfig initializes CustomData on every live connection,
+	// and *pgx.Conn is single-goroutine by contract, so caching *connMeta in
+	// CustomData avoids conn.Config()'s deep copy on every subsequent query.
+	cd := conn.PgConn().CustomData()
+	if m, ok := cd[connMetaKey].(*connMeta); ok {
+		return m
+	}
+	m := makeConnMeta(conn.Config())
+	if cd != nil {
+		cd[connMetaKey] = &m
+	}
+	return &m
+}
+
+func (t *Tracer) connMetaForPool(pool *pgxpool.Pool) *connMeta {
+	if t.connMeta != nil {
+		return t.connMeta
+	}
+	if pool != nil {
+		m := makeConnMeta(pool.Config().ConnConfig)
+		return &m
+	}
+	return &defaultConnMeta
+}
+
+func appendConnMetaAttrs(dst []traces.Attr, m *connMeta, op string) []traces.Attr {
+	dst = append(dst, m.attrs[:m.nAttrs]...)
+	if op != "" {
+		dst = append(dst, traces.String(semconv.AttrDBOperationName, op))
+	}
+	return dst
+}
+
+func (t *Tracer) setConnAttrs(
+	s *traces.SpanInit,
+	ctx context.Context,
+	m *connMeta,
+	op string,
+	extra ...traces.Attr,
+) {
+	var buf [6]traces.Attr
+	attrs := appendConnMetaAttrs(buf[:0], m, op)
+	attrs = append(attrs, extra...)
+	s.SetAttrs(attrs...)
+	if t.spanInit != nil {
+		t.spanInit(ctx, s)
+	}
+}
+
+func (t *Tracer) initSQLSpan(
+	s *traces.SpanInit,
+	ctx context.Context,
+	conn *pgx.Conn,
+	op, col, sql string,
+) {
+	m := t.connMetaForConn(conn)
+	var buf [8]traces.Attr
+	attrs := appendConnMetaAttrs(buf[:0], m, op)
+	if col != "" {
+		attrs = append(attrs, traces.String(semconv.AttrDBCollectionName, col))
+	}
+	var summary string
+	if t.querySummary != nil {
+		summary = t.querySummary(ctx, sql)
+		if summary != "" {
+			attrs = append(attrs, traces.String(semconv.AttrDBQuerySummary, summary))
+		}
+	}
+	if t.queryText != nil {
+		if text, ok := t.queryText(ctx, sql); ok {
+			attrs = append(attrs, traces.String(semconv.AttrDBQueryText, text))
+		}
+	}
+	s.SetName(t.resolveSpanName(ctx, SpanNameInfo{
+		Operation:  op,
+		Collection: col,
+		Database:   m.database,
+		Summary:    summary,
+		SQL:        sql,
+	}))
+	s.SetAttrs(attrs...)
+	if t.spanInit != nil {
+		t.spanInit(ctx, s)
+	}
+}
+
+func (t *Tracer) startSQLSpan(
+	ctx context.Context,
+	conn *pgx.Conn,
+	sql string,
+	startTime time.Time,
+) (parent traces.SpanRef, sp *traces.Span, ok bool) {
+	if t.tracer.Handler() == traces.DiscardHandler() {
+		return traces.SpanRef{}, nil, false
+	}
+	var parsedOp, parsedCol string
+	var parsed bool
+	if t.filter != nil {
+		parsedOp, parsedCol = parseSQL(sql)
+		parsed = true
+		if !t.filter(ctx, parsedOp) {
+			return traces.SpanRef{}, nil, false
+		}
+	}
+	parent = traces.FromContext(ctx)
+	sp = t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
+		op, col := parsedOp, parsedCol
+		if !parsed {
+			op, col = parseSQL(sql)
+		}
+		if !startTime.IsZero() {
+			s.SetStart(startTime)
+		}
+		t.initSQLSpan(s, ctx, conn, op, col, sql)
+	})
+	return parent, sp, true
+}
+
+func (t *Tracer) endSpan(ctx context.Context, kind spanKind, err error) {
+	sp, ok := spanctx.Span[*traces.Span](ctx, &t.keys[kind])
+	if !ok || sp == nil {
+		return
+	}
+	t.setError(ctx, sp, err)
+	sp.End(ctx)
+}
+
+func (t *Tracer) finishSpanWithTag(ctx context.Context, sp *traces.Span, tag pgconn.CommandTag, err error) {
+	if !t.setError(ctx, sp, err) {
+		switch {
+		case tag.Select():
+			sp.SetAttrs(traces.Int64(semconv.AttrDBResponseReturnedRows, tag.RowsAffected()))
+		case isAffectedRowsTag(tag):
+			sp.SetAttrs(traces.Int64(attrPGXRowsAffected, tag.RowsAffected()))
+		}
+	}
+	sp.End(ctx)
+}
+
+func isAffectedRowsTag(tag pgconn.CommandTag) bool {
+	if tag.Insert() || tag.Update() || tag.Delete() {
+		return true
+	}
+	s := tag.String()
+	return strings.HasPrefix(s, "MERGE ") || strings.HasPrefix(s, "COPY ")
+}
+
+func (t *Tracer) endSpanWithTag(ctx context.Context, kind spanKind, tag pgconn.CommandTag, err error) {
+	sp, ok := spanctx.Span[*traces.Span](ctx, &t.keys[kind])
+	if !ok || sp == nil {
+		return
+	}
+	t.finishSpanWithTag(ctx, sp, tag, err)
+}
+
+func (t *Tracer) resolveSpanName(ctx context.Context, info SpanNameInfo) string {
+	if t.spanName != nil {
+		if n := t.spanName(ctx, info); n != "" {
+			return n
+		}
+	}
+	return defaultSpanName(info)
+}
+
+func defaultSpanName(info SpanNameInfo) string {
+	if info.Summary != "" {
+		if info.Operation == opPrepare {
+			return opPrepare + " " + info.Summary
+		}
+		return info.Summary
+	}
+	target := cmp.Or(info.Collection, info.Database)
+	switch {
+	case info.Operation != "" && target != "":
+		return info.Operation + " " + target
+	case info.Operation != "":
+		return info.Operation
+	case target != "":
+		return target
+	default:
+		return semconv.DBSystemPostgreSQL
+	}
+}
+
+func (t *Tracer) checkError(ctx context.Context, err error) bool {
+	if t.isError != nil {
+		return t.isError(ctx, err)
+	}
+	return !errors.Is(err, pgx.ErrNoRows)
 }
 
 func (t *Tracer) allow(ctx context.Context, op string) bool {
 	return t.filter == nil || t.filter(ctx, op)
 }
 
-func setError(sp *traces.Span, err error) {
-	if err == nil || errors.Is(err, pgx.ErrNoRows) {
-		return
+type (
+	spanKey  struct{ _ byte }
+	spanKind uint8
+)
+
+const (
+	spanQuery spanKind = iota
+	spanBatch
+	spanCopyFrom
+	spanPrepare
+	spanConnect
+	spanAcquire
+	spanKindCount
+)
+
+func (t *Tracer) attachSpan(
+	ctx context.Context,
+	kind spanKind,
+	parent traces.SpanRef,
+	sp *traces.Span,
+) context.Context {
+	// Only store the *traces.Span for End hooks when recording; non-recording
+	// (unsampled) spans still propagate their SpanRef in ctx for downstream calls.
+	if sp.IsRecording() {
+		return spanctx.WithSpan(ctx, &t.keys[kind], sp)
 	}
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code != "" {
+	if ref := sp.Ref(); ref != parent {
+		return traces.NewContext(ctx, ref)
+	}
+	return ctx
+}
+
+func (t *Tracer) setError(ctx context.Context, sp *traces.Span, err error) bool {
+	if err == nil {
+		return false
+	}
+	pgErr, isPgErr := errors.AsType[*pgconn.PgError](err)
+	hasPgCode := isPgErr && pgErr != nil && pgErr.Code != ""
+	if !t.checkError(ctx, err) {
+		if hasPgCode {
+			sp.SetAttrs(traces.String(semconv.AttrDBResponseStatusCode, pgErr.Code))
+		}
+		return false
+	}
+	if hasPgCode {
 		sp.SetAttrs(
-			traces.String(attrDBResponseStatusCode, pgErr.Code),
-			traces.String(attrErrorType, pgErr.Code),
+			traces.String(semconv.AttrDBResponseStatusCode, pgErr.Code),
+			traces.String(semconv.AttrErrorType, pgErr.Code),
 		)
 	} else {
-		sp.SetAttrs(traces.String(attrErrorType, fmt.Sprintf("%T", err)))
+		sp.SetAttrs(traces.String(semconv.AttrErrorType, semconv.ErrorType(err)))
 	}
 	sp.SetError(err)
-}
-
-func sqlOperation(sql string) string {
-	sql = skipSQLComments(sql)
-	if i := strings.IndexAny(sql, " \t\n\r("); i > 0 {
-		sql = sql[:i]
-	}
-	return strings.ToUpper(sql)
-}
-
-// sqlCollection extracts the target table name for common single-target SQL
-// statements (SELECT/DELETE ... FROM <table>, INSERT INTO <table>,
-// UPDATE <table>, TRUNCATE [TABLE] <table>). It returns "" for subqueries,
-// CTEs, or unrecognized syntax.
-func sqlCollection(op, sql string) string {
-	s := skipSQLComments(sql)
-	if s == "" {
-		return ""
-	}
-	var rest string
-	switch op {
-	case "SELECT", "DELETE":
-		rest = afterSQLKeyword(s, "FROM")
-	case "INSERT":
-		rest = afterSQLKeyword(s, "INTO")
-	case "UPDATE":
-		_, rest = nextSQLToken(s)
-	case "TRUNCATE":
-		_, rest = nextSQLToken(s)
-		if tok, after := nextSQLToken(rest); strings.EqualFold(tok, "TABLE") {
-			rest = after
-		}
-	default:
-		return ""
-	}
-	if rest == "" {
-		return ""
-	}
-	tok, after := nextSQLToken(rest)
-	if strings.EqualFold(tok, "ONLY") {
-		tok, _ = nextSQLToken(after)
-	}
-	if tok == "" || strings.HasPrefix(tok, "(") {
-		return ""
-	}
-	return strings.TrimRight(tok, ",;(")
-}
-
-func afterSQLKeyword(s, kw string) string {
-	for s != "" {
-		tok, rest := nextSQLToken(s)
-		if tok == "" {
-			return ""
-		}
-		if strings.EqualFold(tok, kw) {
-			return rest
-		}
-		s = rest
-	}
-	return ""
-}
-
-func nextSQLToken(s string) (tok, rest string) {
-	s = skipSQLComments(s)
-	if s == "" {
-		return "", ""
-	}
-	i := 0
-	inQuote := false
-	for i < len(s) {
-		c := s[i]
-		if c == '"' {
-			inQuote = !inQuote
-			i++
-			continue
-		}
-		if !inQuote && (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
-			break
-		}
-		i++
-	}
-	return s[:i], s[i:]
-}
-
-func skipSQLComments(s string) string {
-	for {
-		s = strings.TrimSpace(s)
-		switch {
-		case strings.HasPrefix(s, "--"):
-			_, rest, ok := strings.Cut(s, "\n")
-			if !ok {
-				return ""
-			}
-			s = rest
-		case strings.HasPrefix(s, "/*"):
-			depth := 1
-			i := 2
-			for i < len(s) && depth > 0 {
-				if i+1 < len(s) && s[i] == '/' && s[i+1] == '*' {
-					depth++
-					i += 2
-					continue
-				}
-				if i+1 < len(s) && s[i] == '*' && s[i+1] == '/' {
-					depth--
-					i += 2
-					continue
-				}
-				i++
-			}
-			if depth > 0 {
-				return ""
-			}
-			s = s[i:]
-		default:
-			return s
-		}
-	}
+	return true
 }

@@ -2,17 +2,12 @@ package pgxtraces
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"go.pact.im/x/traces"
-)
-
-type (
-	querySpanKey    struct{}
-	batchSpanKey    struct{}
-	copyFromSpanKey struct{}
-	prepareSpanKey  struct{}
+	"go.pact.im/x/traces/internal/semconv"
 )
 
 // TraceQueryStart implements the [pgx.QueryTracer] interface.
@@ -21,29 +16,11 @@ func (t *Tracer) TraceQueryStart(
 	conn *pgx.Conn,
 	data pgx.TraceQueryStartData,
 ) context.Context {
-	op := sqlOperation(data.SQL)
-	if !t.allow(ctx, op) {
+	parent, sp, ok := t.startSQLSpan(ctx, conn, data.SQL, time.Time{})
+	if !ok {
 		return ctx
 	}
-	var cfg *pgx.ConnConfig
-	if conn != nil {
-		cfg = conn.Config()
-	}
-	attrs := t.connAttrs(ctx, cfg, op)
-	if col := sqlCollection(op, data.SQL); col != "" {
-		attrs = append(attrs, traces.String(attrDBCollectionName, col))
-	}
-	if text, ok := t.queryText(data.SQL); ok {
-		attrs = append(attrs, traces.String(attrDBQueryText, text))
-	}
-	sp := t.tracer.Start(
-		ctx,
-		traces.FromContext(ctx),
-		traces.SpanKindClient,
-		t.spanName(op, dbName(cfg)),
-		attrs...,
-	)
-	return context.WithValue(ctx, querySpanKey{}, sp)
+	return t.attachSpan(ctx, spanQuery, parent, sp)
 }
 
 // TraceQueryEnd implements the [pgx.QueryTracer] interface.
@@ -52,16 +29,7 @@ func (t *Tracer) TraceQueryEnd(
 	_ *pgx.Conn,
 	data pgx.TraceQueryEndData,
 ) {
-	sp, _ := ctx.Value(querySpanKey{}).(*traces.Span)
-	if sp == nil {
-		return
-	}
-	if data.Err != nil {
-		setError(sp, data.Err)
-	} else {
-		sp.SetAttrs(traces.Int64(attrDBReturnedRows, data.CommandTag.RowsAffected()))
-	}
-	sp.End(ctx)
+	t.endSpanWithTag(ctx, spanQuery, data.CommandTag, data.Err)
 }
 
 // TraceBatchStart implements the [pgx.BatchTracer] interface.
@@ -70,25 +38,23 @@ func (t *Tracer) TraceBatchStart(
 	conn *pgx.Conn,
 	data pgx.TraceBatchStartData,
 ) context.Context {
-	if !t.allow(ctx, opBatch) {
+	if t.tracer.Handler() == traces.DiscardHandler() || !t.allow(ctx, opBatch) {
 		return ctx
 	}
-	var cfg *pgx.ConnConfig
-	if conn != nil {
-		cfg = conn.Config()
-	}
-	attrs := t.connAttrs(ctx, cfg, opBatch)
-	if data.Batch != nil {
-		attrs = append(attrs, traces.Int(attrDBBatchSize, data.Batch.Len()))
-	}
-	sp := t.tracer.Start(
-		ctx,
-		traces.FromContext(ctx),
-		traces.SpanKindClient,
-		t.spanName(opBatch, dbName(cfg)),
-		attrs...,
-	)
-	return context.WithValue(ctx, batchSpanKey{}, sp)
+	parent := traces.FromContext(ctx)
+	sp := t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
+		m := t.connMetaForConn(conn)
+		s.SetName(t.resolveSpanName(ctx, SpanNameInfo{
+			Operation: opBatch,
+			Database:  m.database,
+		}))
+		if data.Batch != nil {
+			t.setConnAttrs(s, ctx, m, opBatch, traces.Int(semconv.AttrDBOperationBatchSize, data.Batch.Len()))
+		} else {
+			t.setConnAttrs(s, ctx, m, opBatch)
+		}
+	})
+	return t.attachSpan(ctx, spanBatch, parent, sp)
 }
 
 // TraceBatchQuery implements the [pgx.BatchTracer] interface. It records a
@@ -99,41 +65,11 @@ func (t *Tracer) TraceBatchQuery(
 	conn *pgx.Conn,
 	data pgx.TraceBatchQueryData,
 ) {
-	op := sqlOperation(data.SQL)
-	if !t.allow(ctx, op) {
+	_, sp, ok := t.startSQLSpan(ctx, conn, data.SQL, data.ReadStartTime)
+	if !ok || !sp.IsRecording() {
 		return
 	}
-	parent := traces.FromContext(ctx)
-	if batchSp, ok := ctx.Value(batchSpanKey{}).(*traces.Span); ok && batchSp != nil {
-		parent = batchSp.Ref()
-	}
-	var cfg *pgx.ConnConfig
-	if conn != nil {
-		cfg = conn.Config()
-	}
-	attrs := t.connAttrs(ctx, cfg, op)
-	if col := sqlCollection(op, data.SQL); col != "" {
-		attrs = append(attrs, traces.String(attrDBCollectionName, col))
-	}
-	if text, ok := t.queryText(data.SQL); ok {
-		attrs = append(attrs, traces.String(attrDBQueryText, text))
-	}
-	sp := t.tracer.Start(
-		ctx,
-		parent,
-		traces.SpanKindClient,
-		t.spanName(op, dbName(cfg)),
-		attrs...,
-	)
-	if !data.ReadStartTime.IsZero() {
-		sp.SetStart(data.ReadStartTime)
-	}
-	if data.Err != nil {
-		setError(sp, data.Err)
-	} else {
-		sp.SetAttrs(traces.Int64(attrDBReturnedRows, data.CommandTag.RowsAffected()))
-	}
-	sp.End(ctx)
+	t.finishSpanWithTag(ctx, sp, data.CommandTag, data.Err)
 }
 
 // TraceBatchEnd implements the [pgx.BatchTracer] interface.
@@ -142,12 +78,7 @@ func (t *Tracer) TraceBatchEnd(
 	_ *pgx.Conn,
 	data pgx.TraceBatchEndData,
 ) {
-	sp, _ := ctx.Value(batchSpanKey{}).(*traces.Span)
-	if sp == nil {
-		return
-	}
-	setError(sp, data.Err)
-	sp.End(ctx)
+	t.endSpan(ctx, spanBatch, data.Err)
 }
 
 // TraceCopyFromStart implements the [pgx.CopyFromTracer] interface.
@@ -156,25 +87,28 @@ func (t *Tracer) TraceCopyFromStart(
 	conn *pgx.Conn,
 	data pgx.TraceCopyFromStartData,
 ) context.Context {
-	if !t.allow(ctx, opCopy) {
+	if t.tracer.Handler() == traces.DiscardHandler() || !t.allow(ctx, opCopy) {
 		return ctx
 	}
-	var cfg *pgx.ConnConfig
-	if conn != nil {
-		cfg = conn.Config()
-	}
-	attrs := t.connAttrs(ctx, cfg, opCopy)
-	if len(data.TableName) > 0 {
-		attrs = append(attrs, traces.String(attrDBCollectionName, data.TableName.Sanitize()))
-	}
-	sp := t.tracer.Start(
-		ctx,
-		traces.FromContext(ctx),
-		traces.SpanKindClient,
-		t.spanName(opCopy, dbName(cfg)),
-		attrs...,
-	)
-	return context.WithValue(ctx, copyFromSpanKey{}, sp)
+	parent := traces.FromContext(ctx)
+	sp := t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
+		m := t.connMetaForConn(conn)
+		var col string
+		if len(data.TableName) > 0 {
+			col = data.TableName.Sanitize()
+		}
+		s.SetName(t.resolveSpanName(ctx, SpanNameInfo{
+			Operation:  opCopy,
+			Collection: col,
+			Database:   m.database,
+		}))
+		if col != "" {
+			t.setConnAttrs(s, ctx, m, opCopy, traces.String(semconv.AttrDBCollectionName, col))
+		} else {
+			t.setConnAttrs(s, ctx, m, opCopy)
+		}
+	})
+	return t.attachSpan(ctx, spanCopyFrom, parent, sp)
 }
 
 // TraceCopyFromEnd implements the [pgx.CopyFromTracer] interface.
@@ -183,16 +117,7 @@ func (t *Tracer) TraceCopyFromEnd(
 	_ *pgx.Conn,
 	data pgx.TraceCopyFromEndData,
 ) {
-	sp, _ := ctx.Value(copyFromSpanKey{}).(*traces.Span)
-	if sp == nil {
-		return
-	}
-	if data.Err != nil {
-		setError(sp, data.Err)
-	} else {
-		sp.SetAttrs(traces.Int64(attrDBReturnedRows, data.CommandTag.RowsAffected()))
-	}
-	sp.End(ctx)
+	t.endSpanWithTag(ctx, spanCopyFrom, data.CommandTag, data.Err)
 }
 
 // TracePrepareStart implements the [pgx.PrepareTracer] interface.
@@ -201,25 +126,15 @@ func (t *Tracer) TracePrepareStart(
 	conn *pgx.Conn,
 	data pgx.TracePrepareStartData,
 ) context.Context {
-	if !t.allow(ctx, opPrepare) {
+	if t.tracer.Handler() == traces.DiscardHandler() || !t.allow(ctx, opPrepare) {
 		return ctx
 	}
-	var cfg *pgx.ConnConfig
-	if conn != nil {
-		cfg = conn.Config()
-	}
-	attrs := t.connAttrs(ctx, cfg, opPrepare)
-	if text, ok := t.queryText(data.SQL); ok {
-		attrs = append(attrs, traces.String(attrDBQueryText, text))
-	}
-	sp := t.tracer.Start(
-		ctx,
-		traces.FromContext(ctx),
-		traces.SpanKindClient,
-		t.spanName(opPrepare, dbName(cfg)),
-		attrs...,
-	)
-	return context.WithValue(ctx, prepareSpanKey{}, sp)
+	parent := traces.FromContext(ctx)
+	sp := t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
+		_, col := parseSQL(data.SQL)
+		t.initSQLSpan(s, ctx, conn, opPrepare, col, data.SQL)
+	})
+	return t.attachSpan(ctx, spanPrepare, parent, sp)
 }
 
 // TracePrepareEnd implements the [pgx.PrepareTracer] interface.
@@ -228,10 +143,5 @@ func (t *Tracer) TracePrepareEnd(
 	_ *pgx.Conn,
 	data pgx.TracePrepareEndData,
 ) {
-	sp, _ := ctx.Value(prepareSpanKey{}).(*traces.Span)
-	if sp == nil {
-		return
-	}
-	setError(sp, data.Err)
-	sp.End(ctx)
+	t.endSpan(ctx, spanPrepare, data.Err)
 }

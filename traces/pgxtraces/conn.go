@@ -9,38 +9,29 @@ import (
 	"go.pact.im/x/traces"
 )
 
-type (
-	connectSpanKey struct{}
-	acquireSpanKey struct{}
-)
-
 // TraceConnectStart implements the [pgx.ConnectTracer] interface.
 func (t *Tracer) TraceConnectStart(
 	ctx context.Context,
 	data pgx.TraceConnectStartData,
 ) context.Context {
-	if !t.allow(ctx, opConnect) {
+	if t.tracer.Handler() == traces.DiscardHandler() || !t.allow(ctx, opConnect) {
 		return ctx
 	}
-	attrs := t.connAttrs(ctx, data.ConnConfig, opConnect)
-	sp := t.tracer.Start(
-		ctx,
-		traces.FromContext(ctx),
-		traces.SpanKindClient,
-		t.spanName(opConnect, dbName(data.ConnConfig)),
-		attrs...,
-	)
-	return context.WithValue(ctx, connectSpanKey{}, sp)
+	parent := traces.FromContext(ctx)
+	sp := t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
+		m := makeConnMeta(data.ConnConfig)
+		s.SetName(t.resolveSpanName(ctx, SpanNameInfo{
+			Operation: opConnect,
+			Database:  m.database,
+		}))
+		t.setConnAttrs(s, ctx, &m, opConnect)
+	})
+	return t.attachSpan(ctx, spanConnect, parent, sp)
 }
 
 // TraceConnectEnd implements the [pgx.ConnectTracer] interface.
 func (t *Tracer) TraceConnectEnd(ctx context.Context, data pgx.TraceConnectEndData) {
-	sp, _ := ctx.Value(connectSpanKey{}).(*traces.Span)
-	if sp == nil {
-		return
-	}
-	setError(sp, data.Err)
-	sp.End(ctx)
+	t.endSpan(ctx, spanConnect, data.Err)
 }
 
 // TraceAcquireStart implements the [pgxpool.AcquireTracer] interface.
@@ -49,25 +40,19 @@ func (t *Tracer) TraceAcquireStart(
 	pool *pgxpool.Pool,
 	_ pgxpool.TraceAcquireStartData,
 ) context.Context {
-	if !t.allow(ctx, opAcquire) {
+	if t.tracer.Handler() == traces.DiscardHandler() || !t.allow(ctx, opAcquire) {
 		return ctx
 	}
-	var cfg *pgx.ConnConfig
-	if pool != nil {
-		if pcfg := pool.Config(); pcfg != nil {
-			cfg = pcfg.ConnConfig
-		}
-	}
-	attrs := t.connAttrs(ctx, cfg, opAcquire)
-	sp := t.tracer.Start(
-		ctx,
-		traces.FromContext(ctx),
-		traces.SpanKindClient,
-		t.spanName(opAcquire, dbName(cfg)),
-		attrs...,
-	)
-	ctx = context.WithValue(ctx, acquireSpanKey{}, sp)
-	return traces.NewContext(ctx, sp.Ref())
+	parent := traces.FromContext(ctx)
+	sp := t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
+		m := t.connMetaForPool(pool)
+		s.SetName(t.resolveSpanName(ctx, SpanNameInfo{
+			Operation: opAcquire,
+			Database:  m.database,
+		}))
+		t.setConnAttrs(s, ctx, m, opAcquire)
+	})
+	return t.attachSpan(ctx, spanAcquire, parent, sp)
 }
 
 // TraceAcquireEnd implements the [pgxpool.AcquireTracer] interface.
@@ -76,10 +61,5 @@ func (t *Tracer) TraceAcquireEnd(
 	_ *pgxpool.Pool,
 	data pgxpool.TraceAcquireEndData,
 ) {
-	sp, _ := ctx.Value(acquireSpanKey{}).(*traces.Span)
-	if sp == nil {
-		return
-	}
-	setError(sp, data.Err)
-	sp.End(ctx)
+	t.endSpan(ctx, spanAcquire, data.Err)
 }
