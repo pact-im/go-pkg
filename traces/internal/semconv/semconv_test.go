@@ -103,13 +103,13 @@ func (e *ptrNetError) Error() string   { return "ptr net err" }
 func (e *ptrNetError) Timeout() bool   { return e.timeout }
 func (e *ptrNetError) Temporary() bool { return false }
 
-type customValErr struct{}
+type customValError struct{}
 
-func (customValErr) Error() string { return "val" }
+func (customValError) Error() string { return "val" }
 
-type uncomparableErr []string
+type uncomparableError []string
 
-func (uncomparableErr) Error() string { return "uncomparable" }
+func (uncomparableError) Error() string { return "uncomparable" }
 
 func TestErrorType(t *testing.T) {
 	tests := []struct {
@@ -179,13 +179,13 @@ func TestErrorType(t *testing.T) {
 		},
 		{
 			name: "value error PkgPath.Name",
-			err:  customValErr{},
-			want: "go.pact.im/x/traces/internal/semconv_test.customValErr",
+			err:  customValError{},
+			want: "go.pact.im/x/traces/internal/semconv_test.customValError",
 		},
 		{
 			name: "uncomparable slice error does not panic",
-			err:  uncomparableErr{"a"},
-			want: "go.pact.im/x/traces/internal/semconv_test.uncomparableErr",
+			err:  uncomparableError{"a"},
+			want: "go.pact.im/x/traces/internal/semconv_test.uncomparableError",
 		},
 		{
 			name: "errors.New",

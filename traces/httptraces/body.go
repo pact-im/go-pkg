@@ -24,8 +24,9 @@ func wrapCountingBody(rc io.ReadCloser, counter *atomic.Int64) (io.ReadCloser, *
 	}
 	if wt, ok := rc.(io.WriterTo); ok {
 		c := &countingReadCloserWriterTo{
-			ReadCloser: rc, bytes: counter,
-			wt: wt,
+			ReadCloser: rc,
+			bytes:      counter,
+			wt:         wt,
 		}
 		if c.bytes == nil {
 			c.bytes = &c.owned
@@ -64,13 +65,4 @@ func (c *countingReadCloserWriterTo) WriteTo(w io.Writer) (int64, error) {
 		c.bytes.Add(n)
 	}
 	return n, err
-}
-
-// shallowCopyRequest returns a shallow struct copy of req without copying
-// req.Header so callers can replace r.Header safely without mutating the
-// caller’s Request struct.
-func shallowCopyRequest(req *http.Request) *http.Request {
-	r := new(http.Request)
-	*r = *req
-	return r
 }

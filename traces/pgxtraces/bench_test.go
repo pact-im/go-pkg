@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -24,10 +25,14 @@ func dialBenchPGConn(b *testing.B, dsn string) *pgx.Conn {
 	cfg.LookupFunc = func(context.Context, string) ([]string, error) {
 		return []string{"127.0.0.1"}, nil
 	}
+	var wg sync.WaitGroup
 	cfg.DialFunc = func(context.Context, string, string) (net.Conn, error) {
 		clientConn, serverConn := net.Pipe()
-		b.Cleanup(func() { _ = serverConn.Close() })
-		go func() {
+		b.Cleanup(func() {
+			_ = serverConn.Close()
+			wg.Wait()
+		})
+		wg.Go(func() {
 			defer func() { _ = serverConn.Close() }()
 			var lenBuf [4]byte
 			if _, err := io.ReadFull(serverConn, lenBuf[:]); err != nil {
@@ -42,7 +47,7 @@ func dialBenchPGConn(b *testing.B, dsn string) *pgx.Conn {
 			handshake := []byte{'R', 0, 0, 0, 8, 0, 0, 0, 0, 'Z', 0, 0, 0, 5, 'I'}
 			_, _ = serverConn.Write(handshake)
 			_, _ = io.Copy(io.Discard, serverConn)
-		}()
+		})
 		return clientConn, nil
 	}
 	conn, err := pgx.ConnectConfig(b.Context(), cfg)
@@ -86,7 +91,7 @@ func BenchmarkParseSQL(b *testing.B) {
 		}
 	})
 
-	ctx := context.Background()
+	ctx := b.Context()
 	b.Run("SQLCQueryName", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
@@ -97,7 +102,7 @@ func BenchmarkParseSQL(b *testing.B) {
 
 func BenchmarkTraceQuery(b *testing.B) {
 	const dsn = "postgres://db.internal:5432/appdb"
-	ctx := context.Background()
+	ctx := b.Context()
 	noop := traces.HandlerFunc(func(context.Context, traces.Record) error { return nil })
 	startData := pgx.TraceQueryStartData{
 		SQL: "-- name: GetUser :one\nSELECT id, email FROM users WHERE id = $1",
@@ -168,7 +173,7 @@ func BenchmarkTraceQuery(b *testing.B) {
 }
 
 func BenchmarkTraceAcquire(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	noop := traces.HandlerFunc(func(context.Context, traces.Record) error { return nil })
 	poolCfg, err := pgxpool.ParseConfig("postgres://db.internal:5432/appdb")
 	if err != nil {

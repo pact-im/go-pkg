@@ -10,7 +10,7 @@ import (
 )
 
 func BenchmarkBatcher_Handle(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	rec := traces.Record{Name: "op"}
 
 	b.Run("SteadyState", func(b *testing.B) {
@@ -24,11 +24,9 @@ func BenchmarkBatcher_Handle(b *testing.B) {
 		})
 		_ = batcher.Run(ctx, func(ctx context.Context) error {
 			b.ReportAllocs()
-			b.ResetTimer()
 			for b.Loop() {
 				_ = batcher.Handle(ctx, rec)
 			}
-			b.StopTimer()
 			return nil
 		})
 	})
@@ -55,11 +53,9 @@ func BenchmarkBatcher_Handle(b *testing.B) {
 			}
 			<-started
 			b.ReportAllocs()
-			b.ResetTimer()
 			for b.Loop() {
 				_ = batcher.Handle(ctx, rec)
 			}
-			b.StopTimer()
 			close(release)
 			return nil
 		})
@@ -67,7 +63,7 @@ func BenchmarkBatcher_Handle(b *testing.B) {
 }
 
 func BenchmarkPassthrough_Handle(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	rec := traces.Record{Name: "op"}
 	h := batchtraces.Passthrough(batchtraces.ExporterFunc(func(_ context.Context, batch []traces.Record) (int, error) {
 		return len(batch), nil

@@ -2,6 +2,7 @@ package otlptraces
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"encoding/binary"
@@ -115,10 +116,7 @@ func (e *Exporter) Export(ctx context.Context, batch []traces.Record) (exported 
 		body = gzipBody(body)
 	}
 
-	endpoint := e.Endpoint
-	if endpoint == "" {
-		endpoint = DefaultEndpoint
-	}
+	endpoint := cmp.Or(e.Endpoint, DefaultEndpoint)
 
 	req, reqErr := http.NewRequestWithContext(
 		ctx,

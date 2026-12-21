@@ -686,13 +686,13 @@ func decodeSpan(b []byte) (decodedSpan, error) {
 			if m < 0 {
 				return sp, protowire.ParseError(m)
 			}
-			sp.TraceID, b = append([]byte(nil), v...), b[m:]
+			sp.TraceID, b = bytes.Clone(v), b[m:]
 		case num == spanFieldSpanID && typ == protowire.BytesType:
 			v, m := protowire.ConsumeBytes(b)
 			if m < 0 {
 				return sp, protowire.ParseError(m)
 			}
-			sp.SpanID, b = append([]byte(nil), v...), b[m:]
+			sp.SpanID, b = bytes.Clone(v), b[m:]
 		case num == spanFieldTraceState && typ == protowire.BytesType:
 			s, m := protowire.ConsumeString(b)
 			if m < 0 {
@@ -704,7 +704,7 @@ func decodeSpan(b []byte) (decodedSpan, error) {
 			if m < 0 {
 				return sp, protowire.ParseError(m)
 			}
-			sp.ParentSpanID, b = append([]byte(nil), v...), b[m:]
+			sp.ParentSpanID, b = bytes.Clone(v), b[m:]
 		case num == spanFieldName && typ == protowire.BytesType:
 			s, m := protowire.ConsumeString(b)
 			if m < 0 {
@@ -856,7 +856,7 @@ func decodeAnyValue(b []byte) (decodedAnyValue, error) {
 			if m < 0 {
 				return v, protowire.ParseError(m)
 			}
-			v.BytesVal, b = append([]byte(nil), raw...), b[m:]
+			v.BytesVal, b = bytes.Clone(raw), b[m:]
 		case num == anyFieldArray && typ == protowire.BytesType:
 			raw, m := protowire.ConsumeBytes(b)
 			if m < 0 {

@@ -108,8 +108,7 @@ func (t *Tracer) WithConnConfig(cfg *pgx.ConnConfig) *Tracer {
 	if cfg == nil {
 		c.connMeta = nil
 	} else {
-		m := makeConnMeta(cfg)
-		c.connMeta = &m
+		c.connMeta = new(makeConnMeta(cfg))
 	}
 	return &c
 }
@@ -234,11 +233,11 @@ func (t *Tracer) connMetaForConn(conn *pgx.Conn) *connMeta {
 	if m, ok := cd[connMetaKey].(*connMeta); ok {
 		return m
 	}
-	m := makeConnMeta(conn.Config())
+	m := new(makeConnMeta(conn.Config()))
 	if cd != nil {
-		cd[connMetaKey] = &m
+		cd[connMetaKey] = m
 	}
-	return &m
+	return m
 }
 
 func (t *Tracer) connMetaForPool(pool *pgxpool.Pool) *connMeta {
@@ -246,8 +245,7 @@ func (t *Tracer) connMetaForPool(pool *pgxpool.Pool) *connMeta {
 		return t.connMeta
 	}
 	if pool != nil {
-		m := makeConnMeta(pool.Config().ConnConfig)
-		return &m
+		return new(makeConnMeta(pool.Config().ConnConfig))
 	}
 	return &defaultConnMeta
 }
@@ -399,16 +397,10 @@ func defaultSpanName(info SpanNameInfo) string {
 		return info.Summary
 	}
 	target := cmp.Or(info.Collection, info.Database)
-	switch {
-	case info.Operation != "" && target != "":
+	if info.Operation != "" && target != "" {
 		return info.Operation + " " + target
-	case info.Operation != "":
-		return info.Operation
-	case target != "":
-		return target
-	default:
-		return semconv.DBSystemPostgreSQL
 	}
+	return cmp.Or(info.Operation, target, semconv.DBSystemPostgreSQL)
 }
 
 func (t *Tracer) checkError(ctx context.Context, err error) bool {

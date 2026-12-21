@@ -8,7 +8,7 @@ import (
 )
 
 func BenchmarkTracer_StartEnd(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	noop := traces.HandlerFunc(func(context.Context, traces.Record) error { return nil })
 
 	b.Run("Recording", func(b *testing.B) {
@@ -91,7 +91,7 @@ func BenchmarkTracer_StartEnd(b *testing.B) {
 }
 
 func BenchmarkSpan_SetAttrs(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	noop := traces.HandlerFunc(func(context.Context, traces.Record) error { return nil })
 	tr := traces.New(noop)
 
@@ -114,7 +114,7 @@ func BenchmarkFromContext(b *testing.B) {
 		SpanID:  traces.SpanID{7: 1},
 		Sampled: true,
 	}
-	directCtx := traces.NewContext(context.Background(), ref)
+	directCtx := traces.NewContext(b.Context(), ref)
 	type key struct{}
 	wrappedCtx := context.WithValue(directCtx, key{}, 1)
 

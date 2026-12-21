@@ -131,8 +131,7 @@ func TestBatcher_PeriodicFlush(t *testing.T) {
 		err := b.Run(t.Context(), func(ctx context.Context) error {
 			_ = b.Handle(ctx, traces.Record{Name: "a"})
 			_ = b.Handle(ctx, traces.Record{Name: "b"})
-			time.Sleep(5 * time.Second)
-			synctest.Wait()
+			synctest.Sleep(5 * time.Second)
 			select {
 			case n := <-flushed:
 				if n != 2 {
@@ -361,8 +360,7 @@ func TestBatcher_BufferLifecycle(t *testing.T) {
 				for range 5 {
 					_ = b.Handle(ctx, traces.Record{Name: "rem"})
 				}
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 
 				// 3. Next full batch reuses the exact same cap-128 backing array (0 allocs).
 				for range 128 {
@@ -373,36 +371,30 @@ func TestBatcher_BufferLifecycle(t *testing.T) {
 				// 4. Traffic drops to quiet (3 spans/interval):
 				// First quiet tick rotates prevPeak from 128 -> 3 and dispatches cap-128
 				// buffer, which sees peak=3 <= 128/4 and is dropped on return.
-				time.Sleep(5 * time.Second) // rotate prevPeak -> 128 from full2, curPeak -> 0
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second) // rotate prevPeak -> 128 from full2, curPeak -> 0
 				for range 3 {
 					_ = b.Handle(ctx, traces.Record{Name: "quiet1"})
 				}
-				time.Sleep(5 * time.Second) // dispatches 3 spans in cap-128 buffer -> dropped
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second) // dispatches 3 spans in cap-128 buffer -> dropped
 
 				// Next quiet batch allocates a small cap-32 buffer and reuses it.
 				for range 3 {
 					_ = b.Handle(ctx, traces.Record{Name: "quiet2"})
 				}
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 
 				for range 3 {
 					_ = b.Handle(ctx, traces.Record{Name: "quiet3"})
 				}
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 
 				// 5. Complete idle for 2 full intervals evicts all cached buffers.
-				time.Sleep(10 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(10 * time.Second)
 
 				for range 3 {
 					_ = b.Handle(ctx, traces.Record{Name: "after-idle"})
 				}
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 				return nil
 			})
 			if err != nil {
@@ -477,15 +469,13 @@ func TestBatcher_BufferLifecycle(t *testing.T) {
 
 				// Tick 1 sets minFree=2; then only 1 buffer is used per interval so
 				// minFree drops to 1 and Tick 2 evicts the unused bottom buffer.
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 
 				for range 64 {
 					_ = b.Handle(ctx, traces.Record{Name: "single1"})
 				}
 				synctest.Wait()
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 
 				// After eviction of the cold bottom buffer, a new 2-concurrent burst
 				// allocates a fresh second buffer rather than reusing the evicted one.
@@ -563,12 +553,10 @@ func TestBatcher_BufferLifecycle(t *testing.T) {
 				synctest.Wait()
 
 				// Two idle intervals release both b.batch and s.free.
-				time.Sleep(10 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(10 * time.Second)
 
 				_ = b.Handle(ctx, traces.Record{Name: "after-idle"})
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 				return nil
 			})
 			if err != nil {
@@ -654,8 +642,7 @@ func TestBatcher_DefaultsCallbackErrorAndClamp(t *testing.T) {
 			b := batchtraces.NewBatcher(exp, batchtraces.Options{})
 			err := b.Run(t.Context(), func(ctx context.Context) error {
 				_ = b.Handle(ctx, traces.Record{Name: "a"})
-				time.Sleep(5 * time.Second)
-				synctest.Wait()
+				synctest.Sleep(5 * time.Second)
 				if exported.Load() != 1 {
 					t.Fatalf("exported after default 5s interval = %d, want 1", exported.Load())
 				}

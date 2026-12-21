@@ -81,7 +81,7 @@ func beginAnyValueKvlistValue(b []byte) ([]byte, int) {
 	return b, len(b) - 1
 }
 
-func appendAnyValueBytesValue(b []byte, v []byte) []byte {
+func appendAnyValueBytesValue(b, v []byte) []byte {
 	return appendBytes(b, 0x3a, v)
 }
 
@@ -117,11 +117,11 @@ func appendInstrumentationScopeVersion(b []byte, v string) []byte {
 	return appendOptString(b, 0x12, v)
 }
 
-func appendSpanTraceID(b []byte, v []byte) []byte {
+func appendSpanTraceID(b, v []byte) []byte {
 	return appendOptBytes(b, 0x0a, v)
 }
 
-func appendSpanSpanID(b []byte, v []byte) []byte {
+func appendSpanSpanID(b, v []byte) []byte {
 	return appendOptBytes(b, 0x12, v)
 }
 
@@ -129,7 +129,7 @@ func appendSpanTraceState(b []byte, v string) []byte {
 	return appendOptString(b, 0x1a, v)
 }
 
-func appendSpanParentSpanID(b []byte, v []byte) []byte {
+func appendSpanParentSpanID(b, v []byte) []byte {
 	return appendOptBytes(b, 0x22, v)
 }
 
@@ -276,8 +276,7 @@ func decodeExportTraceServiceResponseInto(b []byte, dst *exportTraceServiceRespo
 			return false
 		}
 		b = b[n:]
-		switch num {
-		case 1:
+		if num == 1 {
 			if typ == protowire.BytesType {
 				raw, m := protowire.ConsumeBytes(b)
 				if m < 0 {

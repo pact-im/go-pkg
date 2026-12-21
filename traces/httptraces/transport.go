@@ -1,6 +1,7 @@
 package httptraces
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -41,12 +42,9 @@ func NewTransport(tr *traces.Tracer, base http.RoundTripper) *Transport {
 	if tr == nil {
 		panic("httptraces: nil Tracer")
 	}
-	if base == nil {
-		base = http.DefaultTransport
-	}
 	return &Transport{
 		tracer: tr.WithScope(traces.Scope{Name: scopeName, SchemaURL: semconv.SchemaURL}),
-		base:   base,
+		base:   cmp.Or(base, http.DefaultTransport),
 	}
 }
 
@@ -115,7 +113,7 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if t.tracer.Handler() == traces.DiscardHandler() {
 		if t.inject != nil {
 			if parent := traces.FromContext(ctx); parent.IsValid() {
-				req = shallowCopyRequest(req)
+				req = new(*req)
 				if out := t.inject(req, parent); out != nil {
 					req = out
 				}
@@ -126,11 +124,7 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 	parent := traces.FromContext(ctx)
 	sp := t.tracer.StartFunc(ctx, parent, traces.SpanKindClient, func(s *traces.SpanInit) {
-		rawMethod := req.Method
-		if rawMethod == "" {
-			rawMethod = http.MethodGet
-		}
-		method, origMethod := normalizeHTTPMethod(rawMethod)
+		method, origMethod := normalizeHTTPMethod(cmp.Or(req.Method, http.MethodGet))
 		name := methodSpanPrefix(method)
 		if t.spanName != nil {
 			if n := t.spanName(req); n != "" {
@@ -176,7 +170,7 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if ctxChanged {
 			req = req.WithContext(traces.NewContext(ctx, ref))
 		} else if needInject {
-			req = shallowCopyRequest(req)
+			req = new(*req)
 		}
 		if needInject {
 			if out := t.inject(req, ref); out != nil {

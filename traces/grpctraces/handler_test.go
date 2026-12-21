@@ -1,9 +1,11 @@
 package grpctraces_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
+	"sync"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -457,7 +459,7 @@ type rawCodec struct{}
 
 func (rawCodec) Marshal(v any) ([]byte, error) { return *v.(*[]byte), nil }
 func (rawCodec) Unmarshal(b []byte, v any) error {
-	*v.(*[]byte) = append([]byte(nil), b...)
+	*v.(*[]byte) = bytes.Clone(b)
 	return nil
 }
 func (rawCodec) Name() string { return "raw" }
@@ -548,11 +550,10 @@ func TestEndToEnd_RealGRPCServerAndClient(t *testing.T) {
 		}},
 	}, struct{}{})
 
-	serveDone := make(chan struct{})
-	go func() {
-		defer close(serveDone)
+	var serveWg sync.WaitGroup
+	serveWg.Go(func() {
 		_ = srv.Serve(lis)
-	}()
+	})
 
 	conn, err := grpc.NewClient(
 		"passthrough:///echo.internal:50051",
@@ -572,7 +573,7 @@ func TestEndToEnd_RealGRPCServerAndClient(t *testing.T) {
 	}
 	_ = conn.Close()
 	srv.GracefulStop()
-	<-serveDone
+	serveWg.Wait()
 
 	recs := rec.Records()
 	if len(recs) != 2 {

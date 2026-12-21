@@ -10,7 +10,9 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 
 	"go.pact.im/x/traces"
 	"go.pact.im/x/traces/httptraces"
@@ -46,7 +48,7 @@ func TestHandler_StatusAndErrors(t *testing.T) {
 			})
 
 			h := httptraces.NewHandler(tr, mux)
-			req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/users/42", nil)
 			h.ServeHTTP(httptest.NewRecorder(), req)
 
 			sp, ok := rec.Find("GET /users/{id}")
@@ -87,7 +89,7 @@ func TestHandler_Extraction(t *testing.T) {
 			h := httptraces.NewHandler(traces.New(rec), inner).
 				WithExtract(tt.extract)
 
-			req := httptest.NewRequest(http.MethodGet, "http://example.com/x", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/x", nil)
 			req.Header.Set("traceparent", tp)
 			h.ServeHTTP(httptest.NewRecorder(), req)
 
@@ -108,7 +110,7 @@ func TestHandler_Panic(t *testing.T) {
 
 	func() {
 		defer func() { _ = recover() }()
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/panic", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/panic", nil)
 		h.ServeHTTP(httptest.NewRecorder(), req)
 	}()
 
@@ -131,13 +133,13 @@ func TestHandler_FilterAndSemconv(t *testing.T) {
 			return r.URL.Path != "/healthz"
 		})
 
-	healthReq := httptest.NewRequest(http.MethodGet, "http://example.com:8080/healthz", nil)
+	healthReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com:8080/healthz", nil)
 	h.ServeHTTP(httptest.NewRecorder(), healthReq)
 	if len(rec.Records()) != 0 {
 		t.Fatalf("expected filtered request to produce no spans, got %+v", rec.Records())
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "http://example.com:8080/api", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com:8080/api", nil)
 	req.Header.Set("User-Agent", "test-agent/1.0")
 	req.RemoteAddr = "[2001:db8::1]:54321"
 	h.ServeHTTP(httptest.NewRecorder(), req)
@@ -175,7 +177,7 @@ func TestHandler_InformationalStatusAndWriteHooks(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		})
 		h := httptraces.NewHandler(traces.New(rec), inner)
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 
 		sp := rec.Records()[0]
 		if v, _ := tracestest.Attr(sp, "http.response.status_code"); v != int64(http.StatusInternalServerError) {
@@ -193,7 +195,7 @@ func TestHandler_InformationalStatusAndWriteHooks(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError) // ignored after 101
 		})
 		h := httptraces.NewHandler(traces.New(rec), inner).WithBodySize(true)
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/ws", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/ws", nil))
 
 		sp := rec.Records()[0]
 		if v, _ := tracestest.Attr(sp, "http.response.status_code"); v != int64(http.StatusSwitchingProtocols) {
@@ -225,7 +227,7 @@ func TestHandler_InformationalStatusAndWriteHooks(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError) // must be ignored since body already written
 		})
 		h := httptraces.NewHandler(traces.New(rec), inner).WithBodySize(true)
-		req := httptest.NewRequest(http.MethodPost, "http://example.com/echo", io.NopCloser(bytes.NewReader([]byte("abcdef"))))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://example.com/echo", io.NopCloser(bytes.NewReader([]byte("abcdef"))))
 		h.ServeHTTP(fw, req)
 
 		if fw.header.Get("X-Test") != "ok" {
@@ -265,7 +267,7 @@ func TestHandler_InformationalStatusAndWriteHooks(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		})
 		h := httptraces.NewHandler(traces.New(rec), inner).WithBodySize(true)
-		req := httptest.NewRequest(http.MethodDelete, "http://example.com/x", http.NoBody)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "http://example.com/x", http.NoBody)
 		h.ServeHTTP(httptest.NewRecorder(), req)
 	})
 }
@@ -283,7 +285,7 @@ func TestHandler_CustomHooksTLSAndProtocols(t *testing.T) {
 		})
 
 	for _, proto := range [][2]int{{1, 0}, {2, 0}, {3, 0}, {4, 1}} {
-		req := httptest.NewRequest(http.MethodGet, "https://example.com/custom/1", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/custom/1", nil)
 		req.TLS = &tls.ConnectionState{}
 		req.ProtoMajor, req.ProtoMinor = proto[0], proto[1]
 		h.ServeHTTP(httptest.NewRecorder(), req)
@@ -318,7 +320,7 @@ func TestHandler_DiscardAndUnsampledFastPaths(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		rw := httptest.NewRecorder()
-		h.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(rw, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 		if !called || rw.Code != http.StatusNoContent {
 			t.Fatalf("called=%v code=%d", called, rw.Code)
 		}
@@ -330,7 +332,7 @@ func TestHandler_DiscardAndUnsampledFastPaths(t *testing.T) {
 			seen = traces.FromContext(r.Context())
 			w.WriteHeader(http.StatusOK)
 		})).WithExtract(httptraces.ExtractTraceContext)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil)
 		req.Header.Set("Traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
 		h.ServeHTTP(httptest.NewRecorder(), req)
 		if !seen.IsValid() || !seen.Remote {
@@ -345,7 +347,7 @@ func TestHandler_DiscardAndUnsampledFastPaths(t *testing.T) {
 			seen = traces.FromContext(r.Context())
 			w.WriteHeader(http.StatusOK)
 		}))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 		if !seen.IsValid() || seen.Sampled {
 			t.Fatalf("seen = %+v, want valid unsampled SpanRef", seen)
 		}
@@ -362,7 +364,7 @@ func TestHandler_FlushCommits200AndInvalidWriteHeader(t *testing.T) {
 			w.(http.Flusher).Flush()
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 		recs := rec.Records()
 		if len(recs) != 1 {
 			t.Fatalf("got %d spans, want 1", len(recs))
@@ -384,7 +386,7 @@ func TestHandler_FlushCommits200AndInvalidWriteHeader(t *testing.T) {
 			}()
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 		recs := rec.Records()
 		if len(recs) != 1 {
 			t.Fatalf("got %d spans, want 1", len(recs))
@@ -422,7 +424,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 		h := httptraces.NewHandler(traces.New(rec), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
-		req := httptest.NewRequest(http.MethodGet, "http://[2001:db8::1]/v6", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://[2001:db8::1]/v6", nil)
 		h.ServeHTTP(httptest.NewRecorder(), req)
 		sp := rec.Records()[0]
 		if v, _ := tracestest.Attr(sp, "server.address"); v != "2001:db8::1" {
@@ -441,7 +443,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 		})
 		h := httptraces.NewHandler(traces.New(rec), mux).
 			WithSpanName(func(*http.Request, string) string { return "" })
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/items/1", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/items/1", nil))
 		if got := rec.Records()[0].Name; got != "GET /items/{id}" {
 			t.Fatalf("name = %q, want GET /items/{id}", got)
 		}
@@ -458,7 +460,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 			seen = traces.FromContext(r.Context())
 			w.WriteHeader(http.StatusOK)
 		})).WithExtract(httptraces.ExtractTraceContext)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil)
 		req = req.WithContext(traces.NewContext(req.Context(), existing))
 		h.ServeHTTP(httptest.NewRecorder(), req)
 		if seen != existing {
@@ -471,7 +473,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 		h := httptraces.NewHandler(traces.New(rec), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(599)
 		}))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 		sp := rec.Records()[0]
 		if sp.Err == nil || sp.Err.Error() != "599" {
 			t.Fatalf("err = %v, want %q", sp.Err, "599")
@@ -494,12 +496,12 @@ func TestHandler_EdgeCases(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		})
 		h := httptraces.NewHandler(traces.New(rec), mux)
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("PROPFIND", "http://example.com/dav/7", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), "PROPFIND", "http://example.com/dav/7", nil))
 
 		noRoute := httptraces.NewHandler(traces.New(rec), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
-		noRoute.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("PROPFIND", "http://example.com/raw", nil))
+		noRoute.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), "PROPFIND", "http://example.com/raw", nil))
 
 		recs := rec.Records()
 		if len(recs) != 2 {
@@ -542,7 +544,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		})
 		h := httptraces.NewHandler(traces.New(rec), mux)
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/users/99", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/users/99", nil))
 		sp := rec.Records()[0]
 		if sp.Name != "GET /users/{id}" {
 			t.Errorf("name = %q, want %q", sp.Name, "GET /users/{id}")
@@ -583,7 +585,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 				h := httptraces.NewHandler(traces.New(rec), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					w.WriteHeader(http.StatusOK)
 				}))
-				h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, tt.target, nil))
+				h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.target, nil))
 				sp := rec.Records()[0]
 				got, ok := tracestest.Attr(sp, "url.query")
 				if ok != tt.wantFound {
@@ -602,7 +604,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 			r.Pattern = "example.com"
 			w.WriteHeader(http.StatusOK)
 		}))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 		sp := rec.Records()[0]
 		if sp.Name != http.MethodGet {
 			t.Fatalf("name = %q, want GET", sp.Name)
@@ -627,7 +629,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 			_ = http.NewResponseController(w).Flush()
 		})).WithBodySize(true)
 		fw := &fullResponseWriter{header: make(http.Header)}
-		h.ServeHTTP(fw, httptest.NewRequest(http.MethodGet, "http://example.com/ws", nil))
+		h.ServeHTTP(fw, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/ws", nil))
 		if !fw.hijackCalled {
 			t.Fatal("Hijack was not forwarded")
 		}
@@ -653,7 +655,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 			_, _, _ = w.(http.Hijacker).Hijack()
 		})).WithBodySize(true)
 		fw := &fullResponseWriter{header: make(http.Header)}
-		h.ServeHTTP(fw, httptest.NewRequest(http.MethodGet, "http://example.com/ws", nil))
+		h.ServeHTTP(fw, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/ws", nil))
 		sp := rec.Records()[0]
 		if v, _ := tracestest.Attr(sp, "http.response.status_code"); v != int64(http.StatusSwitchingProtocols) {
 			t.Fatalf("status = %v, want 101", v)
@@ -703,7 +705,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 					writeErr: http.ErrHijacked,
 					flushErr: http.ErrHijacked,
 				}
-				h.ServeHTTP(fw, httptest.NewRequest(http.MethodGet, "http://example.com/ws", nil))
+				h.ServeHTTP(fw, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/ws", nil))
 				if fw.readFromCalled != tc.wantReadFrom {
 					t.Fatalf("readFromCalled = %v, want %v", fw.readFromCalled, tc.wantReadFrom)
 				}
@@ -731,7 +733,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}))
 		fw := &fullResponseWriter{header: make(http.Header), flushErr: http.ErrNotSupported}
-		h.ServeHTTP(fw, httptest.NewRequest(http.MethodGet, "http://example.com/missing", nil))
+		h.ServeHTTP(fw, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/missing", nil))
 		if v, _ := tracestest.Attr(rec.Records()[0], "http.response.status_code"); v != int64(http.StatusNotFound) {
 			t.Fatalf("status = %v, want 404", v)
 		}
@@ -750,7 +752,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 		var panicVal any
 		func() {
 			defer func() { panicVal = recover() }()
-			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/stream/42", nil))
+			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/stream/42", nil))
 		}()
 		if panicVal != http.ErrAbortHandler {
 			t.Fatalf("panicVal = %v, want ErrAbortHandler", panicVal)
@@ -781,12 +783,11 @@ func TestHandler_EdgeCases(t *testing.T) {
 		})
 		h := httptraces.NewHandler(traces.New(rec), mux)
 
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/goexit", nil))
-		}()
-		<-done
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/goexit", nil))
+		})
+		wg.Wait()
 
 		recs := rec.Records()
 		if len(recs) != 1 {
@@ -815,7 +816,7 @@ func TestHandler_EdgeCases(t *testing.T) {
 			WithSpanName(func(*http.Request, string) string {
 				return http.MethodGet
 			})
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil))
 		if got := rec.Records()[0].Name; got != http.MethodGet {
 			t.Fatalf("name = %q, want GET", got)
 		}
@@ -885,4 +886,111 @@ func (w *fullResponseWriter) FlushError() error {
 func (w *fullResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	w.hijackCalled = true
 	return nil, nil, nil
+}
+
+func TestEndToEnd_InMemoryServer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rec := &tracestest.Recorder{}
+		tr := traces.New(rec)
+
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /items/{id}", func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read request body: %v", err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte("echo:"))
+			if fl, ok := w.(http.Flusher); ok {
+				fl.Flush()
+			}
+			_, _ = w.Write(body)
+		})
+
+		h := httptraces.NewHandler(tr, mux).
+			WithExtract(httptraces.ExtractTraceContext).
+			WithBodySize(true)
+		serverDone := make(chan struct{})
+		srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer close(serverDone)
+			h.ServeHTTP(w, r)
+		}))
+
+		client := srv.Client()
+		client.Transport = httptraces.NewTransport(tr, client.Transport).
+			WithInject(httptraces.InjectTraceContext).
+			WithBodySize(true)
+
+		ts, err := traces.ParseTraceState("vendor=abc")
+		if err != nil {
+			t.Fatal(err)
+		}
+		root := traces.SpanRef{
+			TraceID:    traces.TraceID{15: 1},
+			SpanID:     traces.SpanID{7: 1},
+			Sampled:    true,
+			TraceState: ts,
+		}
+
+		req, err := http.NewRequestWithContext(
+			traces.NewContext(t.Context(), root),
+			http.MethodPost,
+			srv.URL+"/items/42",
+			strings.NewReader("payload"),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotBody, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		<-serverDone
+
+		if resp.StatusCode != http.StatusCreated || string(gotBody) != "echo:payload" {
+			t.Fatalf("response = (%d, %q), want (201, %q)", resp.StatusCode, string(gotBody), "echo:payload")
+		}
+
+		recs := rec.Records()
+		if len(recs) != 2 {
+			t.Fatalf("got %d spans, want 2: %+v", len(recs), recs)
+		}
+		var clientRec, serverRec traces.Record
+		for _, r := range recs {
+			switch r.Kind {
+			case traces.SpanKindClient:
+				clientRec = r
+			case traces.SpanKindServer:
+				serverRec = r
+			}
+		}
+		if !tracestest.IsChild(clientRec, serverRec) {
+			t.Fatalf("server span is not child of client span: client=%+v server=%+v", clientRec.Ref, serverRec.Parent)
+		}
+		if serverRec.Ref.TraceState.String() != "vendor=abc" {
+			t.Errorf("server tracestate = %q, want vendor=abc", serverRec.Ref.TraceState)
+		}
+		if serverRec.Name != "POST /items/{id}" {
+			t.Errorf("server name = %q, want POST /items/{id}", serverRec.Name)
+		}
+		if v, _ := tracestest.Attr(clientRec, "http.request.body.size"); v != int64(7) {
+			t.Errorf("client request body size = %v, want 7", v)
+		}
+		if v, _ := tracestest.Attr(clientRec, "http.response.body.size"); v != int64(12) {
+			t.Errorf("client response body size = %v, want 12", v)
+		}
+		if v, _ := tracestest.Attr(serverRec, "http.request.body.size"); v != int64(7) {
+			t.Errorf("server request body size = %v, want 7", v)
+		}
+		if v, _ := tracestest.Attr(serverRec, "http.response.body.size"); v != int64(12) {
+			t.Errorf("server response body size = %v, want 12", v)
+		}
+	})
 }

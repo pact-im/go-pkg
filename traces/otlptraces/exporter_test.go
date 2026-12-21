@@ -8,8 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -754,7 +756,7 @@ func TestExporter_ErrorStatusAndFailures(t *testing.T) {
 			Client: clientFunc(func(r *http.Request) (*http.Response, error) {
 				gotCT = r.Header.Get("Content-Type")
 				gotCE = r.Header.Get("Content-Encoding")
-				gotCustom = append([]string(nil), r.Header.Values("X-Multi")...)
+				gotCustom = slices.Clone(r.Header.Values("X-Multi"))
 				bodyReader = bytes.NewReader([]byte(bigErr))
 				return &http.Response{
 					StatusCode: http.StatusBadRequest,
@@ -896,3 +898,73 @@ type errReadCloser struct {
 
 func (e errReadCloser) Read([]byte) (int, error) { return 0, e.readErr }
 func (e errReadCloser) Close() error             { return e.closeErr }
+
+func TestExporter_EndToEndInMemoryServer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var gotContentType, gotContentEncoding string
+		var gotPayload []byte
+
+		srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			gotContentType = r.Header.Get("Content-Type")
+			gotContentEncoding = r.Header.Get("Content-Encoding")
+			raw, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read request body: %v", err)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			gotPayload = raw
+			w.Header().Set("Content-Type", "application/x-protobuf")
+			w.WriteHeader(http.StatusOK)
+		}))
+		client := srv.Client()
+
+		now := time.Unix(1700000000, 0)
+		batch := []traces.Record{{
+			Ref: traces.SpanRef{
+				TraceID: traces.TraceID{15: 7},
+				SpanID:  traces.SpanID{7: 9},
+				Sampled: true,
+			},
+			Scope: traces.Scope{Name: "e2e"},
+			Name:  "GET /ping",
+			Kind:  traces.SpanKindServer,
+			Start: now,
+			End:   now.Add(time.Millisecond),
+			Attrs: []traces.Attr{traces.String("http.request.method", http.MethodGet)},
+		}}
+
+		exp := &Exporter{
+			Endpoint:  srv.URL + "/v1/traces",
+			Client:    client,
+			SchemaURL: SchemaURL,
+		}
+		n, err := exp.Export(t.Context(), batch)
+		if err != nil || n != 1 {
+			t.Fatalf("Export = (%d, %v), want (1, nil)", n, err)
+		}
+		if gotContentType != "application/x-protobuf" || gotContentEncoding != "gzip" {
+			t.Fatalf("headers = (%q, %q), want (application/x-protobuf, gzip)", gotContentType, gotContentEncoding)
+		}
+
+		gr, err := gzip.NewReader(bytes.NewReader(gotPayload))
+		if err != nil {
+			t.Fatalf("gzip.NewReader: %v", err)
+		}
+		defer func() { _ = gr.Close() }()
+		wire, err := io.ReadAll(gr)
+		if err != nil {
+			t.Fatalf("read gzipped wire: %v", err)
+		}
+		decoded, err := decodeTracesData(wire)
+		if err != nil {
+			t.Fatalf("decodeTracesData: %v", err)
+		}
+		if len(decoded.ResourceSpans) != 1 || len(decoded.ResourceSpans[0].ScopeSpans) != 1 || len(decoded.ResourceSpans[0].ScopeSpans[0].Spans) != 1 {
+			t.Fatalf("unexpected decoded structure: %+v", decoded)
+		}
+		if got := decoded.ResourceSpans[0].ScopeSpans[0].Spans[0].Name; got != "GET /ping" {
+			t.Fatalf("decoded span name = %q, want GET /ping", got)
+		}
+	})
+}

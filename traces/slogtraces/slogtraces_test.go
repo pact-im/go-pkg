@@ -306,15 +306,8 @@ func parseJSONLines(t *testing.T, data []byte, expectTrace bool) []map[string]an
 	return ms
 }
 
-type discardSlogHandler struct{}
-
-func (discardSlogHandler) Enabled(context.Context, slog.Level) bool  { return true }
-func (discardSlogHandler) Handle(context.Context, slog.Record) error { return nil }
-func (d discardSlogHandler) WithAttrs([]slog.Attr) slog.Handler      { return d }
-func (d discardSlogHandler) WithGroup(string) slog.Handler           { return d }
-
 func BenchmarkHandler(b *testing.B) {
-	ctx := traces.NewContext(context.Background(), traces.SpanRef{
+	ctx := traces.NewContext(b.Context(), traces.SpanRef{
 		TraceID: traces.TraceID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
 		SpanID:  traces.SpanID{1, 2, 3, 4, 5, 6, 7, 8},
 		Sampled: true,
@@ -323,7 +316,7 @@ func BenchmarkHandler(b *testing.B) {
 	rec.AddAttrs(slog.String("k", "v"))
 
 	b.Run("TopLevel", func(b *testing.B) {
-		h := slogtraces.NewHandler(discardSlogHandler{}, "")
+		h := slogtraces.NewHandler(slog.DiscardHandler, "")
 		b.ReportAllocs()
 		for b.Loop() {
 			_ = h.Handle(ctx, rec)
@@ -331,7 +324,7 @@ func BenchmarkHandler(b *testing.B) {
 	})
 
 	b.Run("Grouped", func(b *testing.B) {
-		h := slogtraces.NewHandler(discardSlogHandler{}, "trace")
+		h := slogtraces.NewHandler(slog.DiscardHandler, "trace")
 		b.ReportAllocs()
 		for b.Loop() {
 			_ = h.Handle(ctx, rec)
@@ -339,7 +332,7 @@ func BenchmarkHandler(b *testing.B) {
 	})
 
 	b.Run("WithGroup", func(b *testing.B) {
-		h := slogtraces.NewHandler(discardSlogHandler{}, "trace").WithGroup("svc")
+		h := slogtraces.NewHandler(slog.DiscardHandler, "trace").WithGroup("svc")
 		b.ReportAllocs()
 		for b.Loop() {
 			_ = h.Handle(ctx, rec)
@@ -347,7 +340,7 @@ func BenchmarkHandler(b *testing.B) {
 	})
 
 	b.Run("WithGroup_Nested", func(b *testing.B) {
-		h := slogtraces.NewHandler(discardSlogHandler{}, "trace").
+		h := slogtraces.NewHandler(slog.DiscardHandler, "trace").
 			WithGroup("outer").
 			WithAttrs([]slog.Attr{slog.String("a", "1")}).
 			WithGroup("inner")
@@ -358,8 +351,8 @@ func BenchmarkHandler(b *testing.B) {
 	})
 
 	b.Run("NoSpan", func(b *testing.B) {
-		h := slogtraces.NewHandler(discardSlogHandler{}, "trace")
-		bg := context.Background()
+		h := slogtraces.NewHandler(slog.DiscardHandler, "trace")
+		bg := b.Context()
 		b.ReportAllocs()
 		for b.Loop() {
 			_ = h.Handle(bg, rec)

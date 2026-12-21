@@ -2,7 +2,6 @@ package tracestest_test
 
 import (
 	"bytes"
-	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -63,7 +62,7 @@ func TestRecorder(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
-			_ = rec.Handle(context.Background(), traces.Record{Name: "conc"})
+			_ = rec.Handle(t.Context(), traces.Record{Name: "conc"})
 		})
 	}
 	wg.Wait()

@@ -113,7 +113,7 @@ func (e *PartialSuccessError) Error() string {
 	case e.RejectedSpans > 0:
 		return fmt.Sprintf("otlptraces: partial success: %d spans rejected", e.RejectedSpans)
 	case e.Message != "":
-		return fmt.Sprintf("otlptraces: partial success: %s", e.Message)
+		return "otlptraces: partial success: " + e.Message
 	default:
 		return "otlptraces: partial success"
 	}

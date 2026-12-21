@@ -142,15 +142,16 @@ func ParseTraceState(s string) (TraceState, error) {
 		return TraceState{raw: s}, nil
 	}
 
-	buf := make([]byte, 0, canonLen)
+	var b strings.Builder
+	b.Grow(canonLen)
 	for i := range count {
 		if i > 0 {
-			buf = append(buf, ',')
+			b.WriteByte(',')
 		}
 		m := members[i]
-		buf = append(buf, s[m.start:m.end]...)
+		b.WriteString(s[m.start:m.end])
 	}
-	return TraceState{raw: string(buf)}, nil
+	return TraceState{raw: b.String()}, nil
 }
 
 // String returns the canonical W3C tracestate header value, or "" if empty.
@@ -232,12 +233,9 @@ func (ts TraceState) All() iter.Seq2[string, string] {
 		if ts.raw == "" {
 			return
 		}
-		rest := ts.raw
-		for {
-			member, after, more := strings.Cut(rest, ",")
-			rest = after
+		for member := range strings.SplitSeq(ts.raw, ",") {
 			key, val, _ := strings.Cut(member, "=")
-			if !yield(key, val) || !more {
+			if !yield(key, val) {
 				return
 			}
 		}

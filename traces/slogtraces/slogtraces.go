@@ -213,8 +213,8 @@ func wrapGroups(groups []groupEntry, r slog.Record) (slog.Attr, bool) {
 	if n > 0 {
 		total = len(groups[deepest].attrs) + n
 	}
-	for i := deepest - 1; i >= 0; i-- {
-		total += len(groups[i].attrs) + 1
+	for _, g := range slices.Backward(groups[:deepest]) {
+		total += len(g.attrs) + 1
 	}
 
 	var buf []slog.Attr
@@ -223,10 +223,7 @@ func wrapGroups(groups []groupEntry, r slog.Record) (slog.Attr, bool) {
 	}
 	var cur slog.Attr
 	if n == 0 {
-		cur = slog.Attr{
-			Key:   groups[deepest].name,
-			Value: slog.GroupValue(groups[deepest].attrs...),
-		}
+		cur = slog.GroupAttrs(groups[deepest].name, groups[deepest].attrs...)
 	} else {
 		start := len(buf)
 		buf = append(buf, groups[deepest].attrs...)
@@ -235,20 +232,14 @@ func wrapGroups(groups []groupEntry, r slog.Record) (slog.Attr, bool) {
 			return true
 		})
 		sub := buf[start:len(buf):len(buf)]
-		cur = slog.Attr{
-			Key:   groups[deepest].name,
-			Value: slog.GroupValue(sub...),
-		}
+		cur = slog.GroupAttrs(groups[deepest].name, sub...)
 	}
-	for i := deepest - 1; i >= 0; i-- {
+	for _, g := range slices.Backward(groups[:deepest]) {
 		start := len(buf)
-		buf = append(buf, groups[i].attrs...)
+		buf = append(buf, g.attrs...)
 		buf = append(buf, cur)
 		sub := buf[start:len(buf):len(buf)]
-		cur = slog.Attr{
-			Key:   groups[i].name,
-			Value: slog.GroupValue(sub...),
-		}
+		cur = slog.GroupAttrs(g.name, sub...)
 	}
 	return cur, true
 }

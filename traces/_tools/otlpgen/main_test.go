@@ -33,7 +33,7 @@ func TestRun_GeneratesValidOTLPWire(t *testing.T) {
 		"spanFlagsContextIsRemoteMask    = 512",
 		"statusCodeError = 2",
 		"func beginExportTraceServiceRequestResourceSpans(b []byte) ([]byte, int)",
-		"func appendSpanTraceID(b []byte, v []byte) []byte",
+		"func appendSpanTraceID(b, v []byte) []byte",
 		"func appendSpanName(b []byte, v string) []byte",
 		"func appendSpanFlags(b []byte, v uint32) []byte",
 		"func appendAnyValueStringValue(b []byte, v string) []byte",

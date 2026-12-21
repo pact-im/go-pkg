@@ -1,6 +1,7 @@
 package traces
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -73,11 +74,7 @@ func (t *Tracer) WithAttrs(attrs ...Attr) *Tracer {
 // it restores the default [ParentBased] sampler with [AlwaysSample].
 func (t *Tracer) WithSampler(s Sampler) *Tracer {
 	c := *t
-	if s == nil {
-		c.sampler = defaultSampler
-		return &c
-	}
-	c.sampler = s
+	c.sampler = cmp.Or(s, defaultSampler)
 	return &c
 }
 

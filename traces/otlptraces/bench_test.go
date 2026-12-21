@@ -1,7 +1,6 @@
 package otlptraces
 
 import (
-	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -139,7 +138,7 @@ func BenchmarkExporter_Export(b *testing.B) {
 	okClient := clientFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
 	})
-	ctx := context.Background()
+	ctx := b.Context()
 
 	b.Run("Gzip", func(b *testing.B) {
 		exp := &Exporter{Client: okClient, SchemaURL: SchemaURL}

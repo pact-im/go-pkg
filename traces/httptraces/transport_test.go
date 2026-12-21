@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"go.pact.im/x/traces"
@@ -24,6 +25,14 @@ func (t handlerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	rw := httptest.NewRecorder()
 	t.handler.ServeHTTP(rw, req)
 	return rw.Result(), nil
+}
+
+func roundTripClose(rt http.RoundTripper, req *http.Request) error {
+	resp, err := rt.RoundTrip(req)
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
+	}
+	return err
 }
 
 func TestTransport_PropagationAndBodyLifetime(t *testing.T) {
@@ -290,7 +299,7 @@ func TestTransport_CountingReadAndGetBodyAndErrors(t *testing.T) {
 			}
 			return nil, io.ErrUnexpectedEOF
 		}
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		sp := rec.Records()[0]
@@ -309,7 +318,7 @@ func TestTransport_CountingReadAndGetBodyAndErrors(t *testing.T) {
 		})
 		tr := httptraces.NewTransport(traces.New(rec), base)
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/fail", nil)
-		if _, err := tr.RoundTrip(req); err == nil {
+		if err := roundTripClose(tr, req); err == nil {
 			t.Fatal("expected error")
 		}
 		sp := rec.Records()[0]
@@ -338,7 +347,7 @@ func TestTransport_CountingReadAndGetBodyAndErrors(t *testing.T) {
 				})
 				tr := httptraces.NewTransport(traces.New(rec), base).WithBodySize(true)
 				req, _ := http.NewRequestWithContext(t.Context(), tc.method, "http://example.com/x", nil)
-				if _, err := tr.RoundTrip(req); err != nil {
+				if err := roundTripClose(tr, req); err != nil {
 					t.Fatal(err)
 				}
 				sp := rec.Records()[0]
@@ -369,7 +378,7 @@ func TestTransport_CountingReadAndGetBodyAndErrors(t *testing.T) {
 		})
 		tr1 := httptraces.NewTransport(traces.New(rec).WithSampler(traces.NeverSample()), base)
 		req1, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil)
-		if _, err := tr1.RoundTrip(req1); err != nil {
+		if err := roundTripClose(tr1, req1); err != nil {
 			t.Fatal(err)
 		}
 		if !seenRef.IsValid() || seenRef.Sampled {
@@ -385,7 +394,7 @@ func TestTransport_CountingReadAndGetBodyAndErrors(t *testing.T) {
 		tr2 := httptraces.NewTransport(traces.New(rec).WithSampler(traces.ParentBased(traces.AlwaysSample())), base2).
 			WithInject(httptraces.InjectTraceContext)
 		req2, _ := http.NewRequestWithContext(traces.NewContext(t.Context(), unsampledParent), http.MethodGet, "http://example.com/", nil)
-		if _, err := tr2.RoundTrip(req2); err != nil {
+		if err := roundTripClose(tr2, req2); err != nil {
 			t.Fatal(err)
 		}
 		if gotTP != tracecontext.FormatParent(unsampledParent) {
@@ -398,7 +407,7 @@ func TestTransport_CountingReadAndGetBodyAndErrors(t *testing.T) {
 		// 3. ParentBased with unsampled parent without inject (ctxChanged == false, inject == nil).
 		tr3 := httptraces.NewTransport(traces.New(rec).WithSampler(traces.ParentBased(traces.AlwaysSample())), base)
 		req3, _ := http.NewRequestWithContext(traces.NewContext(t.Context(), unsampledParent), http.MethodGet, "http://example.com/", nil)
-		if _, err := tr3.RoundTrip(req3); err != nil {
+		if err := roundTripClose(tr3, req3); err != nil {
 			t.Fatal(err)
 		}
 		if seenRef != unsampledParent {
@@ -515,7 +524,7 @@ func TestTransport_ContextPropagationAndBodySize(t *testing.T) {
 		})
 		tr := httptraces.NewTransport(traces.New(rec), base).WithBodySize(true)
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://example.com/x", bytes.NewReader([]byte("abc")))
-		if _, err := tr.RoundTrip(req); err == nil {
+		if err := roundTripClose(tr, req); err == nil {
 			t.Fatal("expected error")
 		}
 		sp := rec.Records()[0]
@@ -541,7 +550,7 @@ func TestTransport_ContextPropagationAndBodySize(t *testing.T) {
 		tr := httptraces.NewTransport(traces.New(traces.DiscardHandler()), base).
 			WithInject(httptraces.InjectTraceContext)
 		req, _ := http.NewRequestWithContext(traces.NewContext(t.Context(), parent), http.MethodGet, "http://example.com/", nil)
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		if gotHeader != tracecontext.FormatParent(parent) {
@@ -566,6 +575,7 @@ func TestTransport_ContextPropagationAndBodySize(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer func() { _ = resp.Body.Close() }()
 		if req.Header != nil {
 			t.Fatal("original req.Header was mutated")
 		}
@@ -619,7 +629,7 @@ func TestTransport_ContextPropagationAndBodySize(t *testing.T) {
 		})
 		tr := httptraces.NewTransport(traces.New(rec), base)
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil)
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		sp := rec.Records()[0]
@@ -641,7 +651,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		tr := httptraces.NewTransport(traces.New(rec), base)
 		req, _ := http.NewRequestWithContext(t.Context(), "", "http://example.com/empty", nil)
 		req.Method = ""
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		sp := rec.Records()[0]
@@ -666,7 +676,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		})
 		tr := httptraces.NewTransport(traces.New(rec), base)
 		req, _ := http.NewRequestWithContext(t.Context(), "PURGE", "https://cdn.example.com/cache", nil)
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		sp := rec.Records()[0]
@@ -691,7 +701,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		})
 		tr := httptraces.NewTransport(traces.New(rec), base)
 		req := &http.Request{Method: http.MethodGet}
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		sp := rec.Records()[0]
@@ -711,7 +721,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		tr := httptraces.NewTransport(traces.New(rec), base)
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://10.0.0.1:8443/v1", nil)
 		req.Host = "virtual.example.com"
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		sp := rec.Records()[0]
@@ -731,7 +741,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		tr := httptraces.NewTransport(traces.New(rec), base)
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://fallback.example.com:8443/v1", nil)
 		req.Host = ""
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		sp := rec.Records()[0]
@@ -754,7 +764,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		want := "https://REDACTED:REDACTED@example.com/dl?a=1&X-Amz-Signature=REDACTED&X-Amz-Credential=REDACTED&X-Amz-Security-Token=REDACTED&sig=REDACTED&X-Goog-Signature=REDACTED&%73ig=REDACTED&flag&b=2"
@@ -787,7 +797,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		tr := httptraces.NewTransport(traces.New(rec), base).WithInject(httptraces.InjectTraceContext)
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/", nil)
 		req.Header.Set("X-Keep", "yes")
-		if _, err := tr.RoundTrip(req); err != nil {
+		if err := roundTripClose(tr, req); err != nil {
 			t.Fatal(err)
 		}
 		if downstreamKeep != "yes" || downstreamTP == "" {
@@ -817,7 +827,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		})
 
 		extReq, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://thirdparty.example/a", nil)
-		if _, err := tr.RoundTrip(extReq); err != nil {
+		if err := roundTripClose(tr, extReq); err != nil {
 			t.Fatal(err)
 		}
 		if seenTP != "" || seenVal != nil {
@@ -825,7 +835,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		}
 
 		intReq, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://internal.example/a", nil)
-		if _, err := tr.RoundTrip(intReq); err != nil {
+		if err := roundTripClose(tr, intReq); err != nil {
 			t.Fatal(err)
 		}
 		if seenTP == "" || seenVal != "injected" {
@@ -841,6 +851,9 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		})).WithBodySize(true)
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/nilresp", nil)
 		if resp, err := trNil.RoundTrip(req); resp != nil || err != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			t.Fatalf("RoundTrip = (%v, %v), want (nil, nil)", resp, err)
 		}
 		if len(rec.Records()) != 1 {
@@ -857,7 +870,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		var panicVal any
 		func() {
 			defer func() { panicVal = recover() }()
-			_, _ = trPanic.RoundTrip(reqP)
+			_ = roundTripClose(trPanic, reqP)
 		}()
 		if panicVal != "rt boom" {
 			t.Fatalf("panicVal = %v, want rt boom", panicVal)
@@ -876,13 +889,12 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 			runtime.Goexit()
 			return nil, nil
 		}))
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			reqG, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/goexit", nil)
-			_, _ = trGoexit.RoundTrip(reqG)
-		}()
-		<-done
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			reqG, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/goexit", nil)
+			_ = roundTripClose(trGoexit, reqG)
+		})
+		wg.Wait()
 		if recs := rec.Records(); len(recs) != 1 || recs[0].Err != nil {
 			t.Fatalf("Goexit spans = %+v, want 1 span with nil err", recs)
 		}
@@ -894,7 +906,7 @@ func TestTransport_SemconvV143AndInjectContract(t *testing.T) {
 		}))
 		longKey := strings.Repeat("a", 65) + "%20"
 		reqL, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.com/?"+longKey+"=1", nil)
-		if _, err := trOK.RoundTrip(reqL); err != nil {
+		if err := roundTripClose(trOK, reqL); err != nil {
 			t.Fatal(err)
 		}
 		if v, _ := tracestest.Attr(rec.Records()[0], "url.full"); v != "http://example.com/?"+longKey+"=1" {

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -581,7 +582,7 @@ func TestSamplerAndStartFunc(t *testing.T) {
 			return nil
 		})).WithAttrs(String("base", "1")).WithSampler(SamplerFunc(func(_ context.Context, p SamplingParams) bool {
 			sawName = p.Name
-			sawAttrs = append([]Attr(nil), p.Attrs...)
+			sawAttrs = slices.Clone(p.Attrs)
 			if len(p.Attrs) > 1 {
 				p.Attrs[1] = String("k", "mutated")
 			}
@@ -646,7 +647,7 @@ func TestSamplerAndStartFunc(t *testing.T) {
 		})).
 			WithAttrs(String("base", "1")).
 			WithSampler(SamplerFunc(func(_ context.Context, p SamplingParams) bool {
-				sawAttrs = append([]Attr(nil), p.Attrs...)
+				sawAttrs = slices.Clone(p.Attrs)
 				p.Attrs[1] = String("k", "mutated")
 				return true
 			}))

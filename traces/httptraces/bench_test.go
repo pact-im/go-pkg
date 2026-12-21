@@ -44,7 +44,7 @@ func BenchmarkHandler(b *testing.B) {
 
 	b.Run("Default", func(b *testing.B) {
 		h := httptraces.NewHandler(traces.New(noop), inner)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", nil)
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/users/42", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			h.ServeHTTP(rw, req)
@@ -53,7 +53,7 @@ func BenchmarkHandler(b *testing.B) {
 
 	b.Run("WithStandardInterfaces", func(b *testing.B) {
 		h := httptraces.NewHandler(traces.New(noop), inner)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42?page=2&sort=asc", nil)
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/users/42?page=2&sort=asc", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			h.ServeHTTP(stdRW, req)
@@ -65,7 +65,7 @@ func BenchmarkHandler(b *testing.B) {
 			WithSpanInit(func(_ *http.Request, s *traces.SpanInit) {
 				s.SetAttrs(traces.String("tenant", "acme"))
 			})
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", nil)
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/users/42", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			h.ServeHTTP(rw, req)
@@ -74,7 +74,7 @@ func BenchmarkHandler(b *testing.B) {
 
 	b.Run("WithBodySize", func(b *testing.B) {
 		h := httptraces.NewHandler(traces.New(noop), inner).WithBodySize(true)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", http.NoBody)
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/users/42", http.NoBody)
 		b.ReportAllocs()
 		for b.Loop() {
 			h.ServeHTTP(rw, req)
@@ -85,7 +85,7 @@ func BenchmarkHandler(b *testing.B) {
 		mux := http.NewServeMux()
 		mux.Handle("GET /users/{id}", inner)
 		h := httptraces.NewHandler(traces.New(noop), mux)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", nil)
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/users/42", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			h.ServeHTTP(rw, req)
@@ -94,7 +94,7 @@ func BenchmarkHandler(b *testing.B) {
 
 	b.Run("Unsampled", func(b *testing.B) {
 		h := httptraces.NewHandler(traces.New(noop).WithSampler(traces.NeverSample()), inner)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", nil)
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/users/42", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			h.ServeHTTP(rw, req)
@@ -103,7 +103,7 @@ func BenchmarkHandler(b *testing.B) {
 
 	b.Run("Discard", func(b *testing.B) {
 		h := httptraces.NewHandler(traces.New(traces.DiscardHandler()), inner)
-		req := httptest.NewRequest(http.MethodGet, "http://example.com/users/42", nil)
+		req := httptest.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/users/42", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			h.ServeHTTP(rw, req)
@@ -125,7 +125,7 @@ func BenchmarkTransport(b *testing.B) {
 
 	b.Run("Default", func(b *testing.B) {
 		rt := httptraces.NewTransport(traces.New(noop), base)
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/x", nil)
+		req, _ := http.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/x", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			resp, _ := rt.RoundTrip(req)
@@ -146,7 +146,7 @@ func BenchmarkTransport(b *testing.B) {
 			}, nil
 		})
 		rt := httptraces.NewTransport(traces.New(noop), bodyBase).WithBodySize(true)
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/x", nil)
+		req, _ := http.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/x", nil)
 		var scratch [32]byte
 		b.ReportAllocs()
 		for b.Loop() {
@@ -162,7 +162,7 @@ func BenchmarkTransport(b *testing.B) {
 
 	b.Run("RedactURL", func(b *testing.B) {
 		rt := httptraces.NewTransport(traces.New(noop), base)
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://user:pass@example.com/dl?a=1&b=2&c=3&sig=secret&d=4", nil)
+		req, _ := http.NewRequestWithContext(b.Context(), http.MethodGet, "https://user:pass@example.com/dl?a=1&b=2&c=3&sig=secret&d=4", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			resp, _ := rt.RoundTrip(req)
@@ -174,7 +174,7 @@ func BenchmarkTransport(b *testing.B) {
 		rt := httptraces.NewTransport(traces.New(noop), base).
 			WithInject(httptraces.InjectTraceContext).
 			WithBodySize(true)
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://example.com/x", io.NopCloser(bytes.NewReader(nil)))
+		req, _ := http.NewRequestWithContext(b.Context(), http.MethodPost, "http://example.com/x", io.NopCloser(bytes.NewReader(nil)))
 		b.ReportAllocs()
 		for b.Loop() {
 			resp, _ := rt.RoundTrip(req)
@@ -185,7 +185,7 @@ func BenchmarkTransport(b *testing.B) {
 	b.Run("WithInjectSkipHost", func(b *testing.B) {
 		rt := httptraces.NewTransport(traces.New(noop), base).
 			WithInject(func(r *http.Request, _ traces.SpanRef) *http.Request { return r })
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://thirdparty.example/x", nil)
+		req, _ := http.NewRequestWithContext(b.Context(), http.MethodGet, "http://thirdparty.example/x", nil)
 		req.Header.Set("Authorization", "Bearer tok")
 		req.Header.Set("Accept", "application/json")
 		b.ReportAllocs()
@@ -197,7 +197,7 @@ func BenchmarkTransport(b *testing.B) {
 
 	b.Run("Unsampled", func(b *testing.B) {
 		rt := httptraces.NewTransport(traces.New(noop).WithSampler(traces.NeverSample()), base)
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/x?a=1", nil)
+		req, _ := http.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/x?a=1", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			resp, _ := rt.RoundTrip(req)
@@ -207,7 +207,7 @@ func BenchmarkTransport(b *testing.B) {
 
 	b.Run("Discard", func(b *testing.B) {
 		rt := httptraces.NewTransport(traces.New(traces.DiscardHandler()), base)
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.com/x?a=1", nil)
+		req, _ := http.NewRequestWithContext(b.Context(), http.MethodGet, "http://example.com/x?a=1", nil)
 		b.ReportAllocs()
 		for b.Loop() {
 			resp, _ := rt.RoundTrip(req)

@@ -15,6 +15,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 
@@ -122,8 +123,8 @@ func generate(
 
 	// Ensure every whitelisted field and enum value actually existed in the
 	// upstream OTLP descriptors (catches typos or upstream renames early).
-	for msg, fields := range allowedFields {
-		for _, field := range fields {
+	for _, msg := range slices.Sorted(maps.Keys(allowedFields)) {
+		for _, field := range allowedFields[msg] {
 			if !seenFields[fieldKey{msg: msg, field: field}] {
 				return nil, fmt.Errorf("whitelisted field %s.%s was not found in descriptors", msg, field)
 			}

@@ -3,6 +3,7 @@ package batchtraces
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -191,9 +192,7 @@ func (b *Batcher) acquireBatchLocked() []traces.Record {
 		batch := s.free[n-1]
 		s.free[n-1] = nil // clear unused tail slot so GC can reclaim dropped slices
 		s.free = s.free[:n-1]
-		if len(s.free) < s.minFree {
-			s.minFree = len(s.free)
-		}
+		s.minFree = min(s.minFree, len(s.free))
 		return batch
 	}
 	return make([]traces.Record, 0, b.minCap())
@@ -317,9 +316,7 @@ func (b *Batcher) flush() {
 	// Evict bottom buffers that were never popped during the entire previous
 	// flushInterval (including all idle buffers in complete idle).
 	if k := min(s.minFree, len(s.free)); k > 0 {
-		n := copy(s.free, s.free[k:])
-		clear(s.free[n:])
-		s.free = s.free[:n]
+		s.free = slices.Delete(s.free, 0, k)
 	}
 	if len(b.batch) > 0 {
 		b.dispatchLocked()
@@ -340,9 +337,7 @@ func (b *Batcher) flush() {
 // clears b.batch in place if all maxExports slots are occupied.
 func (b *Batcher) dispatchLocked() {
 	s := b.session
-	if len(b.batch) > s.curPeak {
-		s.curPeak = len(b.batch)
-	}
+	s.curPeak = max(s.curPeak, len(b.batch))
 	select {
 	case s.sem <- struct{}{}:
 	default:

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -611,15 +612,17 @@ func dialFakePGConn(t *testing.T, dsn string) *pgx.Conn {
 		return []string{"127.0.0.1"}, nil
 	}
 	var serverConns []net.Conn
+	var wg sync.WaitGroup
 	t.Cleanup(func() {
 		for _, c := range serverConns {
 			_ = c.Close()
 		}
+		wg.Wait()
 	})
 	cfg.DialFunc = func(context.Context, string, string) (net.Conn, error) {
 		clientConn, serverConn := net.Pipe()
 		serverConns = append(serverConns, serverConn)
-		go func() {
+		wg.Go(func() {
 			defer func() { _ = serverConn.Close() }()
 			var lenBuf [4]byte
 			if _, err := io.ReadFull(serverConn, lenBuf[:]); err != nil {
@@ -637,7 +640,7 @@ func dialFakePGConn(t *testing.T, dsn string) *pgx.Conn {
 				return
 			}
 			_, _ = io.Copy(io.Discard, serverConn)
-		}()
+		})
 		return clientConn, nil
 	}
 	conn, err := pgx.ConnectConfig(t.Context(), cfg)
