@@ -13,7 +13,7 @@ require (
 	go.pact.im/x/pgxprocess v0.0.29
 	go.pact.im/x/pgxslog v0.0.29
 	go.pact.im/x/process v0.0.29
-	go.pact.im/x/traces v0.0.0-00010101000000-000000000000
+	go.pact.im/x/traces v0.0.29
 	google.golang.org/grpc v1.85.0
 	google.golang.org/grpc/examples v0.0.0-20261202132333-7c42533bea77
 )
@@ -33,5 +33,3 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
-
-replace go.pact.im/x/traces => ../
