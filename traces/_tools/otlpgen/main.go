@@ -18,9 +18,10 @@ import (
 	"os"
 	"slices"
 
+	"google.golang.org/protobuf/reflect/protoreflect"
+
 	collectorpb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
-	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"go.pact.im/x/protowiregen"
 )

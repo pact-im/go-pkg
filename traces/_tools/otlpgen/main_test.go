@@ -85,7 +85,7 @@ func TestOTLPWireUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	target := filepath.Join("..", "..", "traces", "otlptraces", "otlpwire.go")
+	target := filepath.Join("..", "..", "otlptraces", "otlpwire.go")
 	got, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("read %s: %v", target, err)

@@ -84,7 +84,7 @@ func TestWrapGoUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	target := filepath.Join("..", "..", "httpsnoop", "wrap.go")
+	target := filepath.Join("..", "..", "wrap.go")
 	got, err := os.ReadFile(target)
 	if err != nil {
 		t.Fatalf("read %s: %v", target, err)
