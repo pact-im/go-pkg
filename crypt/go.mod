@@ -3,8 +3,8 @@ module go.pact.im/x/crypt
 go 1.27.0
 
 require (
-	go.pact.im/x/option v0.0.30
-	go.pact.im/x/phcformat v0.0.30
+	go.pact.im/x/option v0.0.31
+	go.pact.im/x/phcformat v0.0.31
 	golang.org/x/crypto v0.59.0
 )
 
