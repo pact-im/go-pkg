@@ -111,6 +111,7 @@ func TestComputeFSAndRewriteModule(t *testing.T) {
 				[]byte(tc.initialMod),
 				[]byte(tc.initialSum),
 				map[string]Checksums{"example.com/a": cs},
+				nil,
 			)
 			if err != nil {
 				t.Fatalf("RewriteModule failed: %v", err)
@@ -236,6 +237,7 @@ func TestRewriteModuleSortsGoSumBySemver(t *testing.T) {
 				ModHash: "h1:newmod=",
 			},
 		},
+		nil,
 	)
 	if err != nil {
 		t.Fatalf("RewriteModule: %v", err)
@@ -252,5 +254,149 @@ func TestRewriteModuleSortsGoSumBySemver(t *testing.T) {
 	}, "\n")
 	if string(res.GoSum) != wantSum {
 		t.Fatalf("go.sum mismatch:\ngot:\n%s\nwant:\n%s", res.GoSum, wantSum)
+	}
+}
+
+func TestRewriteModuleTransitiveGoSum(t *testing.T) {
+	directCS := Checksums{
+		Module:  "example.com/process",
+		Version: "v0.0.30",
+		ZipHash: "h1:proc30zip=",
+		ModHash: "h1:proc30mod=",
+	}
+	transCS := Checksums{
+		Module:  "example.com/netchan",
+		Version: "v0.0.30",
+		ZipHash: "h1:net30zip=",
+		ModHash: "h1:net30mod=",
+	}
+
+	baseMod := "module example.com/app\n\ngo 1.27.0\n\nrequire example.com/process v0.0.29\n"
+
+	tests := []struct {
+		name          string
+		initialMod    string
+		initialSum    string
+		wantModChange bool
+		wantSumChange bool
+		wantSum       string
+	}{
+		{
+			name:       "updates transitive zip and go.mod entries",
+			initialMod: baseMod,
+			initialSum: strings.Join([]string{
+				"example.com/netchan v0.0.29 h1:net29zip=",
+				"example.com/netchan v0.0.29/go.mod h1:net29mod=",
+				"example.com/process v0.0.29 h1:proc29zip=",
+				"example.com/process v0.0.29/go.mod h1:proc29mod=",
+				"",
+			}, "\n"),
+			wantModChange: true,
+			wantSumChange: true,
+			wantSum: strings.Join([]string{
+				"example.com/netchan v0.0.30 h1:net30zip=",
+				"example.com/netchan v0.0.30/go.mod h1:net30mod=",
+				"example.com/process v0.0.30 h1:proc30zip=",
+				"example.com/process v0.0.30/go.mod h1:proc30mod=",
+				"",
+			}, "\n"),
+		},
+		{
+			name:       "preserves mod-only transitive entry without adding zip",
+			initialMod: baseMod,
+			initialSum: strings.Join([]string{
+				"example.com/netchan v0.0.29/go.mod h1:net29mod=",
+				"example.com/process v0.0.29 h1:proc29zip=",
+				"example.com/process v0.0.29/go.mod h1:proc29mod=",
+				"",
+			}, "\n"),
+			wantModChange: true,
+			wantSumChange: true,
+			wantSum: strings.Join([]string{
+				"example.com/netchan v0.0.30/go.mod h1:net30mod=",
+				"example.com/process v0.0.30 h1:proc30zip=",
+				"example.com/process v0.0.30/go.mod h1:proc30mod=",
+				"",
+			}, "\n"),
+		},
+		{
+			name:       "does not insert absent transitive module",
+			initialMod: baseMod,
+			initialSum: strings.Join([]string{
+				"example.com/process v0.0.29 h1:proc29zip=",
+				"example.com/process v0.0.29/go.mod h1:proc29mod=",
+				"",
+			}, "\n"),
+			wantModChange: true,
+			wantSumChange: true,
+			wantSum: strings.Join([]string{
+				"example.com/process v0.0.30 h1:proc30zip=",
+				"example.com/process v0.0.30/go.mod h1:proc30mod=",
+				"",
+			}, "\n"),
+		},
+		{
+			name:       "updates only highest existing transitive version",
+			initialMod: baseMod,
+			initialSum: strings.Join([]string{
+				"example.com/netchan v0.0.25/go.mod h1:net25mod=",
+				"example.com/netchan v0.0.29 h1:net29zip=",
+				"example.com/netchan v0.0.29/go.mod h1:net29mod=",
+				"example.com/process v0.0.29 h1:proc29zip=",
+				"example.com/process v0.0.29/go.mod h1:proc29mod=",
+				"",
+			}, "\n"),
+			wantModChange: true,
+			wantSumChange: true,
+			wantSum: strings.Join([]string{
+				"example.com/netchan v0.0.25/go.mod h1:net25mod=",
+				"example.com/netchan v0.0.30 h1:net30zip=",
+				"example.com/netchan v0.0.30/go.mod h1:net30mod=",
+				"example.com/process v0.0.30 h1:proc30zip=",
+				"example.com/process v0.0.30/go.mod h1:proc30mod=",
+				"",
+			}, "\n"),
+		},
+		{
+			name:       "skips locally replaced transitive module",
+			initialMod: baseMod + "\nreplace example.com/netchan => ../netchan\n",
+			initialSum: strings.Join([]string{
+				"example.com/netchan v0.0.29 h1:net29zip=",
+				"example.com/netchan v0.0.29/go.mod h1:net29mod=",
+				"example.com/process v0.0.29 h1:proc29zip=",
+				"example.com/process v0.0.29/go.mod h1:proc29mod=",
+				"",
+			}, "\n"),
+			wantModChange: true,
+			wantSumChange: true,
+			wantSum: strings.Join([]string{
+				"example.com/netchan v0.0.29 h1:net29zip=",
+				"example.com/netchan v0.0.29/go.mod h1:net29mod=",
+				"example.com/process v0.0.30 h1:proc30zip=",
+				"example.com/process v0.0.30/go.mod h1:proc30mod=",
+				"",
+			}, "\n"),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := RewriteModule(
+				"go.mod",
+				[]byte(tc.initialMod),
+				[]byte(tc.initialSum),
+				map[string]Checksums{"example.com/process": directCS},
+				map[string]Checksums{"example.com/netchan": transCS},
+			)
+			if err != nil {
+				t.Fatalf("RewriteModule: %v", err)
+			}
+			if res.ModChanged != tc.wantModChange || res.SumChanged != tc.wantSumChange {
+				t.Fatalf("changed = (mod:%v, sum:%v), want (%v, %v)", res.ModChanged, res.SumChanged, tc.wantModChange, tc.wantSumChange)
+			}
+			if string(res.GoSum) != tc.wantSum {
+				t.Fatalf("go.sum mismatch:\ngot:\n%s\nwant:\n%s", res.GoSum, tc.wantSum)
+			}
+		})
 	}
 }

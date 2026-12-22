@@ -1,7 +1,6 @@
 package modgraph
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 )
@@ -62,11 +61,11 @@ func Build(modules []*Module) (*Graph, error) {
 	byLoc := make(map[Loc]string, len(modules))
 	for _, m := range modules {
 		if _, dup := byPath[m.Path]; dup {
-			return nil, fmt.Errorf("duplicate module path %q", m.Path)
+			return nil, &DuplicateModuleError{Path: m.Path}
 		}
 		loc := m.Loc()
 		if prev, dup := byLoc[loc]; dup {
-			return nil, fmt.Errorf("duplicate module directory %q (%s and %s)", loc, prev, m.Path)
+			return nil, &DuplicateDirError{Loc: loc, First: prev, Second: m.Path}
 		}
 		byPath[m.Path] = m
 		byLoc[loc] = m.Path
@@ -130,7 +129,7 @@ func Build(modules []*Module) (*Graph, error) {
 
 	if placed != len(modules) {
 		cycle := findCycle(byPath, deps, inDegree)
-		return nil, fmt.Errorf("circular module dependency: %s", strings.Join(cycle, " -> "))
+		return nil, &CycleError{Path: cycle}
 	}
 
 	return &Graph{
@@ -169,6 +168,30 @@ func (g *Graph) DepsOf(modPath string) []*Module {
 // DependentsOf returns the sorted intra-graph modules that depend on modPath.
 func (g *Graph) DependentsOf(modPath string) []*Module {
 	return g.dependents[modPath]
+}
+
+// TransitiveDeps returns the set of all module paths in g that are either in
+// seeds or depended on (directly or transitively) by a module in seeds.
+func (g *Graph) TransitiveDeps(seeds []string) map[string]bool {
+	result := make(map[string]bool, len(seeds))
+	queue := make([]string, 0, len(seeds))
+	for _, s := range seeds {
+		if _, ok := g.modules[s]; ok && !result[s] {
+			result[s] = true
+			queue = append(queue, s)
+		}
+	}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		for _, dep := range g.deps[cur] {
+			if !result[dep.Path] {
+				result[dep.Path] = true
+				queue = append(queue, dep.Path)
+			}
+		}
+	}
+	return result
 }
 
 // TransitiveDependents returns the set of all module paths in g that are either

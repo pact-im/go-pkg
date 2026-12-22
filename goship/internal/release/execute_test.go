@@ -2,6 +2,7 @@ package release_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"golang.org/x/tools/txtar"
 
+	"go.pact.im/x/goship/internal/modgraph"
 	"go.pact.im/x/goship/internal/release"
 	"go.pact.im/x/goship/internal/vcs/memvcs"
 	"go.pact.im/x/goship/internal/version"
@@ -533,12 +535,108 @@ func TestExecuteMultiRepo(t *testing.T) {
 			{Name: "r2", VCS: r2, Workspace: &workspace.AutoLoader{}, Policy: release.RepoPolicy{Tag: true}},
 		}
 		spec, _ := version.ParseSpec("patch")
-		if _, err := release.BuildPlan(ctx, release.PlanOptions{
+		_, err := release.BuildPlan(ctx, release.PlanOptions{
 			Repos:   repos,
 			Targets: []string{"."},
 			Spec:    spec,
-		}); err == nil || !strings.Contains(err.Error(), "ambiguous") {
-			t.Fatalf("expected ambiguous target error, got %v", err)
+		})
+		ambErr, ok := errors.AsType[*modgraph.AmbiguousTargetError](err)
+		if !ok || ambErr.Target != "." || !slices.Equal(ambErr.Repos, []string{"r1", "r2"}) {
+			t.Fatalf("expected *modgraph.AmbiguousTargetError, got %T (%v)", err, err)
 		}
 	})
+}
+
+func TestExecuteTransitiveGoSumAndModTidyDiagnostics(t *testing.T) {
+	ctx := t.Context()
+
+	// netchan (L0) <- process (L1) <- example (excluded consumer).
+	// example/go.mod requires only process (not netchan, pruned under Go 1.17+),
+	// while example/go.sum carries checksums for both process and netchan.
+	repo := memvcs.New(map[string][]byte{
+		"go.work":            []byte("go 1.27.0\n\nuse (\n\t./netchan\n\t./process\n\t./example\n)\n"),
+		"netchan/go.mod":     []byte("module example.com/netchan\n\ngo 1.27.0\n"),
+		"netchan/netchan.go": []byte("package netchan\n\nconst V = 1\n"),
+		"process/go.mod":     []byte("module example.com/process\n\ngo 1.27.0\n\nrequire example.com/netchan v0.0.29\n"),
+		"process/go.sum":     []byte("example.com/netchan v0.0.29 h1:oldnetzip=\nexample.com/netchan v0.0.29/go.mod h1:oldnetmod=\n"),
+		"process/process.go": []byte("package process\n\nconst V = 1\n"),
+		"example/go.mod":     []byte("module example.com/example\n\ngo 1.27.0\n\nrequire example.com/process v0.0.29\n"),
+		"example/go.sum": []byte(
+			"example.com/netchan v0.0.29 h1:oldnetzip=\n" +
+				"example.com/netchan v0.0.29/go.mod h1:oldnetmod=\n" +
+				"example.com/process v0.0.29 h1:oldproczip=\n" +
+				"example.com/process v0.0.29/go.mod h1:oldprocmod=\n",
+		),
+		"example/main.go": []byte("package main\n\nfunc main() {}\n"),
+	})
+	rev0, err := repo.ResolveRev(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.AddTag("netchan/v0.0.29", rev0.ID)
+	repo.AddTag("process/v0.0.29", rev0.ID)
+
+	// Code-only edit in netchan (no go.mod change) should emit zero ModTidyDiagnostics
+	// while still updating transitive netchan checksums in example/go.sum.
+	repo.CommitFiles("edit netchan code only", map[string][]byte{
+		"netchan/netchan.go": []byte("package netchan\n\nconst V = 2\n"),
+	})
+
+	repos := singleRepo(repo, release.RepoPolicy{Exclude: []string{"example"}})
+	spec, err := version.ParseSpec("patch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := release.BuildPlan(ctx, release.PlanOptions{Repos: repos, Spec: spec})
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	if len(plan.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics for code-only edit: %+v", plan.Diagnostics)
+	}
+
+	res, err := release.Execute(ctx, plan, release.ExecuteOptions{Repos: repos})
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	checkFiles(ctx, t, map[string]*memvcs.Repo{"": repo}, res, []fileCheck{
+		{
+			path:    "example/go.mod",
+			contain: []string{"example.com/process v0.0.30"},
+			absent:  []string{"example.com/netchan"},
+		},
+		{
+			path: "example/go.sum",
+			contain: []string{
+				"example.com/netchan v0.0.30 h1:",
+				"example.com/netchan v0.0.30/go.mod h1:",
+				"example.com/process v0.0.30 h1:",
+				"example.com/process v0.0.30/go.mod h1:",
+			},
+			absent: []string{
+				"example.com/netchan v0.0.29",
+				"example.com/process v0.0.29",
+			},
+		},
+	})
+
+	// Now modify netchan/go.mod and plan the next patch release:
+	// process and example should both receive ModTidyDiagnostic via transitive propagation.
+	repo.CommitFiles("update netchan go.mod", map[string][]byte{
+		"netchan/go.mod": []byte("module example.com/netchan\n\ngo 1.27.0\n\nrequire example.com/ext v1.0.0\n"),
+	})
+	plan2, err := release.BuildPlan(ctx, release.PlanOptions{Repos: repos, Spec: spec})
+	if err != nil {
+		t.Fatalf("BuildPlan after go.mod edit: %v", err)
+	}
+	var gotTidyMods []string
+	for _, d := range plan2.Diagnostics {
+		if d.Type == release.DiagnosticModTidy {
+			gotTidyMods = append(gotTidyMods, d.ModTidy.Module)
+		}
+	}
+	wantTidyMods := []string{"example.com/process", "example.com/example"}
+	if !slices.Equal(gotTidyMods, wantTidyMods) {
+		t.Fatalf("ModTidyDiagnostic modules = %v, want %v", gotTidyMods, wantTidyMods)
+	}
 }

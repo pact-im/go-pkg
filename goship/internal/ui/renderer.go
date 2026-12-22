@@ -70,7 +70,7 @@ func New(w io.Writer, mode ColorMode, env []string) *Renderer {
 	cpw := colorprofile.NewWriter(w, env)
 	switch mode {
 	case ColorNever:
-		cpw.Profile = colorprofile.Ascii
+		cpw.Profile = colorprofile.NoTTY
 	case ColorAlways:
 		if cpw.Profile == colorprofile.Ascii || cpw.Profile == colorprofile.NoTTY {
 			cpw.Profile = colorprofile.TrueColor

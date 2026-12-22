@@ -1,6 +1,7 @@
 package modgraph
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -88,6 +89,12 @@ func TestBuild(t *testing.T) {
 				if !strings.Contains(err.Error(), tc.wantErrSub) {
 					t.Fatalf("error = %q, want substring %q", err, tc.wantErrSub)
 				}
+				_, isCycle := errors.AsType[*CycleError](err)
+				_, isDupMod := errors.AsType[*DuplicateModuleError](err)
+				_, isDupDir := errors.AsType[*DuplicateDirError](err)
+				if !isCycle && !isDupMod && !isDupDir {
+					t.Fatalf("Build() error = %T (%v), want typed modgraph error", err, err)
+				}
 				return
 			}
 			if err != nil {
@@ -161,5 +168,25 @@ func TestTransitiveDependents(t *testing.T) {
 				t.Fatalf("TransitiveDependents(%v) = %v, want %v", tc.seeds, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestTransitiveDeps(t *testing.T) {
+	mods := []*Module{
+		{Path: "example.com/a", Dir: "a"},
+		{Path: "example.com/b", Dir: "b", Requires: []Require{{Path: "example.com/a"}}},
+		{Path: "example.com/c", Dir: "c", Requires: []Require{{Path: "example.com/b"}}},
+		{Path: "example.com/d", Dir: "d"},
+	}
+
+	g, err := Build(mods)
+	if err != nil {
+		t.Fatalf("Build() failed: %v", err)
+	}
+
+	got := slices.Sorted(maps.Keys(g.TransitiveDeps([]string{"example.com/c"})))
+	want := []string{"example.com/a", "example.com/b", "example.com/c"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("TransitiveDeps = %v, want %v", got, want)
 	}
 }

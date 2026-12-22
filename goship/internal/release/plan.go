@@ -45,59 +45,13 @@ type PlanSpec struct {
 	TagTemplate    string
 }
 
-// OpKind identifies an atomic operation inside a release Plan.
-type OpKind string
-
-const (
-	// OpCommit updates go.mod/go.sum files in a repository and creates a commit.
-	OpCommit OpKind = "commit"
-	// OpTag creates a VCS tag for a released module (and computes checksums if needed).
-	OpTag OpKind = "tag"
-)
-
-// DepUpdate describes a module whose go.mod/go.sum will be updated with newly
-// released workspace dependencies.
-type DepUpdate struct {
-	Path string   `json:"path"`
-	Dir  string   `json:"dir"`
-	Deps []string `json:"deps,omitzero"`
-}
-
-// ModulePlan describes the planned release of a single module.
-type ModulePlan struct {
-	Repo            string              `json:"repo,omitzero"`
-	Path            string              `json:"path"`
-	Dir             string              `json:"dir"`
-	PreviousTag     string              `json:"previousTag,omitzero"`
-	PreviousVersion string              `json:"previousVersion,omitzero"`
-	TargetVersion   string              `json:"targetVersion"`
-	Tag             string              `json:"tag"`
-	TagMessage      string              `json:"tagMessage,omitzero"`
-	Deps            []string            `json:"deps,omitzero"`
-	Changed         bool                `json:"changed"`
-	ChangedFiles    int                 `json:"changedFiles,omitzero"`
-	APIDiff         *apidiff.ModuleDiff `json:"apiDiff,omitzero"`
-	Warnings        []string            `json:"warnings,omitzero"`
-}
-
-// Op is a single concrete operation in a release Plan’s execution log.
-type Op struct {
-	Kind         OpKind      `json:"kind"`
-	Layer        int         `json:"layer"`
-	Repo         string      `json:"repo,omitzero"`
-	Message      string      `json:"message,omitzero"`
-	Updates      []DepUpdate `json:"updates,omitzero"`
-	Module       *ModulePlan `json:"module,omitzero"`
-	NeedChecksum bool        `json:"needChecksum,omitzero"`
-}
-
 // Plan is the immutable, validated release execution plan.
 type Plan struct {
 	Repos        []RepoInfo    `json:"repos"`
 	Ops          []Op          `json:"ops"`
 	PushOrder    []string      `json:"pushOrder,omitzero"`
 	Skipped      []SkippedInfo `json:"skipped,omitzero"`
-	Warnings     []string      `json:"warnings,omitzero"`
+	Diagnostics  []Diagnostic  `json:"diagnostics,omitzero"`
 	TotalModules int           `json:"totalModules"`
 	TotalLayers  int           `json:"totalLayers"`
 	TotalCommits int           `json:"totalCommits"`
@@ -177,20 +131,20 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 		}
 	}
 
-	kept, skipped, err := filterModulesByPolicy(snap, opts.Targets)
+	filtered, err := filterModulesByPolicy(snap, opts.Targets)
 	if err != nil {
 		return nil, err
 	}
-	if len(kept) == 0 {
+	if len(filtered.kept) == 0 {
 		return nil, modgraph.ErrNoModules
 	}
 
-	graph, err := modgraph.Build(kept)
+	graph, err := modgraph.Build(filtered.kept)
 	if err != nil {
 		return nil, err
 	}
 
-	skippedInfo := toSkippedInfo(skipped)
+	skippedInfo := filtered.skipped
 
 	if opts.ChangedOnly {
 		graph, skippedInfo, err = filterChanged(snap, graph, opts.WithDependents, skippedInfo)
@@ -210,7 +164,7 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 
 	resolvedVer := make(map[string]string, len(graph.Modules()))
 	resolvedTag := make(map[string]string, len(graph.Modules()))
-	modWarnings := make(map[string][]string)
+	modCompatIssues := make(map[string][]apidiff.CompatibilityIssue)
 	selectedAfterTags := make(map[string]bool, len(graph.Modules()))
 	skippedAnyExisting := false
 
@@ -236,33 +190,37 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 		ver, err := version.Resolve(m.Path, m.Repo, m.Dir, ch.LatestVer, modSpec, nil)
 		if err != nil {
 			if autoMajor {
-				return nil, fmt.Errorf(
-					"module %s has incompatible API changes since %s requiring a major bump (create a /vN module or pass an explicit override): %w",
-					m.Path, ch.LatestVer, err,
-				)
+				return nil, &MajorBumpRequiredError{
+					Module: m.Path,
+					From:   ch.LatestVer,
+					Err:    err,
+				}
 			}
 			return nil, err
 		}
 		tag := version.TagFor(m.Path, m.Dir, ver)
 		if existingTagsByRepo[m.Repo][tag] {
 			if !opts.SkipExisting {
-				return nil, fmt.Errorf("tag %q already exists for module %s", tag, m.Path)
+				return nil, &TagExistsError{Module: m.Path, Tag: tag}
 			}
 			skippedAnyExisting = true
 			skippedInfo = append(skippedInfo, SkippedInfo{
-				Repo:   m.Repo,
-				Path:   m.Path,
-				Dir:    m.Dir,
-				Reason: fmt.Sprintf("tag %s already exists", tag),
+				Repo: m.Repo,
+				Path: m.Path,
+				Dir:  m.Dir,
+				Reason: SkipReason{
+					Type:      SkipTagExists,
+					TagExists: TagExistsSkip{Tag: tag},
+				},
 			})
 			continue
 		}
 		if ch.APIDiff != nil && (opts.Check == config.CheckWarn || opts.Check == config.CheckError) {
-			if warns := ch.APIDiff.CheckCompatibility(ch.LatestVer, ver); len(warns) > 0 {
+			if issues := ch.APIDiff.CheckCompatibility(ch.LatestVer, ver); len(issues) > 0 {
 				if opts.Check == config.CheckError {
-					return nil, fmt.Errorf("compatibility check failed for %s: %s", m.Path, warns[0])
+					return nil, &CompatibilityError{Module: m.Path, Issues: issues}
 				}
-				modWarnings[m.Path] = warns
+				modCompatIssues[m.Path] = issues
 			}
 		}
 		resolvedVer[m.Path] = ver
@@ -280,27 +238,48 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 		}
 	}
 
-	// Identify Consumer modules (excluded by repo policy or consumer-only repos
-	// that depend on >= 1 released module without a local replace directive).
-	excludedMods := make([]*modgraph.Module, len(skipped))
-	for i, s := range skipped {
-		excludedMods[i] = s.Module
-	}
-	consumersByRepo := collectConsumersByRepo(excludedMods, selectedAfterTags)
-
-	// Determine which released modules need checksums computed (any released
-	// module depended on by a later release layer or by a Consumer module).
+	// Precompute per-layer DepUpdates (direct + transitive deps) and Consumer
+	// DepUpdates so needChecksum knows every released module whose checksums
+	// must be computed.
+	layerUpdates := make([]map[string][]DepUpdate, len(graph.Layers()))
 	needChecksum := make(map[string]bool)
-	for _, layer := range graph.Layers() {
-		for _, m := range layer {
-			for _, dep := range graph.DepsOf(m.Path) {
-				needChecksum[dep.Path] = true
-			}
+	for layerIdx, layer := range graph.Layers() {
+		if layerIdx == 0 {
+			continue
 		}
+		updatesByRepo := make(map[string][]DepUpdate)
+		for _, m := range layer {
+			var deps []string
+			for _, dep := range graph.DepsOf(m.Path) {
+				deps = append(deps, dep.Path)
+			}
+			if len(deps) == 0 {
+				continue
+			}
+			transitive := computeTransitiveDeps(m, deps, graph)
+			for _, d := range deps {
+				needChecksum[d] = true
+			}
+			for _, d := range transitive {
+				needChecksum[d] = true
+			}
+			updatesByRepo[m.Repo] = append(updatesByRepo[m.Repo], DepUpdate{
+				Path:           m.Path,
+				Dir:            m.Dir,
+				Deps:           deps,
+				TransitiveDeps: transitive,
+			})
+		}
+		layerUpdates[layerIdx] = updatesByRepo
 	}
+
+	consumersByRepo := collectConsumersByRepo(filtered.excluded, graph, selectedAfterTags)
 	for _, updates := range consumersByRepo {
 		for _, u := range updates {
 			for _, dep := range u.Deps {
+				needChecksum[dep] = true
+			}
+			for _, dep := range u.TransitiveDeps {
 				needChecksum[dep] = true
 			}
 		}
@@ -324,23 +303,14 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 		}
 	}
 
+	// Track upstream go.mod changes (propagated transitively across layers) so
+	// modules bumping affected dependencies receive a ModTidyDiagnostic.
+	goModEffectiveChanged := make(map[string]bool, len(graph.Modules()))
+
 	// Emit OpCommit (per repo) and OpTag operations for each release layer.
 	for layerIdx, layer := range graph.Layers() {
 		if layerIdx > 0 {
-			updatesByRepo := make(map[string][]DepUpdate)
-			for _, m := range layer {
-				var deps []string
-				for _, dep := range graph.DepsOf(m.Path) {
-					deps = append(deps, dep.Path)
-				}
-				if len(deps) > 0 {
-					updatesByRepo[m.Repo] = append(updatesByRepo[m.Repo], DepUpdate{
-						Path: m.Path,
-						Dir:  m.Dir,
-						Deps: deps,
-					})
-				}
-			}
+			updatesByRepo := layerUpdates[layerIdx]
 			for _, repoName := range slices.Sorted(maps.Keys(updatesByRepo)) {
 				updates := updatesByRepo[repoName]
 				msg, err := renderCommitMessage(commitTmpl, snap, repoName, layerIdx, updates, resolvedVer, resolvedTag)
@@ -348,11 +318,13 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 					return nil, err
 				}
 				plan.Ops = append(plan.Ops, Op{
-					Kind:    OpCommit,
-					Layer:   layerIdx,
-					Repo:    repoName,
-					Message: msg,
-					Updates: updates,
+					Type: OpCommit,
+					Commit: CommitOp{
+						Layer:   layerIdx,
+						Repo:    repoName,
+						Message: msg,
+						Updates: updates,
+					},
 				})
 				plan.TotalCommits++
 				recordRepoLayer(repoName, layerIdx)
@@ -363,9 +335,28 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 			ch := changeFor(snap, m)
 			rs := snap.repoByName(m.Repo)
 			var deps []string
+			var changedModDeps []string
 			for _, dep := range graph.DepsOf(m.Path) {
 				deps = append(deps, dep.Path)
+				if goModEffectiveChanged[dep.Path] {
+					changedModDeps = append(changedModDeps, dep.Path)
+				}
 			}
+			if len(changedModDeps) > 0 {
+				goModEffectiveChanged[m.Path] = true
+				plan.Diagnostics = append(plan.Diagnostics, Diagnostic{
+					Type: DiagnosticModTidy,
+					ModTidy: ModTidyDiagnostic{
+						Repo:        m.Repo,
+						Module:      m.Path,
+						Dir:         m.Dir,
+						ChangedDeps: changedModDeps,
+					},
+				})
+			} else if ch.GoModChanged {
+				goModEffectiveChanged[m.Path] = true
+			}
+
 			tagMsg, err := renderTemplate(tagTmpl, TagTemplateData{
 				Repo:            m.Repo,
 				Module:          m.Path,
@@ -381,6 +372,20 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 			if err != nil {
 				return nil, fmt.Errorf("render tag template for %s: %w", m.Path, err)
 			}
+			for _, issue := range modCompatIssues[m.Path] {
+				plan.Diagnostics = append(plan.Diagnostics, Diagnostic{
+					Type: DiagnosticAPICompatibility,
+					APICompatibility: APICompatibilityDiagnostic{
+						Repo:         m.Repo,
+						Module:       m.Path,
+						Dir:          m.Dir,
+						Kind:         issue.Kind,
+						From:         issue.From,
+						To:           issue.To,
+						RequiredBump: issue.RequiredBump,
+					},
+				})
+			}
 			mp := ModulePlan{
 				Repo:            m.Repo,
 				Path:            m.Path,
@@ -394,17 +399,15 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 				Changed:         ch.Changed,
 				ChangedFiles:    ch.ChangedFiles,
 				APIDiff:         ch.APIDiff,
-				Warnings:        modWarnings[m.Path],
-			}
-			for _, w := range mp.Warnings {
-				plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s: %s", mp.Path, w))
 			}
 			plan.Ops = append(plan.Ops, Op{
-				Kind:         OpTag,
-				Layer:        layerIdx,
-				Repo:         m.Repo,
-				Module:       &mp,
-				NeedChecksum: needChecksum[m.Path],
+				Type: OpTag,
+				Tag: TagOp{
+					Layer:        layerIdx,
+					Repo:         m.Repo,
+					Module:       mp,
+					NeedChecksum: needChecksum[m.Path],
+				},
 			})
 			plan.TotalModules++
 			plan.TotalTags++
@@ -421,14 +424,36 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 			return nil, err
 		}
 		plan.Ops = append(plan.Ops, Op{
-			Kind:    OpCommit,
-			Layer:   consumerLayer,
-			Repo:    repoName,
-			Message: msg,
-			Updates: updates,
+			Type: OpCommit,
+			Commit: CommitOp{
+				Layer:   consumerLayer,
+				Repo:    repoName,
+				Message: msg,
+				Updates: updates,
+			},
 		})
 		plan.TotalCommits++
 		recordRepoLayer(repoName, consumerLayer)
+
+		for _, u := range updates {
+			var changedModDeps []string
+			for _, dep := range u.Deps {
+				if goModEffectiveChanged[dep] {
+					changedModDeps = append(changedModDeps, dep)
+				}
+			}
+			if len(changedModDeps) > 0 {
+				plan.Diagnostics = append(plan.Diagnostics, Diagnostic{
+					Type: DiagnosticModTidy,
+					ModTidy: ModTidyDiagnostic{
+						Repo:        repoName,
+						Module:      u.Path,
+						Dir:         u.Dir,
+						ChangedDeps: changedModDeps,
+					},
+				})
+			}
+		}
 	}
 
 	// Compute deterministic PushOrder: upstream repos (earliest layer) first,
@@ -445,7 +470,36 @@ func PlanFromSnapshot(snap *Snapshot, opts PlanSpec) (*Plan, error) {
 	return plan, nil
 }
 
-func collectConsumersByRepo(allModules []*modgraph.Module, released map[string]bool) map[string][]DepUpdate {
+func computeTransitiveDeps(m *modgraph.Module, directDeps []string, graph *modgraph.Graph) []string {
+	if len(directDeps) == 0 {
+		return nil
+	}
+	directSet := make(map[string]bool, len(directDeps))
+	for _, d := range directDeps {
+		directSet[d] = true
+	}
+	localReplaced := make(map[string]bool)
+	for _, req := range m.Requires {
+		if req.LocalReplaced {
+			localReplaced[req.Path] = true
+		}
+	}
+	var transitive []string
+	for dep := range graph.TransitiveDeps(directDeps) {
+		if dep == m.Path || directSet[dep] || localReplaced[dep] {
+			continue
+		}
+		transitive = append(transitive, dep)
+	}
+	slices.Sort(transitive)
+	return transitive
+}
+
+func collectConsumersByRepo(
+	allModules []*modgraph.Module,
+	graph *modgraph.Graph,
+	released map[string]bool,
+) map[string][]DepUpdate {
 	byRepo := make(map[string][]DepUpdate)
 	for _, m := range allModules {
 		if released[m.Path] {
@@ -462,10 +516,12 @@ func collectConsumersByRepo(allModules []*modgraph.Module, released map[string]b
 		}
 		slices.Sort(deps)
 		deps = slices.Compact(deps)
+		transitive := computeTransitiveDeps(m, deps, graph)
 		byRepo[m.Repo] = append(byRepo[m.Repo], DepUpdate{
-			Path: m.Path,
-			Dir:  m.Dir,
-			Deps: deps,
+			Path:           m.Path,
+			Dir:            m.Dir,
+			Deps:           deps,
+			TransitiveDeps: transitive,
 		})
 	}
 	for repo, updates := range byRepo {
@@ -576,10 +632,13 @@ func filterChanged(
 		if !selected[m.Path] {
 			ch := changeFor(snap, m)
 			skipped = append(skipped, SkippedInfo{
-				Repo:   m.Repo,
-				Path:   m.Path,
-				Dir:    m.Dir,
-				Reason: "unchanged since " + ch.LatestTag,
+				Repo: m.Repo,
+				Path: m.Path,
+				Dir:  m.Dir,
+				Reason: SkipReason{
+					Type:      SkipUnchanged,
+					Unchanged: UnchangedSkip{SinceTag: ch.LatestTag},
+				},
 			})
 		}
 	}

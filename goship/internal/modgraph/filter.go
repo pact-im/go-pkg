@@ -1,16 +1,11 @@
 package modgraph
 
 import (
-	"errors"
-	"fmt"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 )
-
-// ErrNoModules is returned when loading or filtering yields zero modules.
-var ErrNoModules = errors.New("no modules matched")
 
 // FilterOptions configures module filtering.
 type FilterOptions struct {
@@ -20,10 +15,31 @@ type FilterOptions struct {
 	Targets         []string
 }
 
+// SkipKind identifies why [Filter] excluded a module.
+type SkipKind string
+
+const (
+	// SkipExcludedVersion reports a module requiring a dependency at an excluded version.
+	SkipExcludedVersion SkipKind = "excludedVersion"
+	// SkipNotIncluded reports a module that did not match any include pattern.
+	SkipNotIncluded SkipKind = "notIncluded"
+	// SkipExcluded reports a module matching an exclude pattern.
+	SkipExcluded SkipKind = "excluded"
+	// SkipNotTargeted reports a module not matching the explicit target list.
+	SkipNotTargeted SkipKind = "notTargeted"
+)
+
+// SkipReason describes why [Filter] excluded a module.
+type SkipReason struct {
+	Kind       SkipKind
+	Version    string
+	Dependency string
+}
+
 // SkippedModule pairs a filtered-out module with the reason it was skipped.
 type SkippedModule struct {
 	Module *Module
-	Reason string
+	Reason SkipReason
 }
 
 // Filter partitions modules into kept and skipped according to opts.
@@ -41,7 +57,7 @@ func Filter(modules []*Module, opts FilterOptions) (kept []*Module, skipped []Sk
 	}
 
 	for _, m := range modules {
-		if reason := matchExcludeVersion(m, opts.ExcludeVersions); reason != "" {
+		if reason, ok := matchExcludeVersion(m, opts.ExcludeVersions); ok {
 			skipped = append(skipped, SkippedModule{Module: m, Reason: reason})
 			continue
 		}
@@ -51,7 +67,10 @@ func Filter(modules []*Module, opts FilterOptions) (kept []*Module, skipped []Sk
 				return nil, nil, err
 			}
 			if !ok {
-				skipped = append(skipped, SkippedModule{Module: m, Reason: "not matched by include"})
+				skipped = append(skipped, SkippedModule{
+					Module: m,
+					Reason: SkipReason{Kind: SkipNotIncluded},
+				})
 				continue
 			}
 		}
@@ -61,12 +80,18 @@ func Filter(modules []*Module, opts FilterOptions) (kept []*Module, skipped []Sk
 				return nil, nil, err
 			}
 			if ok {
-				skipped = append(skipped, SkippedModule{Module: m, Reason: "matched by exclude"})
+				skipped = append(skipped, SkippedModule{
+					Module: m,
+					Reason: SkipReason{Kind: SkipExcluded},
+				})
 				continue
 			}
 		}
 		if len(normalizedTargets) > 0 && !matchesTargets(m, normalizedTargets) {
-			skipped = append(skipped, SkippedModule{Module: m, Reason: "not in target list"})
+			skipped = append(skipped, SkippedModule{
+				Module: m,
+				Reason: SkipReason{Kind: SkipNotTargeted},
+			})
 			continue
 		}
 		kept = append(kept, m)
@@ -74,16 +99,16 @@ func Filter(modules []*Module, opts FilterOptions) (kept []*Module, skipped []Sk
 
 	for _, target := range normalizedTargets {
 		if !slices.ContainsFunc(kept, func(m *Module) bool { return MatchesTarget(m, target) }) {
-			return nil, nil, fmt.Errorf("target %q did not match any eligible module", target)
+			return nil, nil, &TargetNotFoundError{Target: target}
 		}
 	}
 
 	return kept, skipped, nil
 }
 
-// CheckAmbiguousTarget returns an error if target is an unqualified directory
-// name (not a module path, repo name, or repo:dir) that matches modules in
-// multiple repositories.
+// CheckAmbiguousTarget returns an [*AmbiguousTargetError] if target is an
+// unqualified directory name (not a module path, repo name, or repo:dir) that
+// matches modules in multiple repositories.
 func CheckAmbiguousTarget(modules []*Module, target string) error {
 	target = normalizeTarget(target)
 	if strings.Contains(target, ":") {
@@ -100,24 +125,25 @@ func CheckAmbiguousTarget(modules []*Module, target string) error {
 	}
 	if len(dirRepos) > 1 {
 		slices.Sort(dirRepos)
-		return fmt.Errorf(
-			"ambiguous target %q matches modules in multiple repos (%s); qualify as repo:dir",
-			target, strings.Join(dirRepos, ", "),
-		)
+		return &AmbiguousTargetError{Target: target, Repos: dirRepos}
 	}
 	return nil
 }
 
-func matchExcludeVersion(m *Module, excludeVers []string) string {
+func matchExcludeVersion(m *Module, excludeVers []string) (SkipReason, bool) {
 	if len(excludeVers) == 0 {
-		return ""
+		return SkipReason{}, false
 	}
 	for _, r := range m.Requires {
 		if slices.Contains(excludeVers, r.Version) {
-			return fmt.Sprintf("requires excluded version %s (%s)", r.Version, r.Path)
+			return SkipReason{
+				Kind:       SkipExcludedVersion,
+				Version:    r.Version,
+				Dependency: r.Path,
+			}, true
 		}
 	}
-	return ""
+	return SkipReason{}, false
 }
 
 func normalizeTarget(t string) string {
@@ -167,7 +193,7 @@ func matchAny(patterns []string, m *Module) (bool, error) {
 			}
 			okDir, err := matchGlob(dirPat, m.Dir)
 			if err != nil {
-				return false, fmt.Errorf("invalid glob pattern %q: %w", p, err)
+				return false, &InvalidGlobError{Pattern: p, Err: err}
 			}
 			if okDir {
 				return true, nil
@@ -176,14 +202,14 @@ func matchAny(patterns []string, m *Module) (bool, error) {
 		}
 		okPath, err := matchGlob(p, m.Path)
 		if err != nil {
-			return false, fmt.Errorf("invalid glob pattern %q: %w", p, err)
+			return false, &InvalidGlobError{Pattern: p, Err: err}
 		}
 		if okPath {
 			return true, nil
 		}
 		okDir, err := matchGlob(p, m.Dir)
 		if err != nil {
-			return false, fmt.Errorf("invalid glob pattern %q: %w", p, err)
+			return false, &InvalidGlobError{Pattern: p, Err: err}
 		}
 		if okDir {
 			return true, nil

@@ -97,7 +97,7 @@ func (r *Renderer) renderSkipped(skipped []release.SkippedInfo) {
 		}
 		_, _ = fmt.Fprintf(r.out, "  %s %s\n",
 			r.styles.subtle.Render(prefix+s.Path),
-			r.styles.subtle.Render("("+s.Reason+")"),
+			r.styles.subtle.Render("("+s.Reason.String()+")"),
 		)
 	}
 }

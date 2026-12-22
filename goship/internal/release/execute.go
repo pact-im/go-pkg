@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strings"
 
 	"go.pact.im/x/goship/internal/modsum"
 	"go.pact.im/x/goship/internal/vcs"
@@ -97,7 +96,7 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (_ *Result, r
 	for _, repoName := range plan.PushOrder {
 		r, ok := repoByName[repoName]
 		if !ok {
-			return nil, fmt.Errorf("missing VCS backend for %s", repoLabel(repoName))
+			return nil, &MissingRepoBackendError{Repo: repoName}
 		}
 		sess, err := r.VCS.Begin(ctx, revByName[repoName])
 		if err != nil {
@@ -118,47 +117,50 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (_ *Result, r
 	trackedCache := make(map[string][]vcs.FileEntry, len(sessions))
 
 	for _, op := range plan.Ops {
-		sess := sessions[op.Repo]
-		switch op.Kind {
+		repoName := op.Repo()
+		sess := sessions[repoName]
+		switch op.Type {
 		case OpCommit:
-			rec, err := commitUpdates(ctx, sess, op.Layer, op.Message, op.Updates, checksums)
+			c := op.Commit
+			rec, err := commitUpdates(ctx, sess, c.Layer, c.Message, c.Updates, checksums)
 			if err != nil {
 				return nil, err
 			}
 			if rec != nil {
-				commitsByRepo[op.Repo] = append(commitsByRepo[op.Repo], *rec)
-				delete(trackedCache, op.Repo)
+				commitsByRepo[repoName] = append(commitsByRepo[repoName], *rec)
+				delete(trackedCache, repoName)
 				emit(StepEvent{
 					Kind:    StepCommit,
-					Repo:    op.Repo,
-					Layer:   op.Layer,
+					Repo:    repoName,
+					Layer:   c.Layer,
 					Commit:  rec.ID,
 					Message: rec.Message,
 				})
 			}
 
 		case OpTag:
-			mod := op.Module
+			t := op.Tag
+			mod := t.Module
 			if err := sess.Tag(ctx, mod.Tag, vcs.TagOptions{Message: mod.TagMessage}); err != nil {
-				return nil, fmt.Errorf("tag %s in %s: %w", mod.Tag, repoLabel(op.Repo), err)
+				return nil, fmt.Errorf("tag %s in %s: %w", mod.Tag, repoLabel(repoName), err)
 			}
 			emit(StepEvent{
 				Kind:   StepTag,
-				Repo:   op.Repo,
-				Layer:  op.Layer,
+				Repo:   repoName,
+				Layer:  t.Layer,
 				Module: mod.Path,
 				Tag:    mod.Tag,
 			})
 
-			if op.NeedChecksum {
-				tracked, ok := trackedCache[op.Repo]
+			if t.NeedChecksum {
+				tracked, ok := trackedCache[repoName]
 				if !ok {
 					var err error
 					tracked, err = sess.ListFiles(ctx, "")
 					if err != nil {
-						return nil, fmt.Errorf("list tracked files for %s: %w", repoLabel(op.Repo), err)
+						return nil, fmt.Errorf("list tracked files for %s: %w", repoLabel(repoName), err)
 					}
-					trackedCache[op.Repo] = tracked
+					trackedCache[repoName] = tracked
 				}
 				cs, err := modsum.ComputeFS(sess.FS(), mod.Dir, mod.Path, mod.TargetVersion, tracked)
 				if err != nil {
@@ -167,8 +169,8 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (_ *Result, r
 				checksums[mod.Path] = cs
 				emit(StepEvent{
 					Kind:   StepChecksum,
-					Repo:   op.Repo,
-					Layer:  op.Layer,
+					Repo:   repoName,
+					Layer:  t.Layer,
 					Module: mod.Path,
 					Tag:    mod.Tag,
 				})
@@ -178,7 +180,7 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (_ *Result, r
 
 	// Phase 2: publish all sessions locally, then push in topological PushOrder.
 	repoResults := make([]RepoResult, 0, len(plan.PushOrder))
-	var pushErrors []string
+	var pushFailures []RepoPushFailure
 
 	for _, repoName := range plan.PushOrder {
 		r := repoByName[repoName]
@@ -206,7 +208,11 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (_ *Result, r
 		if opts.Push {
 			if err := r.VCS.Push(ctx, remote, pub.Ref, pub.Tags); err != nil {
 				rr.PushErr = err.Error()
-				pushErrors = append(pushErrors, fmt.Sprintf("%s: %v (hint: %s)", repoLabel(repoName), err, pub.PushHint))
+				pushFailures = append(pushFailures, RepoPushFailure{
+					Repo:     repoName,
+					PushHint: pub.PushHint,
+					Err:      err,
+				})
 			} else {
 				rr.Pushed = true
 				emit(StepEvent{
@@ -220,8 +226,8 @@ func Execute(ctx context.Context, plan *Plan, opts ExecuteOptions) (_ *Result, r
 	}
 
 	res := &Result{Repos: repoResults}
-	if len(pushErrors) > 0 {
-		return res, fmt.Errorf("push failed:\n  %s", strings.Join(pushErrors, "\n  "))
+	if len(pushFailures) > 0 {
+		return res, &PushError{Failures: pushFailures}
 	}
 	return res, nil
 }
@@ -248,7 +254,7 @@ func commitUpdates(
 	var changedFiles []string
 
 	for _, u := range updates {
-		if len(u.Deps) == 0 {
+		if len(u.Deps) == 0 && len(u.TransitiveDeps) == 0 {
 			continue
 		}
 		depUpdates := make(map[string]modsum.Checksums, len(u.Deps))
@@ -257,7 +263,16 @@ func commitUpdates(
 				depUpdates[depPath] = cs
 			}
 		}
-		if len(depUpdates) == 0 {
+		var transitiveUpdates map[string]modsum.Checksums
+		for _, depPath := range u.TransitiveDeps {
+			if cs, ok := checksums[depPath]; ok {
+				if transitiveUpdates == nil {
+					transitiveUpdates = make(map[string]modsum.Checksums, len(u.TransitiveDeps))
+				}
+				transitiveUpdates[depPath] = cs
+			}
+		}
+		if len(depUpdates) == 0 && len(transitiveUpdates) == 0 {
 			continue
 		}
 
@@ -273,7 +288,7 @@ func commitUpdates(
 			return nil, fmt.Errorf("read %s: %w", goSumPath, err)
 		}
 
-		rewritten, err := modsum.RewriteModule(goModPath, modBytes, sumBytes, depUpdates)
+		rewritten, err := modsum.RewriteModule(goModPath, modBytes, sumBytes, depUpdates, transitiveUpdates)
 		if err != nil {
 			return nil, fmt.Errorf("rewrite %s: %w", goModPath, err)
 		}

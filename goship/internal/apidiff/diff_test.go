@@ -26,76 +26,86 @@ func TestSuggestedBumpAndCheckCompatibility(t *testing.T) {
 	internalOnly := ModuleDiff{}
 
 	tests := []struct {
-		name         string
-		diff         ModuleDiff
-		latest       string
-		target       string
-		wantBump     version.BumpKind
-		wantWarnings int
+		name       string
+		diff       ModuleDiff
+		latest     string
+		target     string
+		wantBump   version.BumpKind
+		wantIssues []CompatibilityIssue
 	}{
 		{
-			name:         "v0.0.z breaking stays patch with no warnings",
-			diff:         breaking,
-			latest:       "v0.0.26",
-			target:       "v0.0.27",
-			wantBump:     version.BumpPatch,
-			wantWarnings: 0,
+			name:     "v0.0.z breaking stays patch with no warnings",
+			diff:     breaking,
+			latest:   "v0.0.26",
+			target:   "v0.0.27",
+			wantBump: version.BumpPatch,
 		},
 		{
-			name:         "v0.0.z compatible stays patch with no warnings",
-			diff:         compatible,
-			latest:       "v0.0.26",
-			target:       "v0.0.27",
-			wantBump:     version.BumpPatch,
-			wantWarnings: 0,
+			name:     "v0.0.z compatible stays patch with no warnings",
+			diff:     compatible,
+			latest:   "v0.0.26",
+			target:   "v0.0.27",
+			wantBump: version.BumpPatch,
 		},
 		{
-			name:         "v0.y.z breaking suggests minor and warns on patch",
-			diff:         breaking,
-			latest:       "v0.1.0",
-			target:       "v0.1.1",
-			wantBump:     version.BumpMinor,
-			wantWarnings: 1,
+			name:     "v0.y.z breaking suggests minor and warns on patch",
+			diff:     breaking,
+			latest:   "v0.1.0",
+			target:   "v0.1.1",
+			wantBump: version.BumpMinor,
+			wantIssues: []CompatibilityIssue{{
+				Kind:         IssueIncompatibleRequiresMinor,
+				From:         "v0.1.0",
+				To:           "v0.1.1",
+				RequiredBump: version.BumpMinor,
+			}},
 		},
 		{
-			name:         "v0.y.z compatible suggests patch and passes on patch",
-			diff:         compatible,
-			latest:       "v0.1.0",
-			target:       "v0.1.1",
-			wantBump:     version.BumpPatch,
-			wantWarnings: 0,
+			name:     "v0.y.z compatible suggests patch and passes on patch",
+			diff:     compatible,
+			latest:   "v0.1.0",
+			target:   "v0.1.1",
+			wantBump: version.BumpPatch,
 		},
 		{
-			name:         "v0.y.z internal suggests patch",
-			diff:         internalOnly,
-			latest:       "v0.1.0",
-			target:       "v0.1.1",
-			wantBump:     version.BumpPatch,
-			wantWarnings: 0,
+			name:     "v0.y.z internal suggests patch",
+			diff:     internalOnly,
+			latest:   "v0.1.0",
+			target:   "v0.1.1",
+			wantBump: version.BumpPatch,
 		},
 		{
-			name:         "v1 breaking suggests major and warns on minor",
-			diff:         breaking,
-			latest:       "v1.2.0",
-			target:       "v1.3.0",
-			wantBump:     version.BumpMajor,
-			wantWarnings: 1,
+			name:     "v1 breaking suggests major and warns on minor",
+			diff:     breaking,
+			latest:   "v1.2.0",
+			target:   "v1.3.0",
+			wantBump: version.BumpMajor,
+			wantIssues: []CompatibilityIssue{{
+				Kind:         IssueIncompatibleRequiresMajor,
+				From:         "v1.2.0",
+				To:           "v1.3.0",
+				RequiredBump: version.BumpMajor,
+			}},
 		},
 		{
-			name:         "v1 compatible suggests minor and warns on patch",
-			diff:         compatible,
-			latest:       "v1.2.0",
-			target:       "v1.2.1",
-			wantBump:     version.BumpMinor,
-			wantWarnings: 1,
+			name:     "v1 compatible suggests minor and warns on patch",
+			diff:     compatible,
+			latest:   "v1.2.0",
+			target:   "v1.2.1",
+			wantBump: version.BumpMinor,
+			wantIssues: []CompatibilityIssue{{
+				Kind:         IssueCompatibleRequiresMinor,
+				From:         "v1.2.0",
+				To:           "v1.2.1",
+				RequiredBump: version.BumpMinor,
+			}},
 		},
 		{
-			name:         "v1 internal suggests patch and passes on patch",
-			diff:         internalOnly,
-			latest:       "v1.2.0",
-			target:       "v1.2.1",
-			wantBump:     version.BumpPatch,
-			wantWarnings: 0,
+			name:     "v1 internal suggests patch and passes on patch",
+			diff:     internalOnly,
+			latest:   "v1.2.0",
+			target:   "v1.2.1",
+			wantBump: version.BumpPatch,
 		},
 	}
 
@@ -104,9 +114,17 @@ func TestSuggestedBumpAndCheckCompatibility(t *testing.T) {
 			if got := tc.diff.SuggestedBump(tc.latest); got != tc.wantBump {
 				t.Fatalf("SuggestedBump(%q) = %q, want %q", tc.latest, got, tc.wantBump)
 			}
-			warns := tc.diff.CheckCompatibility(tc.latest, tc.target)
-			if len(warns) != tc.wantWarnings {
-				t.Fatalf("CheckCompatibility(%q, %q) = %v, want %d warnings", tc.latest, tc.target, warns, tc.wantWarnings)
+			issues := tc.diff.CheckCompatibility(tc.latest, tc.target)
+			if len(issues) != len(tc.wantIssues) {
+				t.Fatalf("CheckCompatibility(%q, %q) = %+v, want %+v", tc.latest, tc.target, issues, tc.wantIssues)
+			}
+			for i, want := range tc.wantIssues {
+				if issues[i] != want {
+					t.Fatalf("issue[%d] = %+v, want %+v", i, issues[i], want)
+				}
+				if issues[i].String() == "" {
+					t.Fatalf("issue[%d].String() is empty", i)
+				}
 			}
 		})
 	}

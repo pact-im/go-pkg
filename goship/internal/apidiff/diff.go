@@ -78,9 +78,49 @@ func (d ModuleDiff) SuggestedBump(latestVer string) version.BumpKind {
 	}
 }
 
+// IssueKind classifies a semantic version compatibility violation.
+type IssueKind string
+
+const (
+	// IssueIncompatibleRequiresMajor reports breaking API changes on v1+
+	// without a major version bump.
+	IssueIncompatibleRequiresMajor IssueKind = "incompatibleRequiresMajor"
+
+	// IssueIncompatibleRequiresMinor reports breaking API changes on v0.y.z
+	// (y >= 1) without a minor version bump.
+	IssueIncompatibleRequiresMinor IssueKind = "incompatibleRequiresMinor"
+
+	// IssueCompatibleRequiresMinor reports backwards-compatible API additions
+	// on v1+ without a minor version bump.
+	IssueCompatibleRequiresMinor IssueKind = "compatibleRequiresMinor"
+)
+
+// CompatibilityIssue describes a semantic version compatibility violation
+// between a module's previous and target versions.
+type CompatibilityIssue struct {
+	Kind         IssueKind        `json:"kind"`
+	From         string           `json:"from"`
+	To           string           `json:"to"`
+	RequiredBump version.BumpKind `json:"requiredBump"`
+}
+
+// String returns a human-readable description of the compatibility violation.
+func (i CompatibilityIssue) String() string {
+	switch i.Kind {
+	case IssueIncompatibleRequiresMajor:
+		return fmt.Sprintf("incompatible API changes require a major version bump (%s -> %s)", i.From, i.To)
+	case IssueIncompatibleRequiresMinor:
+		return fmt.Sprintf("incompatible API changes in %s require at least a minor version bump (%s -> %s)", i.From, i.From, i.To)
+	case IssueCompatibleRequiresMinor:
+		return fmt.Sprintf("compatible API additions require at least a minor version bump (%s -> %s)", i.From, i.To)
+	default:
+		return fmt.Sprintf("API compatibility violation %s (%s -> %s)", i.Kind, i.From, i.To)
+	}
+}
+
 // CheckCompatibility checks whether bumping from latestVer to targetVer
 // satisfies the 3-tier semver compatibility rules for the detected API changes.
-func (d ModuleDiff) CheckCompatibility(latestVer, targetVer string) []string {
+func (d ModuleDiff) CheckCompatibility(latestVer, targetVer string) []CompatibilityIssue {
 	if latestVer == "" || !semver.IsValid(latestVer) || !semver.IsValid(targetVer) {
 		return nil
 	}
@@ -88,34 +128,40 @@ func (d ModuleDiff) CheckCompatibility(latestVer, targetVer string) []string {
 		return nil
 	}
 
-	var warnings []string
+	var issues []CompatibilityIssue
 	sameMajor := semver.Major(latestVer) == semver.Major(targetVer)
 	sameMinor := semver.MajorMinor(latestVer) == semver.MajorMinor(targetVer)
 
 	if semver.Major(latestVer) != "v0" {
 		if d.HasIncompatible() && sameMajor {
-			warnings = append(warnings, fmt.Sprintf(
-				"incompatible API changes require a major version bump (%s -> %s)",
-				latestVer, targetVer,
-			))
+			issues = append(issues, CompatibilityIssue{
+				Kind:         IssueIncompatibleRequiresMajor,
+				From:         latestVer,
+				To:           targetVer,
+				RequiredBump: version.BumpMajor,
+			})
 		}
 		if d.HasCompatible() && sameMinor {
-			warnings = append(warnings, fmt.Sprintf(
-				"compatible API additions require at least a minor version bump (%s -> %s)",
-				latestVer, targetVer,
-			))
+			issues = append(issues, CompatibilityIssue{
+				Kind:         IssueCompatibleRequiresMinor,
+				From:         latestVer,
+				To:           targetVer,
+				RequiredBump: version.BumpMinor,
+			})
 		}
-		return warnings
+		return issues
 	}
 
 	// Pre-1.0 (v0.y.z, y >= 1): incompatible changes require a minor bump.
 	if d.HasIncompatible() && sameMinor {
-		warnings = append(warnings, fmt.Sprintf(
-			"incompatible API changes in %s require at least a minor version bump (%s -> %s)",
-			latestVer, latestVer, targetVer,
-		))
+		issues = append(issues, CompatibilityIssue{
+			Kind:         IssueIncompatibleRequiresMinor,
+			From:         latestVer,
+			To:           targetVer,
+			RequiredBump: version.BumpMinor,
+		})
 	}
-	return warnings
+	return issues
 }
 
 // DiffPackages compares two sets of loaded Go packages, ignoring main and
