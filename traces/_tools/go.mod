@@ -6,7 +6,7 @@ tool go.pact.im/x/traces/_tools/otlpgen
 
 require (
 	go.opentelemetry.io/proto/otlp v1.11.1
-	go.pact.im/x/protowiregen v0.0.30
+	go.pact.im/x/protowiregen v0.0.31
 	google.golang.org/protobuf v1.36.12
 )
 
