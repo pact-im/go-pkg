@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 
+	"go.pact.im/x/jsonunion"
+
 	"go.pact.im/x/goship/internal/vcs"
 	"go.pact.im/x/goship/internal/vcs/fossilvcs"
 	"go.pact.im/x/goship/internal/vcs/gitvcs"
@@ -50,65 +52,46 @@ func (c VCSConfig) Name() string { return cmp.Or(c.Type, vcs.BackendAuto) }
 // UnmarshalJSONFrom implements [json.UnmarshalerFrom].
 func (c *VCSConfig) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	*c = VCSConfig{}
-	opt, err := readExternalTag(dec)
-	if err != nil {
-		return fmt.Errorf("vcs: %w", err)
-	}
-	tok, ok := opt.Unwrap()
-	if !ok {
-		return nil
-	}
-
-	switch name := tok.String(); name {
-	case vcs.BackendAuto:
-		c.Type = vcs.BackendAuto
-		var empty struct{}
-		if err := json.UnmarshalDecode(dec, &empty, json.RejectUnknownMembers(true)); err != nil {
-			return err
+	if err := jsonunion.ReadExternalTag(dec, func(tok jsontext.Token, dec *jsontext.Decoder) error {
+		switch name := tok.String(); name {
+		case vcs.BackendAuto:
+			c.Type = vcs.BackendAuto
+			var empty struct{}
+			return json.UnmarshalDecode(dec, &empty, json.RejectUnknownMembers(true))
+		case gitvcs.Name:
+			c.Type = gitvcs.Name
+			return json.UnmarshalDecode(dec, &c.Git, json.RejectUnknownMembers(true))
+		case hgvcs.Name:
+			c.Type = hgvcs.Name
+			return json.UnmarshalDecode(dec, &c.Hg, json.RejectUnknownMembers(true))
+		case fossilvcs.Name:
+			c.Type = fossilvcs.Name
+			return json.UnmarshalDecode(dec, &c.Fossil, json.RejectUnknownMembers(true))
+		case jjvcs.Name:
+			c.Type = jjvcs.Name
+			return json.UnmarshalDecode(dec, &c.JJ, json.RejectUnknownMembers(true))
+		default:
+			return fmt.Errorf("unknown vcs %q", strings.Clone(name))
 		}
-	case gitvcs.Name:
-		c.Type = gitvcs.Name
-		if err := json.UnmarshalDecode(dec, &c.Git, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
-	case hgvcs.Name:
-		c.Type = hgvcs.Name
-		if err := json.UnmarshalDecode(dec, &c.Hg, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
-	case fossilvcs.Name:
-		c.Type = fossilvcs.Name
-		if err := json.UnmarshalDecode(dec, &c.Fossil, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
-	case jjvcs.Name:
-		c.Type = jjvcs.Name
-		if err := json.UnmarshalDecode(dec, &c.JJ, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
-	default:
-		return fmt.Errorf("unknown vcs %q", strings.Clone(name))
-	}
-
-	if err := readExternalTagEnd(dec); err != nil {
+	}); err != nil {
 		return fmt.Errorf("vcs: %w", err)
 	}
 	return nil
 }
 
 // MarshalJSONTo implements [json.MarshalerTo].
-func (c VCSConfig) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (c *VCSConfig) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch c.Type {
 	case gitvcs.Name:
-		return marshalExternalTag(enc, gitvcs.Name, c.Git)
+		return jsonunion.MarshalExternalTag(enc, gitvcs.Name, &c.Git)
 	case hgvcs.Name:
-		return marshalExternalTag(enc, hgvcs.Name, c.Hg)
+		return jsonunion.MarshalExternalTag(enc, hgvcs.Name, &c.Hg)
 	case fossilvcs.Name:
-		return marshalExternalTag(enc, fossilvcs.Name, c.Fossil)
+		return jsonunion.MarshalExternalTag(enc, fossilvcs.Name, &c.Fossil)
 	case jjvcs.Name:
-		return marshalExternalTag(enc, jjvcs.Name, c.JJ)
+		return jsonunion.MarshalExternalTag(enc, jjvcs.Name, &c.JJ)
 	default:
-		return marshalExternalTag(enc, vcs.BackendAuto, struct{}{})
+		return jsonunion.MarshalExternalTag(enc, vcs.BackendAuto, &struct{}{})
 	}
 }
 
@@ -149,69 +132,39 @@ func (c WorkspaceConfig) Loader() (workspace.Loader, error) {
 // UnmarshalJSONFrom implements [json.UnmarshalerFrom].
 func (c *WorkspaceConfig) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	*c = WorkspaceConfig{}
-	opt, err := readExternalTag(dec)
-	if err != nil {
-		return fmt.Errorf("workspace: %w", err)
-	}
-	tok, ok := opt.Unwrap()
-	if !ok {
-		return nil
-	}
-
-	switch name := tok.String(); workspace.Mode(name) {
-	case workspace.ModeAuto:
-		c.Type = workspace.ModeAuto
-		if err := json.UnmarshalDecode(dec, &c.Auto, json.RejectUnknownMembers(true)); err != nil {
-			return err
+	if err := jsonunion.ReadExternalTag(dec, func(tok jsontext.Token, dec *jsontext.Decoder) error {
+		switch name := tok.String(); workspace.Mode(name) {
+		case workspace.ModeAuto:
+			c.Type = workspace.ModeAuto
+			return json.UnmarshalDecode(dec, &c.Auto, json.RejectUnknownMembers(true))
+		case workspace.ModeWork:
+			c.Type = workspace.ModeWork
+			return json.UnmarshalDecode(dec, &c.Work, json.RejectUnknownMembers(true))
+		case workspace.ModeWalk:
+			c.Type = workspace.ModeWalk
+			return json.UnmarshalDecode(dec, &c.Walk, json.RejectUnknownMembers(true))
+		case workspace.ModeModules:
+			c.Type = workspace.ModeModules
+			return json.UnmarshalDecode(dec, &c.Modules, json.RejectUnknownMembers(true))
+		default:
+			return fmt.Errorf("unknown workspace mode %q", strings.Clone(name))
 		}
-	case workspace.ModeWork:
-		c.Type = workspace.ModeWork
-		if err := json.UnmarshalDecode(dec, &c.Work, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
-	case workspace.ModeWalk:
-		c.Type = workspace.ModeWalk
-		if err := json.UnmarshalDecode(dec, &c.Walk, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
-	case workspace.ModeModules:
-		c.Type = workspace.ModeModules
-		if err := json.UnmarshalDecode(dec, &c.Modules, json.RejectUnknownMembers(true)); err != nil {
-			return err
-		}
-	default:
-		return fmt.Errorf("unknown workspace mode %q", strings.Clone(name))
-	}
-
-	if err := readExternalTagEnd(dec); err != nil {
+	}); err != nil {
 		return fmt.Errorf("workspace: %w", err)
 	}
 	return nil
 }
 
 // MarshalJSONTo implements [json.MarshalerTo].
-func (c WorkspaceConfig) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (c *WorkspaceConfig) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch c.Type {
 	case workspace.ModeWork:
-		return marshalExternalTag(enc, string(workspace.ModeWork), c.Work)
+		return jsonunion.MarshalExternalTag(enc, string(workspace.ModeWork), &c.Work)
 	case workspace.ModeWalk:
-		return marshalExternalTag(enc, string(workspace.ModeWalk), c.Walk)
+		return jsonunion.MarshalExternalTag(enc, string(workspace.ModeWalk), &c.Walk)
 	case workspace.ModeModules:
-		return marshalExternalTag(enc, string(workspace.ModeModules), c.Modules)
+		return jsonunion.MarshalExternalTag(enc, string(workspace.ModeModules), &c.Modules)
 	default:
-		return marshalExternalTag(enc, string(workspace.ModeAuto), c.Auto)
+		return jsonunion.MarshalExternalTag(enc, string(workspace.ModeAuto), &c.Auto)
 	}
-}
-
-func marshalExternalTag(enc *jsontext.Encoder, tag string, val any) error {
-	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
-		return err
-	}
-	if err := enc.WriteToken(jsontext.String(tag)); err != nil {
-		return err
-	}
-	if err := json.MarshalEncode(enc, val); err != nil {
-		return err
-	}
-	return enc.WriteToken(jsontext.EndObject)
 }
