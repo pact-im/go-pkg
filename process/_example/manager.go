@@ -3,24 +3,22 @@ package main
 import (
 	"context"
 	"errors"
-	"sync"
 
 	"go.pact.im/x/process"
 )
 
 // Manager coordinates dynamic keyed workers with create, suspend, resume, and
-// delete operations backed by [process.Table].
+// delete operations backed by [process.Table] and a [Store].
 type Manager struct {
 	table process.Table[string, *Worker]
-
-	mu      sync.RWMutex
-	configs map[string]WorkerConfig
+	store Store
 }
 
-// NewManager returns a new Manager ready to be started via [Manager.Run].
-func NewManager() *Manager {
+// NewManager returns a new Manager backed by store and ready to be started via
+// [Manager.Run].
+func NewManager(store Store) *Manager {
 	m := &Manager{
-		configs: make(map[string]WorkerConfig),
+		store: store,
 	}
 	m.table.OnExit = m.onExit
 	return m
@@ -29,78 +27,105 @@ func NewManager() *Manager {
 // Run implements [process.Runner].
 func (m *Manager) Run(ctx context.Context, callback process.Callback) error {
 	return m.table.Run(ctx, func(ctx context.Context) error {
-		defer m.clearConfigs()
+		if err := m.load(ctx); err != nil {
+			return err
+		}
 		return callback(ctx)
 	})
 }
 
-func (m *Manager) clearConfigs() {
-	m.mu.Lock()
-	clear(m.configs)
-	m.mu.Unlock()
+func (m *Manager) load(ctx context.Context) error {
+	for rec, err := range m.store.List(ctx) {
+		if err != nil {
+			return err
+		}
+		if rec.Suspended {
+			err = m.table.Edit(ctx, rec.ID, func(_ context.Context, e *process.Entry[*Worker]) error {
+				return e.PutStopped()
+			})
+		} else {
+			err = m.table.Start(ctx, rec.ID, NewWorker(rec.Config))
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (m *Manager) onExit(ctx context.Context, id string, e *process.Entry[*Worker], _ *Worker, err error) {
 	if !errors.Is(err, ErrFatalExit) {
 		return
 	}
-	m.mu.Lock()
-	delete(m.configs, id)
-	m.mu.Unlock()
+	if err := m.store.Delete(ctx, id); err != nil {
+		return
+	}
 	_ = e.Remove(ctx)
 }
 
-// Create registers and starts a new worker for id. It returns
+// Create persists, registers, and starts a new worker for id. It returns
 // [process.ErrInvalidState] if id already exists.
 func (m *Manager) Create(ctx context.Context, id string, cfg WorkerConfig) (string, error) {
 	return m.table.EditResult(ctx, id, func(ctx context.Context, e *process.Entry[*Worker]) (string, error) {
 		if e.State() != process.EntryAbsent {
 			return "", process.ErrInvalidState
 		}
-		w := NewWorker(cfg)
-		if err := e.Start(ctx, w); err != nil {
+		if err := m.store.Create(ctx, id, cfg); err != nil {
 			return "", err
 		}
-		m.mu.Lock()
-		m.configs[id] = cfg
-		m.mu.Unlock()
+		if err := e.Start(ctx, NewWorker(cfg)); err != nil {
+			_ = m.store.Delete(e.Context(), id)
+			return "", err
+		}
 		return id, nil
 	})
 }
 
-// Suspend gracefully drains in-flight jobs and stops id while retaining its
-// configuration for a future [Manager.Resume].
+// Suspend gracefully drains in-flight jobs, stops id, and marks it suspended in
+// the store while retaining its configuration for a future [Manager.Resume].
+// Suspend is idempotent if id is already stopped.
 func (m *Manager) Suspend(ctx context.Context, id string) error {
-	return m.table.Stop(ctx, id)
+	return m.table.Edit(ctx, id, func(ctx context.Context, e *process.Entry[*Worker]) error {
+		if err := e.Stop(ctx); err != nil {
+			return err
+		}
+		return m.store.Suspend(ctx, id)
+	})
 }
 
-// Resume starts a fresh worker instance for a previously suspended id.
+// Resume clears the suspended state for id in the store and starts a fresh
+// worker instance from the returned configuration. Resume is idempotent if id
+// is already running.
 func (m *Manager) Resume(ctx context.Context, id string) error {
 	return m.table.Edit(ctx, id, func(ctx context.Context, e *process.Entry[*Worker]) error {
-		if e.State() == process.EntryAbsent {
+		switch e.State() {
+		case process.EntryAbsent:
 			return process.ErrNotFound
+		case process.EntryRunning:
+			return nil
 		}
-		if e.State() != process.EntryStopped {
-			return process.ErrInvalidState
+		cfg, err := m.store.Resume(ctx, id)
+		if err != nil {
+			return err
 		}
-		m.mu.RLock()
-		cfg := m.configs[id]
-		m.mu.RUnlock()
 		return e.Start(ctx, NewWorker(cfg))
 	})
 }
 
-// Delete drains and stops id if running and removes both the entry and its
-// stored configuration.
+// Delete drains and stops id if running, removes its record from the store, and
+// removes the entry from the table. Delete is idempotent if id is absent.
 func (m *Manager) Delete(ctx context.Context, id string) error {
 	return m.table.Edit(ctx, id, func(ctx context.Context, e *process.Entry[*Worker]) error {
-		if err := e.Remove(ctx); err != nil {
+		if e.State() == process.EntryAbsent {
+			return nil
+		}
+		if err := e.Stop(ctx); err != nil {
 			return err
 		}
-		m.mu.Lock()
-		delete(m.configs, id)
-		m.mu.Unlock()
-		return nil
+		if err := m.store.Delete(ctx, id); err != nil {
+			return err
+		}
+		return e.Remove(ctx)
 	})
 }
 

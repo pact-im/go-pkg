@@ -36,7 +36,7 @@ func run() error {
 		return err
 	}
 
-	mgr := NewManager()
+	mgr := NewManager(new(MemoryStore))
 	srv := &http.Server{
 		Handler: NewHandler(mgr),
 	}

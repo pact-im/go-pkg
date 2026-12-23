@@ -13,8 +13,8 @@ import (
 // the manager rather than leaving it stopped.
 var ErrFatalExit = errors.New("fatal worker exit")
 
-// WorkerConfig holds lightweight metadata retained across suspend and resume
-// cycles.
+// WorkerConfig holds configuration persisted in [Store] across suspend, resume,
+// and service restarts.
 type WorkerConfig struct {
 	Prefix string `json:"prefix"`
 }

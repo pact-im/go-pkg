@@ -17,7 +17,7 @@ import (
 func startExampleServer(t *testing.T) (*Manager, *httptest.Server, func()) {
 	t.Helper()
 
-	mgr := NewManager()
+	mgr := NewManager(new(MemoryStore))
 	opened := make(chan struct{})
 	release := make(chan struct{})
 	runDone := make(chan error, 1)
@@ -192,6 +192,21 @@ func TestHandlerEndpoints(t *testing.T) {
 			},
 		},
 		{
+			name: "SuspendStoppedIdempotent",
+			setup: func(t *testing.T, mgr *Manager) {
+				t.Helper()
+				if _, err := mgr.Create(t.Context(), "alpha", WorkerConfig{Prefix: "hi"}); err != nil {
+					t.Fatalf("Create: %v", err)
+				}
+				if err := mgr.Suspend(t.Context(), "alpha"); err != nil {
+					t.Fatalf("Suspend: %v", err)
+				}
+			},
+			method:     http.MethodPost,
+			path:       "/workers/alpha/suspend",
+			wantStatus: http.StatusNoContent,
+		},
+		{
 			name:       "SuspendMissingNotFound",
 			method:     http.MethodPost,
 			path:       "/workers/missing/suspend",
@@ -223,7 +238,7 @@ func TestHandlerEndpoints(t *testing.T) {
 			},
 		},
 		{
-			name: "ResumeRunningConflict",
+			name: "ResumeRunningIdempotent",
 			setup: func(t *testing.T, mgr *Manager) {
 				t.Helper()
 				if _, err := mgr.Create(t.Context(), "alpha", WorkerConfig{Prefix: "hi"}); err != nil {
@@ -232,13 +247,26 @@ func TestHandlerEndpoints(t *testing.T) {
 			},
 			method:     http.MethodPost,
 			path:       "/workers/alpha/resume",
-			wantStatus: http.StatusConflict,
+			wantStatus: http.StatusNoContent,
+			check: func(t *testing.T, mgr *Manager, _ []byte) {
+				t.Helper()
+				res, err := mgr.Submit(t.Context(), "alpha", "still-running")
+				if err != nil || res.Result != "hi:still-running" || res.Handled != 1 {
+					t.Fatalf("Submit after idempotent resume = (%+v, %v), want ({Result:hi:still-running Handled:1}, nil)", res, err)
+				}
+			},
 		},
 		{
 			name:       "ResumeMissingNotFound",
 			method:     http.MethodPost,
 			path:       "/workers/missing/resume",
 			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "DeleteMissingIdempotent",
+			method:     http.MethodDelete,
+			path:       "/workers/missing",
+			wantStatus: http.StatusNoContent,
 		},
 		{
 			name: "DeleteRemovesEntry",
@@ -339,7 +367,7 @@ func TestHandlerOnExitPolicy(t *testing.T) {
 func TestHandlerClosedAndInternalErrors(t *testing.T) {
 	t.Run("DeleteWhileClosedReturns503", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mgr := NewManager()
+			mgr := NewManager(new(MemoryStore))
 			srv := httptest.NewTestServer(t, NewHandler(mgr))
 
 			status, _ := doRequest(t, srv, http.MethodDelete, "/workers/alpha", nil)
