@@ -47,7 +47,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	p := process.NewProcess(ctx, runner)
+	p := process.New(ctx, runner)
 	if err := p.Start(ctx); err != nil {
 		logger.Log(ctx, slog.LevelError, "failed to start application", slog.Any("error", err))
 		os.Exit(1)

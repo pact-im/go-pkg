@@ -23,7 +23,7 @@ func TestServer(t *testing.T) {
 		healthcheck := health.NewServer()
 		healthpb.RegisterHealthServer(srv, healthcheck)
 
-		p := process.NewProcess(ctx, Server(srv, lis))
+		p := process.New(ctx, Server(srv, lis))
 		if err := p.Start(ctx); err != nil {
 			t.Fatalf("start server: %v", err)
 		}

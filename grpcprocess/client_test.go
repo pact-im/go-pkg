@@ -24,7 +24,7 @@ func TestClient(t *testing.T) {
 		srv := grpc.NewServer()
 		healthpb.RegisterHealthServer(srv, health.NewServer())
 
-		serverProcess := process.NewProcess(ctx, Server(srv, lis))
+		serverProcess := process.New(ctx, Server(srv, lis))
 		if err := serverProcess.Start(ctx); err != nil {
 			t.Fatalf("start server: %v", err)
 		}
@@ -43,7 +43,7 @@ func TestClient(t *testing.T) {
 			t.Fatalf("healthcheck before start: got %v, want code %v", err, codes.Canceled)
 		}
 
-		clientProcess := process.NewProcess(ctx, client)
+		clientProcess := process.New(ctx, client)
 		if err := clientProcess.Start(ctx); err != nil {
 			t.Fatalf("start client: %v", err)
 		}
