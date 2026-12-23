@@ -128,9 +128,7 @@ func (d *DebounceExecutor) Execute(ctx context.Context, f Op) error {
 		steal = true
 	case <-ctx.Done():
 	}
-	if !d.timer.Stop() {
-		<-d.timer.C()
-	}
+	d.timer.Stop()
 	if steal {
 		d.next <- struct{}{}
 		return ErrDebounced

@@ -65,7 +65,7 @@ func (r *RetryExecutor) Execute(ctx context.Context, f Op) error {
 			break
 		}
 
-		if !withinDeadline(ctx, d) {
+		if !withinDeadline(ctx, r.clock, d) {
 			break
 		}
 

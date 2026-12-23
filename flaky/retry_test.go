@@ -4,107 +4,105 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
-	"go.uber.org/mock/gomock"
-
-	"go.pact.im/x/clock"
-	"go.pact.im/x/clock/mockclock"
+	"go.pact.im/x/clock/fakeclock"
 )
 
 func TestRetry(t *testing.T) {
 	t.Run("Backoff", func(t *testing.T) {
-		opError := errors.New("op")
-		backoff := []time.Duration{
-			time.Nanosecond,
-			time.Second,
-			time.Minute,
-			time.Hour,
-		}
+		synctest.Test(t, func(t *testing.T) {
+			opError := errors.New("op")
+			backoff := []time.Duration{
+				time.Nanosecond,
+				time.Second,
+				time.Minute,
+				time.Hour,
+			}
 
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
 
-		executor := Retry(Constant(backoff...)).WithClock(func() *clock.Clock {
-			ctrl := gomock.NewController(t)
-			m := mockclock.NewMockClock(ctrl)
-			m.EXPECT().Timer(backoff[0]).Return(func() clock.Timer {
-				timer := mockclock.NewMockTimer(ctrl)
-				defer timer.EXPECT().Stop().Return(false)
+			fc := fakeclock.Unix()
+			executor := Retry(Constant(backoff...)).WithClock(fc.Clock())
 
-				var waitC chan time.Time
-				travelC := make(chan time.Time)
-				close(travelC)
+			var n int
+			done := make(chan error, 1)
+			go func() {
+				done <- executor.Execute(ctx, func(_ context.Context) error {
+					n++
+					return opError
+				})
+			}()
 
-				timer.EXPECT().C().Return(waitC).After(
-					timer.EXPECT().C().Return(travelC).Times(len(backoff) - 1),
-				)
+			for _, d := range backoff[:len(backoff)-1] {
+				synctest.Wait()
+				fc.Advance(d)
+			}
+			synctest.Wait()
+			cancel()
 
-				for _, d := range backoff[1 : len(backoff)-1] {
-					timer.EXPECT().Reset(d).Return()
-				}
-
-				last := backoff[len(backoff)-1]
-				timer.EXPECT().Reset(last).Do(func(time.Duration) {
-					cancel()
-				}).Return()
-
-				return timer
-			}())
-			return clock.NewClock(m)
-		}())
-
-		var n int
-		err := executor.Execute(ctx, func(_ context.Context) error {
-			n++
-			return opError
+			if err := <-done; err != opError {
+				t.Fatalf("expected opError, got %v", err)
+			}
+			if n != len(backoff) {
+				t.Fatalf("expected n==%d, got %d", len(backoff), n)
+			}
 		})
-		if err != opError {
-			t.Fatalf("expected opError, got %v", err)
-		}
-		if n != len(backoff) {
-			t.Fatalf("expected n==%d, got %d", len(backoff), n)
-		}
 	})
 
 	t.Run("Limit", func(t *testing.T) {
-		opError := errors.New("op")
-		backoff := time.Second
+		synctest.Test(t, func(t *testing.T) {
+			opError := errors.New("op")
+			const backoff = time.Second
 
-		ctx := t.Context()
+			fc := fakeclock.Unix()
+			executor := Retry(Limit(1, Constant(backoff))).WithClock(fc.Clock())
 
-		executor := Retry(Limit(1, Constant(backoff))).WithClock(func() *clock.Clock {
-			ctrl := gomock.NewController(t)
-			m := mockclock.NewMockClock(ctrl)
-			m.EXPECT().Timer(backoff).Return(func() clock.Timer {
-				timer := mockclock.NewMockTimer(ctrl)
-				defer timer.EXPECT().Stop().Return(false)
+			var n int
+			done := make(chan error, 1)
+			go func() {
+				done <- executor.Execute(t.Context(), func(_ context.Context) error {
+					n++
+					return opError
+				})
+			}()
 
-				var waitC chan time.Time
+			synctest.Wait()
+			fc.Advance(backoff)
 
-				travelC := make(chan time.Time)
-				close(travelC)
-
-				timer.EXPECT().C().Return(waitC).AnyTimes().After(
-					timer.EXPECT().C().Return(travelC),
-				)
-				timer.EXPECT().Reset(backoff).Return().AnyTimes()
-
-				return timer
-			}())
-			return clock.NewClock(m)
-		}())
-
-		var n int
-		err := executor.Execute(ctx, func(_ context.Context) error {
-			n++
-			return opError
+			if err := <-done; err != opError {
+				t.Fatalf("expected opError, got %v", err)
+			}
+			if n != 2 {
+				t.Fatalf("expected n==2, got %d", n)
+			}
 		})
-		if err != opError {
-			t.Fatalf("expected opError, got %v", err)
-		}
-		if n != 2 {
-			t.Fatalf("expected n==2, got %d", n)
-		}
+	})
+
+	t.Run("WithinDeadlineUsesClock", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			opError := errors.New("op")
+			fc := fakeclock.Unix()
+			c := fc.Clock()
+
+			ctx, cancel := c.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+
+			// Backoff (10s) exceeds remaining fakeclock deadline (5s), so Retry
+			// must bail immediately without waiting for the timer.
+			var n int
+			err := Retry(Constant(10*time.Second)).WithClock(c).Execute(ctx, func(_ context.Context) error {
+				n++
+				return opError
+			})
+			if err != opError {
+				t.Fatalf("expected opError, got %v", err)
+			}
+			if n != 1 {
+				t.Fatalf("expected n==1, got %d", n)
+			}
+		})
 	})
 }

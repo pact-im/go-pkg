@@ -150,16 +150,12 @@ func (s *ScheduleExecutor) Execute(ctx context.Context, f Op) error {
 	}
 
 	d := next.Sub(now)
-	if !withinDeadline(ctx, d) {
+	if !withinDeadline(ctx, s.clock, d) {
 		return ErrScheduleDeadline
 	}
 
-	timer := s.clock.Timer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C():
+	if err := s.clock.SleepContext(ctx, d); err != nil {
+		return err
 	}
 
 	return s.exec.Execute(ctx, f)
