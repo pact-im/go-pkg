@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/charmbracelet/colorprofile v0.4.3
-	go.pact.im/x/atomicfile v0.0.31
+	go.pact.im/x/atomicfile v0.0.32
 	golang.org/x/exp v0.0.0-20261106112924-d498a4c2cc9a
 	golang.org/x/mod v0.43.0
 	golang.org/x/tools v0.52.0
