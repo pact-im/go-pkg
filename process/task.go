@@ -1,6 +1,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"sync"
 )
@@ -20,20 +21,19 @@ import (
 //	var srv *http.Server
 //
 //	process.Leaf(
-//	  func(_ context.Context) error {
-//	    err := srv.Serve(lis)
-//	    if errors.Is(err, http.ErrServerClosed) {
-//	      return nil
-//	    }
-//	    return err
-//	  },
-//	  func(ctx context.Context) error {
-//	    err := srv.Shutdown(ctx)
-//	    if err != nil {
-//	      return srv.Close()
-//	    }
-//	    return nil
-//	  },
+//		func(_ context.Context) error {
+//			err := srv.Serve(lis)
+//			if errors.Is(err, http.ErrServerClosed) {
+//				return nil
+//			}
+//			return err
+//		},
+//		func(ctx context.Context) error {
+//			if err := srv.Shutdown(ctx); err != nil {
+//				return srv.Close()
+//			}
+//			return nil
+//		},
 //	)
 //
 // Example (gRPC):
@@ -42,23 +42,23 @@ import (
 //	var srv *grpc.Server
 //
 //	process.Leaf(
-//	  func(_ context.Context) error {
-//	    return srv.Serve(lis)
-//	  },
-//	  func(ctx context.Context) error {
-//	    done := make(chan struct{})
-//	    go func() {
-//	      srv.GracefulStop()
-//	      close(done)
-//	    }()
-//	    select {
-//	    case <-ctx.Done():
-//	      srv.Stop()
-//	      <-done
-//	    case <-done:
-//	    }
-//	    return nil
-//	  },
+//		func(_ context.Context) error {
+//			return srv.Serve(lis)
+//		},
+//		func(ctx context.Context) error {
+//			done := make(chan struct{})
+//			go func() {
+//				srv.GracefulStop()
+//				close(done)
+//			}()
+//			select {
+//			case <-ctx.Done():
+//				srv.Stop()
+//				<-done
+//			case <-done:
+//			}
+//			return nil
+//		},
 //	)
 //
 // Alternatively, use [go.pact.im/x/httpprocess] package for HTTP and
@@ -94,18 +94,12 @@ func (r *leafRunner) Run(ctx context.Context, callback Callback) error {
 	cancel()
 	wg.Wait()
 
-	switch {
-	case callbackError != nil:
-		return callbackError
-	case stopError != nil:
-		return stopError
-	}
-	return runError
+	return cmp.Or(callbackError, stopError, runError)
 }
 
 // StartStop returns a [Runner] instance for the pair of start/stop functions.
-// The stop function should perform a graceful shutdown until a context expires,
-// then proceed with a forced shutdown.
+// It accepts an optional gracefulStop function that should perform a graceful
+// shutdown until the context expires, then proceed with a forced shutdown.
 //
 // The resulting [Runner] returns either start error or the first non-nil error
 // from callback and stop functions. If both callback and stop return a non-nil
@@ -124,8 +118,9 @@ func (r *startStopRunner) Run(ctx context.Context, callback Callback) error {
 		return err
 	}
 	callbackError := callback(ctx)
-	if err := r.gracefulStop(ctx); err != nil && callbackError == nil {
-		return err
+	var stopError error
+	if r.gracefulStop != nil {
+		stopError = r.gracefulStop(ctx)
 	}
-	return callbackError
+	return cmp.Or(callbackError, stopError)
 }

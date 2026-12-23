@@ -2,6 +2,7 @@ package process
 
 import (
 	"context"
+	"slices"
 )
 
 // Chain returns a [Runner] instance that starts and runs processes by nesting
@@ -13,15 +14,13 @@ func Chain(deps ...Runner) Runner {
 	case 1:
 		return deps[0]
 	}
-	return &chainRunner{deps}
+	return chainRunner(slices.Clone(deps))
 }
 
-type chainRunner struct {
-	deps []Runner
-}
+type chainRunner []Runner
 
-func (r *chainRunner) Run(ctx context.Context, callback Callback) error {
-	s := chainState{deps: r.deps}
+func (deps chainRunner) Run(ctx context.Context, callback Callback) error {
+	s := chainState{deps: deps}
 	return s.Run(ctx, callback)
 }
 
