@@ -1,162 +1,56 @@
 package clock
 
-import (
-	"sync"
-	"time"
-)
+import "time"
 
-// TickerScheduler is the interface implemented by a clock that provides an
-// optimized implementation of Ticker.
+// TickerScheduler is an optional interface implemented by a [Scheduler] that
+// provides a native implementation of [Clock.Ticker].
 type TickerScheduler interface {
 	Scheduler
 
-	// Ticker returns a new Ticker containing a channel that will send the time
-	// on the channel after each tick. The period of the ticks is specified by the
-	// duration argument. The ticker will adjust the time interval or drop ticks to
-	// make up for slow receivers. The duration d must be greater than zero; if
-	// not, Ticker will panic. Stop the ticker to release associated resources.
+	// Ticker returns a new [Ticker] containing a channel that delivers the
+	// current time at intervals of duration d. The ticker adjusts intervals or
+	// drops ticks to make up for slow receivers. The duration d must be greater
+	// than zero; otherwise, Ticker panics.
 	Ticker(d time.Duration) Ticker
 }
 
 // A Ticker holds a channel that delivers “ticks” of a clock at intervals.
+//
+// Stop and Reset discard any unread tick buffered in C, so callers never
+// observe a stale tick after Stop or Reset returns.
 type Ticker interface {
-	// C returns the channel on which the ticks are delivered.
+	// C returns the channel on which ticks are delivered. Callers must not
+	// depend on cap(C()) or len(C()).
 	C() <-chan time.Time
-	// Stop turns off a ticker. After Stop, no more ticks will be sent. Stop does
-	// not close the channel, to prevent a concurrent goroutine reading from the
-	// channel from seeing an erroneous “tick”.
+
+	// Stop turns off the ticker and discards any unread tick in C. After Stop
+	// returns, no more ticks will be delivered. Stop does not close C, to
+	// prevent a concurrent goroutine reading from C from observing a spurious
+	// zero value.
 	Stop()
-	// Reset stops a ticker and resets its period to the specified duration. The
-	// next tick will arrive after the new period elapses. The duration d must be
-	// greater than zero; if not, Reset will panic.
+
+	// Reset stops the ticker, discards any unread tick in C, and resets its
+	// period to d. The next tick arrives after the new period elapses. The
+	// duration d must be greater than zero; otherwise, Reset panics.
 	Reset(d time.Duration)
 }
 
-// Ticker returns a new Ticker containing a channel that will send the current
-// time on the channel after each tick. The period of the ticks is specified by
-// the duration argument. The ticker will adjust the time interval or drop ticks
-// to make up for slow receivers. The duration d must be greater than zero; if
-// not, Ticker will panic. Stop the ticker to release associated resources.
+// Ticker returns a new [Ticker] that sends the current time on its channel
+// after each period d. The ticker adjusts intervals or drops ticks to make up
+// for slow receivers. The duration d must be greater than zero; otherwise,
+// Ticker panics.
 //
-// Unless the underlying Scheduler implements TickerScheduler, Ticker calls
-// Timer and resets the returned timer on each tick.
+// If the underlying [Scheduler] does not implement [TickerScheduler], Ticker
+// builds a portable ticker over [Scheduler.Schedule]. Always call Stop when a
+// ticker is no longer needed so custom schedulers release resources.
 func (c *Clock) Ticker(d time.Duration) Ticker {
 	if d <= 0 {
 		panic("non-positive interval for Ticker")
 	}
 
 	s := c.sched()
-
-	if s, ok := s.(TickerScheduler); ok {
-		return s.Ticker(d)
+	if ts, ok := s.(TickerScheduler); ok {
+		return ts.Ticker(d)
 	}
-	return newEventTicker(c, d)
-}
-
-// eventTicker implements Ticker interface using a Timer. It intercepts timer’s
-// channel and then resets it to continue ticking.
-type eventTicker struct {
-	t Timer
-	c chan time.Time
-
-	mu sync.Mutex
-	wg sync.WaitGroup
-
-	resetc  chan time.Duration
-	stopc   chan struct{}
-	stopped bool
-
-	resetTimer bool
-}
-
-func newEventTicker(c *Clock, d time.Duration) *eventTicker {
-	t := &eventTicker{
-		t:      c.Timer(d),
-		c:      make(chan time.Time, 1),
-		resetc: make(chan time.Duration),
-		stopc:  make(chan struct{}),
-	}
-	t.start(d)
-	return t
-}
-
-// C implements the Ticker interface.
-func (t *eventTicker) C() <-chan time.Time {
-	return t.c
-}
-
-// Stop implements the Ticker interface.
-func (t *eventTicker) Stop() {
-	t.stop()
-}
-
-// Reset implements the Ticker interface.
-func (t *eventTicker) Reset(d time.Duration) {
-	if d <= 0 {
-		panic("non-positive interval for Ticker.Reset")
-	}
-	t.reset(d)
-}
-
-func (t *eventTicker) start(d time.Duration) {
-	t.wg.Go(func() {
-		t.run(d)
-	})
-}
-
-func (t *eventTicker) run(d time.Duration) {
-	timer := t.t
-	timerC := timer.C()
-	if t.resetTimer {
-		timer.Reset(d)
-	}
-	t.resetTimer = true
-
-	for {
-		select {
-		case <-t.stopc:
-			t.stopTimer()
-			return
-		case d = <-t.resetc:
-			t.stopTimer()
-			timer.Reset(d)
-		case now := <-timerC:
-			timer.Reset(d)
-			select {
-			case t.c <- now:
-			default:
-			}
-		}
-	}
-}
-
-func (t *eventTicker) reset(d time.Duration) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	if t.stopped {
-		t.stopped = false
-		t.start(d)
-		return
-	}
-	t.resetc <- d
-}
-
-func (t *eventTicker) stop() {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	if t.stopped {
-		return
-	}
-	t.stopped = true
-	t.stopc <- struct{}{}
-	t.wg.Wait()
-}
-
-func (t *eventTicker) stopTimer() {
-	if t.t.Stop() {
-		return
-	}
-	<-t.t.C()
+	return newEventTicker(s, d)
 }
