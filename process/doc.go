@@ -1,8 +1,9 @@
 // Package process provides primitives for running and supervising stateful
 // background processes.
 //
-// A [Runner] defines a composable process lifecycle, and a [*Process] drives a
-// single runner behind explicit Start and Stop calls.
+// A [Runner] defines a composable process lifecycle, a [*Process] drives a
+// single runner behind explicit Start and Stop calls, and a [Table] supervises
+// a dynamic keyed set of runners.
 //
 // # Shutdown model
 //
@@ -17,7 +18,10 @@
 //   - Unexpected exit cancels the callback’s context so dependent components
 //     unwind before the process returns.
 //
-// # Composition
+// # Composition and supervision
 //
-// Topologies compose runners hierarchically—nested, parallel, or sequential.
+// Static topologies compose runners hierarchically—nested, parallel, or
+// sequential. Dynamic topologies use [Table], where mutations serialize per
+// key while read-side callers hold draining leases without blocking on the
+// per-key lock.
 package process
