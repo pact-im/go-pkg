@@ -8,7 +8,4 @@ require (
 	go.pact.im/x/process v0.0.32
 )
 
-require (
-	go.pact.im/x/clock v0.0.32 // indirect
-	go.pact.im/x/task v0.0.32 // indirect
-)
+require go.pact.im/x/clock v0.0.32 // indirect

@@ -9,7 +9,6 @@ require (
 )
 
 require (
-	go.pact.im/x/task v0.0.32 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
