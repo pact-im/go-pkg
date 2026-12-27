@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-// Minimal Quint ITF JSON decoders using encoding/json/v2 shared across the
-// model replay tests.
+// Minimal Quint ITF JSON decoders using encoding/json/v2 shared across model
+// replay tests. Keep in sync with clock/itf_test.go and process/itf_test.go.
 
 type itfInt int64
 
@@ -31,14 +31,43 @@ func (n *itfInt) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return nil
 }
 
+func (n itfInt) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, struct {
+		BigInt string `json:"#bigint"`
+	}{BigInt: strconv.FormatInt(int64(n), 10)})
+}
+
 type itfTag struct {
 	Tag   string         `json:"tag"`
 	Value jsontext.Value `json:"value"`
 }
 
+func itfUnitTag(tag string) itfTag {
+	return itfTag{Tag: tag, Value: jsontext.Value(`{"#tup":[]}`)}
+}
+
+func itfValueTag(tag string, v any) itfTag {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return itfTag{Tag: tag, Value: b}
+}
+
 type itfOption[T any] struct {
 	Value T
 	Valid bool
+}
+
+func itfSome[T any](v T) itfOption[T] {
+	return itfOption[T]{Value: v, Valid: true}
+}
+
+func (o itfOption[T]) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if !o.Valid {
+		return json.MarshalEncode(enc, itfUnitTag("None"))
+	}
+	return json.MarshalEncode(enc, itfValueTag("Some", o.Value))
 }
 
 func (o *itfOption[T]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
@@ -93,6 +122,24 @@ func (m *itfMap[K, V]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	*m = out
 	return nil
+}
+
+func (m itfMap[K, V]) MarshalJSONTo(enc *jsontext.Encoder) error {
+	entries := make([][2]jsontext.Value, 0, len(m))
+	for k, v := range m {
+		kb, err := json.Marshal(k)
+		if err != nil {
+			return err
+		}
+		vb, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		entries = append(entries, [2]jsontext.Value{kb, vb})
+	}
+	return json.MarshalEncode(enc, struct {
+		Entries [][2]jsontext.Value `json:"#map"`
+	}{Entries: entries})
 }
 
 type itfTrace[S any] struct {
@@ -161,3 +208,23 @@ func assertITFActionCoverage[S any](t *testing.T, traces []itfTrace[S], actionOf
 	}
 }
 
+func writeITFTrace[S any](t *testing.T, dir, name string, states []S) {
+	t.Helper()
+	doc := struct {
+		Meta struct {
+			Format string `json:"format"`
+		} `json:"#meta"`
+		States []S `json:"states"`
+	}{
+		States: states,
+	}
+	doc.Meta.Format = "ITF"
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatalf("marshal ITF trace %s: %v", name, err)
+	}
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatalf("write ITF trace %s: %v", path, err)
+	}
+}

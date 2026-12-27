@@ -30,9 +30,9 @@ func (s itfSlot) runGen(t *testing.T) (int, bool) {
 }
 
 type itfRun struct {
-	Key    itfInt `json:"key"`
-	Alive  bool   `json:"alive"`
-	Leases itfInt `json:"leases"`
+	Key     itfInt     `json:"key"`
+	Alive   bool       `json:"alive"`
+	Rundown itfRundown `json:"rundown"`
 }
 
 type itfTableState struct {
@@ -524,6 +524,12 @@ func TestQuintTableReplay(t *testing.T) {
 						}
 						if got := tbl.Len(); got != wantLen {
 							t.Fatalf("step %d (%s): Len() = %d, want %d", i, st.Action, got, wantLen)
+						}
+					}
+
+					for g, r := range st.State.Runs {
+						if got := len(leases[int(g)]); got != int(r.Rundown.Refs) {
+							t.Fatalf("step %d (%s): run %d refs = %d, want %d", i, st.Action, g, got, r.Rundown.Refs)
 						}
 					}
 
