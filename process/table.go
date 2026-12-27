@@ -9,14 +9,6 @@ import (
 	"sync/atomic"
 )
 
-type tablePhase uint8
-
-const (
-	tableIdle tablePhase = iota
-	tableOpen
-	tableClosing
-)
-
 // Table manages a dynamic keyed collection of [Runner] instances and implements
 // [Runner]. Its zero value is ready to use.
 //
@@ -34,15 +26,15 @@ type Table[K comparable, T Runner] struct {
 	// [Table.Run] is active.
 	OnExit func(ctx context.Context, key K, e *Entry[T], inst T, err error)
 
-	core       tableCore
-	phase      tablePhase
-	runCtx     context.Context
-	closing    chan struct{}
-	activeOps  int
-	opsDrained chan struct{}
-	slots      map[K]*tableSlot[T]
+	core tableCore
 
-	waiters  sync.WaitGroup
+	// Protected by core.mu. ops encodes the table phase: nil while idle, open
+	// while Table.Run is active, and closed once shutdown begins.
+	runCtx  context.Context
+	closing chan struct{}
+	ops     *Rundown
+	slots   map[K]*tableSlot[T]
+
 	watchers sync.WaitGroup
 }
 
@@ -60,14 +52,15 @@ type Table[K comparable, T Runner] struct {
 // [ErrInvalidState].
 func (t *Table[K, T]) Run(ctx context.Context, callback Callback) error {
 	t.core.mu.Lock()
-	if t.phase != tableIdle {
+	if t.ops != nil {
 		t.core.mu.Unlock()
 		return ErrInvalidState
 	}
-	t.phase = tableOpen
+	ops := &Rundown{}
+	closing := make(chan struct{})
 	t.runCtx = ctx
-	t.closing = make(chan struct{})
-	t.opsDrained = make(chan struct{})
+	t.closing = closing
+	t.ops = ops
 	if t.slots == nil {
 		t.slots = make(map[K]*tableSlot[T])
 	}
@@ -76,16 +69,13 @@ func (t *Table[K, T]) Run(ctx context.Context, callback Callback) error {
 	cbErr := callback(ctx)
 
 	t.core.mu.Lock()
-	t.phase = tableClosing
-	close(t.closing)
-	opsDone := t.opsDrained
-	if t.activeOps == 0 {
-		close(opsDone)
-	}
+	ops.Close()
+	close(closing)
 	t.core.mu.Unlock()
 
-	// Wait for in-flight Edit/EditResult/OnExit operations to finish.
-	<-opsDone
+	// Wait for in-flight Edit/EditResult/OnExit operations and woken lock
+	// waiters to finish.
+	<-ops.Done()
 
 	// Snapshot all remaining running processes and clear all entries.
 	t.core.mu.Lock()
@@ -115,15 +105,13 @@ func (t *Table[K, T]) Run(ctx context.Context, callback Callback) error {
 	}
 	stopWG.Wait()
 
-	// Ensure all aborted waiters and exit watchers have released slot refs.
-	t.waiters.Wait()
+	// Ensure all exit watchers have released slot refs.
 	t.watchers.Wait()
 
 	t.core.mu.Lock()
 	t.runCtx = nil
 	t.closing = nil
-	t.opsDrained = nil
-	t.phase = tableIdle
+	t.ops = nil
 	t.core.mu.Unlock()
 
 	return cmp.Or(cbErr, errors.Join(stopErrs...))
@@ -141,51 +129,32 @@ func (t *Table[K, T]) Run(ctx context.Context, callback Callback) error {
 // methods afterward panics.
 func (t *Table[K, T]) Edit(ctx context.Context, key K, fn func(context.Context, *Entry[T]) error) error {
 	t.core.mu.Lock()
-	if t.phase != tableOpen {
+	if t.ops == nil || !t.ops.Acquire() {
 		t.core.mu.Unlock()
 		return ErrClosed
 	}
-	sl := t.slots[key]
-	if sl == nil {
-		sl = &tableSlot[T]{lock: make(chan struct{}, 1)}
-		sl.spawnWatcher = func(run *activeRun[T]) { t.spawnWatcherLocked(key, sl, run) }
-		t.slots[key] = sl
-	}
+	ops, closing, runCtx := t.ops, t.closing, t.runCtx
+	sl := t.slotLocked(key)
 	sl.refs++
-	closing := t.closing
-	t.waiters.Add(1)
-	t.core.mu.Unlock()
-
-	defer t.waiters.Done()
-
 	// Wait for the per-key lock, waking immediately on shutdown or ctx cancel.
-	select {
-	case sl.lock <- struct{}{}:
-	case <-closing:
-		t.releaseSlotRef(key, sl)
-		return ErrClosed
-	case <-ctx.Done():
-		t.releaseSlotRef(key, sl)
-		return ctx.Err()
+	for sl.locked {
+		if err := t.waitUnlockedLocked(ctx, sl, closing); err != nil || ops.Closed() {
+			t.releaseSlotRefLocked(key, sl)
+			t.core.mu.Unlock()
+			ops.Release()
+			return cmp.Or(err, ErrClosed)
+		}
 	}
-
-	t.core.mu.Lock()
-	if t.phase != tableOpen {
-		<-sl.lock
-		t.releaseSlotRefLocked(key, sl)
-		t.core.mu.Unlock()
-		return ErrClosed
-	}
-	t.activeOps++
-	runCtx := t.runCtx
+	sl.locked = true
 	t.core.mu.Unlock()
 
-	e := t.openEntry(runCtx, sl, closing)
 	defer func() {
-		e.valid.Store(false)
-		t.finishActiveOp(key, sl)
+		t.unlockSlot(key, sl)
+		ops.Release()
 	}()
 
+	e := t.openEntry(runCtx, sl, closing)
+	defer e.valid.Store(false)
 	return fn(ctx, e)
 }
 
@@ -329,7 +298,7 @@ func (t *Table[K, T]) All() iter.Seq2[K, EntryState] {
 }
 
 func (t *Table[K, T]) lookupRunningLocked(key K) (*activeRun[T], error) {
-	if t.phase != tableOpen {
+	if t.ops == nil || t.ops.Closed() {
 		return nil, ErrClosed
 	}
 	sl := t.slots[key]

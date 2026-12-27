@@ -16,17 +16,28 @@ type activeRun[T Runner] struct {
 
 // tableSlot holds per-key synchronization and state.
 //
-// Lock order: slot.lock -> tableCore.mu -> Process.mu. tableCore.mu is a leaf
-// lock and is never held across channel waits, process Start/Stop, or user
-// callbacks.
+// Lock order: sl.locked (logical per-key lock) -> tableCore.mu -> Process.mu.
+// tableCore.mu is a leaf lock and is never held across channel waits, process
+// Start/Stop, or user callbacks. Callers release sl.locked before ops.Release.
 type tableSlot[T Runner] struct {
-	lock         chan struct{} // cap 1; ctx-cancelable per-key mutex
 	spawnWatcher func(run *activeRun[T])
 
 	// Protected by tableCore.mu:
-	state EntryState
-	run   *activeRun[T]
-	refs  int
+	locked   bool
+	unlocked chan struct{}
+	state    EntryState
+	run      *activeRun[T]
+	refs     int
+}
+
+func (t *Table[K, T]) slotLocked(key K) *tableSlot[T] {
+	sl := t.slots[key]
+	if sl == nil {
+		sl = &tableSlot[T]{}
+		sl.spawnWatcher = func(run *activeRun[T]) { t.spawnWatcherLocked(key, sl, run) }
+		t.slots[key] = sl
+	}
+	return sl
 }
 
 func (t *Table[K, T]) openEntry(runCtx context.Context, sl *tableSlot[T], closing <-chan struct{}) *Entry[T] {
@@ -40,12 +51,6 @@ func (t *Table[K, T]) openEntry(runCtx context.Context, sl *tableSlot[T], closin
 	return e
 }
 
-func (t *Table[K, T]) releaseSlotRef(key K, sl *tableSlot[T]) {
-	t.core.mu.Lock()
-	t.releaseSlotRefLocked(key, sl)
-	t.core.mu.Unlock()
-}
-
 func (t *Table[K, T]) releaseSlotRefLocked(key K, sl *tableSlot[T]) {
 	sl.refs--
 	if sl.refs == 0 && sl.state == EntryAbsent {
@@ -53,68 +58,93 @@ func (t *Table[K, T]) releaseSlotRefLocked(key K, sl *tableSlot[T]) {
 	}
 }
 
-func (t *Table[K, T]) finishActiveOp(key K, sl *tableSlot[T]) {
-	t.core.mu.Lock()
-	<-sl.lock
-	t.releaseSlotRefLocked(key, sl)
-	t.activeOps--
-	if t.phase == tableClosing && t.activeOps == 0 {
-		close(t.opsDrained)
+// waitUnlockedLocked releases t.core.mu, waits until sl is unlocked, closing
+// closes, or ctx is canceled, and re-acquires t.core.mu.
+func (t *Table[K, T]) waitUnlockedLocked(ctx context.Context, sl *tableSlot[T], closing <-chan struct{}) error {
+	if sl.unlocked == nil {
+		sl.unlocked = make(chan struct{})
 	}
+	ch := sl.unlocked
+	t.core.mu.Unlock()
+
+	var err error
+	select {
+	case <-ch:
+	case <-closing:
+		err = ErrClosed
+	case <-ctx.Done():
+		err = ctx.Err()
+	}
+
+	t.core.mu.Lock()
+	return err
+}
+
+func (t *Table[K, T]) unlockSlot(key K, sl *tableSlot[T]) {
+	t.core.mu.Lock()
+	sl.locked = false
+	if sl.unlocked != nil {
+		close(sl.unlocked)
+		sl.unlocked = nil
+	}
+	t.releaseSlotRefLocked(key, sl)
 	t.core.mu.Unlock()
 }
 
 // spawnWatcherLocked registers and spawns the exit watcher for run. Caller must
-// hold t.core.mu and an activeOp so Table.Run cannot reach watchers.Wait
-// concurrently.
+// hold t.core.mu and an active ops reference so Table.Run cannot reach
+// watchers.Wait concurrently.
 func (t *Table[K, T]) spawnWatcherLocked(key K, sl *tableSlot[T], run *activeRun[T]) {
-	t.watchers.Add(1)
-	go t.watchExit(key, sl, run)
+	ops, closing := t.ops, t.closing
+	t.watchers.Go(func() {
+		t.watchExit(key, sl, run, ops, closing)
+	})
 }
 
-func (t *Table[K, T]) watchExit(key K, sl *tableSlot[T], run *activeRun[T]) {
-	defer t.watchers.Done()
-
+func (t *Table[K, T]) watchExit(
+	key K,
+	sl *tableSlot[T],
+	run *activeRun[T],
+	ops *Rundown,
+	closing <-chan struct{},
+) {
 	<-run.proc.Done()
 
 	t.core.mu.Lock()
-	if t.phase != tableOpen || sl.run != run || sl.state != EntryRunning {
+	if ops.Closed() || sl.run != run || sl.state != EntryRunning {
 		t.core.mu.Unlock()
 		return
 	}
 	sl.refs++
-	closing := t.closing
-	t.core.mu.Unlock()
-
-	select {
-	case sl.lock <- struct{}{}:
-	case <-closing:
-		t.releaseSlotRef(key, sl)
-		return
+	for sl.locked {
+		if err := t.waitUnlockedLocked(context.Background(), sl, closing); err != nil ||
+			ops.Closed() || sl.run != run || sl.state != EntryRunning {
+			t.releaseSlotRefLocked(key, sl)
+			t.core.mu.Unlock()
+			return
+		}
 	}
 
-	t.core.mu.Lock()
-	if t.phase != tableOpen || sl.run != run || sl.state != EntryRunning {
-		<-sl.lock
-		t.releaseSlotRefLocked(key, sl)
-		t.core.mu.Unlock()
-		return
-	}
 	run.rundown.Close()
 	sl.run = nil
 	t.core.setStateLocked(sl, EntryStopped)
 	onExit := t.OnExit
 	if onExit == nil {
-		<-sl.lock
 		t.releaseSlotRefLocked(key, sl)
 		t.core.mu.Unlock()
 		return
 	}
-	t.activeOps++
+	// ops.Closed() was checked under t.core.mu and Table.Run closes ops under
+	// t.core.mu, so Acquire always succeeds here.
+	_ = ops.Acquire()
+	sl.locked = true
 	runCtx := t.runCtx
 	t.core.mu.Unlock()
 
-	defer t.finishActiveOp(key, sl)
+	defer func() {
+		t.unlockSlot(key, sl)
+		ops.Release()
+	}()
 
 	e := t.openEntry(runCtx, sl, closing)
 	defer e.valid.Store(false)

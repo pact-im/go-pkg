@@ -221,6 +221,7 @@ func TestQuintTableReplay(t *testing.T) {
 						}
 					}
 					onExitMu.Unlock()
+					synctest.Wait()
 					for _, th := range threads {
 						if !th.spawned {
 							continue
