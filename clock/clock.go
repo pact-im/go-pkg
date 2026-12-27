@@ -7,13 +7,14 @@ var _ interface {
 	NowScheduler
 	TimerScheduler
 	TickerScheduler
+	DeadlineScheduler
 } = (*Clock)(nil)
 
 // A Scheduler schedules callback events to run after a duration elapses.
 //
 // Scheduler is the minimal interface required by a [Clock]. Implementations may
-// also satisfy [NowScheduler], [TimerScheduler], or [TickerScheduler] to
-// provide native operations.
+// also satisfy [NowScheduler], [TimerScheduler], [TickerScheduler], or
+// [DeadlineScheduler] to provide native operations.
 //
 // Scheduler is a low-level provider interface; application and library code
 // should accept *Clock (or func() time.Time when only reading the current time).

@@ -19,7 +19,7 @@
 // A custom [Scheduler] only needs to implement [Scheduler.Schedule]; [*Clock]
 // derives all higher-level operations over it with no persistent background
 // goroutines. Optional interfaces ([NowScheduler], [TimerScheduler],
-// [TickerScheduler]) provide native fast paths.
+// [TickerScheduler], [DeadlineScheduler]) provide native fast paths.
 //
 // Custom [Scheduler] implementations must follow three rules:
 //

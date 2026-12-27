@@ -7,20 +7,25 @@ import (
 	"time"
 )
 
-var closedChan = make(chan struct{})
+// DeadlineScheduler is an optional interface implemented by a [Scheduler] that
+// provides a native implementation of [Clock.WithDeadlineCause].
+type DeadlineScheduler interface {
+	Scheduler
 
-func init() {
-	close(closedChan)
+	// WithDeadlineCause returns a derived context that is canceled when the
+	// clock reaches deadline d, when the returned cancel function is called, or
+	// when parent is canceled, whichever happens first.
+	WithDeadlineCause(parent context.Context, d time.Time, cause error) (context.Context, context.CancelFunc)
 }
 
 // WithDeadline returns a derived context that is canceled when c reaches
 // deadline d, when the returned cancel function is called, or when the parent
 // context’s Done channel is closed, whichever happens first.
 //
-// When c uses [System], WithDeadline delegates directly to
-// [context.WithDeadline]. Canceling this context releases resources associated
-// with it, so callers should invoke cancel as soon as operations running in
-// this context complete.
+// If the underlying [Scheduler] implements [DeadlineScheduler] (including
+// [System]), WithDeadline delegates to it. Canceling this context releases
+// resources associated with it, so callers should invoke cancel as soon as
+// operations running in this context complete.
 func (c *Clock) WithDeadline(parent context.Context, d time.Time) (context.Context, context.CancelFunc) {
 	return c.WithDeadlineCause(parent, d, nil)
 }
@@ -29,14 +34,14 @@ func (c *Clock) WithDeadline(parent context.Context, d time.Time) (context.Conte
 // of the returned context when the deadline is exceeded. The returned
 // [context.CancelFunc] does not set the cause.
 //
-// When c uses [System], WithDeadlineCause delegates directly to
-// [context.WithDeadlineCause].
+// If the underlying [Scheduler] implements [DeadlineScheduler] (including
+// [System]), WithDeadlineCause delegates directly to it.
 func (c *Clock) WithDeadlineCause(parent context.Context, d time.Time, cause error) (context.Context, context.CancelFunc) {
 	if parent == nil {
 		panic("cannot create context from nil parent")
 	}
-	if _, ok := c.sched().(runtimeClock); ok {
-		return context.WithDeadlineCause(parent, d, cause)
+	if ds, ok := c.sched().(DeadlineScheduler); ok {
+		return ds.WithDeadlineCause(parent, d, cause)
 	}
 	return c.withDeadlineCause(parent, d, c.Until(d), cause)
 }
@@ -45,8 +50,8 @@ func (c *Clock) WithDeadlineCause(parent context.Context, d time.Time, cause err
 // according to c, when the returned cancel function is called, or when the
 // parent context’s Done channel is closed, whichever happens first.
 //
-// When c uses [System], WithTimeout delegates directly to
-// [context.WithTimeout].
+// If the underlying [Scheduler] implements [DeadlineScheduler] (including
+// [System]), WithTimeout delegates to it.
 func (c *Clock) WithTimeout(parent context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
 	return c.WithTimeoutCause(parent, timeout, nil)
 }
@@ -55,14 +60,14 @@ func (c *Clock) WithTimeout(parent context.Context, timeout time.Duration) (cont
 // the returned context when the timeout expires. The returned
 // [context.CancelFunc] does not set the cause.
 //
-// When c uses [System], WithTimeoutCause delegates directly to
-// [context.WithTimeoutCause].
+// If the underlying [Scheduler] implements [DeadlineScheduler] (including
+// [System]), WithTimeoutCause delegates to it with c.Now().Add(timeout).
 func (c *Clock) WithTimeoutCause(parent context.Context, timeout time.Duration, cause error) (context.Context, context.CancelFunc) {
 	if parent == nil {
 		panic("cannot create context from nil parent")
 	}
-	if _, ok := c.sched().(runtimeClock); ok {
-		return context.WithTimeoutCause(parent, timeout, cause)
+	if ds, ok := c.sched().(DeadlineScheduler); ok {
+		return ds.WithDeadlineCause(parent, c.Now().Add(timeout), cause)
 	}
 	return c.withDeadlineCause(parent, c.Now().Add(timeout), timeout, cause)
 }
@@ -86,6 +91,7 @@ func (c *Clock) withDeadlineCause(
 		inner:       inner,
 		innerCancel: innerCancel,
 		deadline:    deadline,
+		done:        make(chan struct{}),
 	}
 
 	// Match context.WithDeadlineCause: an already-canceled parent takes
@@ -131,9 +137,9 @@ type deadlineCtx struct {
 	inner       context.Context
 	innerCancel context.CancelCauseFunc
 	deadline    time.Time
+	done        chan struct{}
 
-	err  atomic.Pointer[error]
-	done atomic.Pointer[chan struct{}]
+	err atomic.Pointer[error]
 
 	mu         sync.Mutex
 	event      Event
@@ -145,23 +151,13 @@ func (d *deadlineCtx) Deadline() (time.Time, bool) {
 }
 
 func (d *deadlineCtx) Done() <-chan struct{} {
-	if ch := d.done.Load(); ch != nil {
-		return *ch
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if ch := d.done.Load(); ch != nil {
-		return *ch
-	}
-	ch := make(chan struct{})
-	d.done.Store(&ch)
-	return ch
+	return d.done
 }
 
 func (d *deadlineCtx) Err() error {
 	if p := d.err.Load(); p != nil {
 		// Ensure Done is already closed before returning a non-nil error.
-		<-d.Done()
+		<-d.done
 		return *p
 	}
 	return nil
@@ -191,11 +187,7 @@ func (d *deadlineCtx) finish(err, cause error) {
 	// Cancel inner before closing done so both <-d.Done() waiters and AfterFunc
 	// callbacks observe d.Err() and context.Cause(d).
 	d.innerCancel(cause)
-	if ch := d.done.Load(); ch == nil {
-		d.done.Store(&closedChan)
-	} else {
-		close(*ch)
-	}
+	close(d.done)
 	ev := d.event
 	d.event = nil
 	stopParent := d.stopParent

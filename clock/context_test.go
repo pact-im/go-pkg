@@ -147,9 +147,8 @@ func TestWithDeadlineAndTimeout(t *testing.T) {
 						t.Fatalf("earlier-parent Cause = %v, want DeadlineExceeded", context.Cause(laterCtx))
 					}
 
-					// 8. Background parent (Done() == nil) works without parent watcher.
-					//nolint:usetesting // Explicitly testing context.Background() whose Done() is nil.
-					bgCtx, bgCancel := c.WithTimeout(context.Background(), time.Second)
+					// 8. Non-cancelable parent (Done() == nil) works without parent watcher.
+					bgCtx, bgCancel := c.WithTimeout(context.WithoutCancel(t.Context()), time.Second)
 					defer bgCancel()
 					advance(time.Second)
 					<-bgCtx.Done()
@@ -166,14 +165,14 @@ func TestWithDeadlineAndTimeout(t *testing.T) {
 			t.Run(h.name, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
 					c, _ := h.make()
+					var nilContext context.Context
 					func() {
 						defer func() {
 							if recover() == nil {
 								t.Fatal("WithDeadlineCause(nil) did not panic")
 							}
 						}()
-						//nolint:staticcheck // Intentionally passing nil parent to verify panic contract.
-						_, _ = c.WithDeadlineCause(nil, time.Now(), nil)
+						_, _ = c.WithDeadlineCause(nilContext, time.Now(), nil)
 					}()
 					func() {
 						defer func() {
@@ -181,8 +180,7 @@ func TestWithDeadlineAndTimeout(t *testing.T) {
 								t.Fatal("WithTimeoutCause(nil) did not panic")
 							}
 						}()
-						//nolint:staticcheck // Intentionally passing nil parent to verify panic contract.
-						_, _ = c.WithTimeoutCause(nil, time.Second, nil)
+						_, _ = c.WithTimeoutCause(nilContext, time.Second, nil)
 					}()
 				})
 			})
@@ -286,5 +284,58 @@ func TestDeadlineCtxAdversarial(t *testing.T) {
 				t.Fatalf("leaked %d active events", n)
 			}
 		})
+	})
+}
+
+type spyDeadlineScheduler struct {
+	base  *clock.Clock
+	calls int
+}
+
+func (s *spyDeadlineScheduler) Schedule(d time.Duration, f func(time.Time)) clock.Event {
+	return s.base.Schedule(d, f)
+}
+
+func (s *spyDeadlineScheduler) Now() time.Time {
+	return s.base.Now()
+}
+
+func (s *spyDeadlineScheduler) WithDeadlineCause(
+	parent context.Context,
+	d time.Time,
+	cause error,
+) (context.Context, context.CancelFunc) {
+	s.calls++
+	return s.base.WithDeadlineCause(parent, d, cause)
+}
+
+func TestDeadlineSchedulerDelegation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		spy := &spyDeadlineScheduler{base: clock.System()}
+		c := clock.New(spy)
+
+		myCause := errors.New("custom deadline")
+		ctx1, cancel1 := c.WithDeadlineCause(t.Context(), c.Now().Add(time.Second), myCause)
+		defer cancel1()
+		ctx2, cancel2 := c.WithTimeoutCause(t.Context(), time.Second, myCause)
+		defer cancel2()
+
+		if spy.calls != 2 {
+			t.Fatalf("DeadlineScheduler.WithDeadlineCause calls = %d, want 2", spy.calls)
+		}
+
+		synctest.Sleep(time.Second)
+		if !errors.Is(context.Cause(ctx1), myCause) || !errors.Is(context.Cause(ctx2), myCause) {
+			t.Fatalf("causes = (%v, %v), want %v", context.Cause(ctx1), context.Cause(ctx2), myCause)
+		}
+
+		// Wrapping clock.System() in clock.New preserves DeadlineScheduler delegation.
+		wrapped := clock.New(clock.System())
+		ctx3, cancel3 := wrapped.WithTimeout(t.Context(), time.Second)
+		defer cancel3()
+		synctest.Sleep(time.Second)
+		if !errors.Is(ctx3.Err(), context.DeadlineExceeded) {
+			t.Fatalf("wrapped WithTimeout Err = %v, want DeadlineExceeded", ctx3.Err())
+		}
 	})
 }

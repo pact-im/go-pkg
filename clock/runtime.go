@@ -1,12 +1,16 @@
 package clock
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 var _ interface {
 	Scheduler
 	NowScheduler
 	TimerScheduler
 	TickerScheduler
+	DeadlineScheduler
 } = runtimeClock{}
 
 var (
@@ -37,6 +41,14 @@ func (runtimeClock) Timer(d time.Duration) Timer {
 
 func (runtimeClock) Ticker(d time.Duration) Ticker {
 	return runtimeTicker{time.NewTicker(d)}
+}
+
+func (runtimeClock) WithDeadlineCause(
+	parent context.Context,
+	d time.Time,
+	cause error,
+) (context.Context, context.CancelFunc) {
+	return context.WithDeadlineCause(parent, d, cause)
 }
 
 type runtimeTimer struct {
