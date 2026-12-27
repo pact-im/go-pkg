@@ -81,13 +81,7 @@ func (r *HTTPRanger) Range(ctx context.Context, spec Specifier) iter.Seq2[Range,
 			return
 		}
 
-		closeBody := func() { _ = resp.Body.Close() }
-		stop := context.AfterFunc(ctx, closeBody)
-		defer func() {
-			if stop() {
-				closeBody()
-			}
-		}()
+		defer func() { _ = resp.Body.Close() }()
 
 		if err := parseHTTPResponse(
 			resp,

@@ -75,13 +75,7 @@ func (e *HTTPResponseMetadataExtractor) Extract(ctx context.Context) (HTTPMetada
 		return nil, err
 	}
 
-	closeBody := func() { _ = resp.Body.Close() }
-	stop := context.AfterFunc(ctx, closeBody)
-	defer func() {
-		if stop() {
-			closeBody()
-		}
-	}()
+	defer func() { _ = resp.Body.Close() }()
 
 	m, err := extractHTTPResponseMetadata(resp)
 	if err != nil {
