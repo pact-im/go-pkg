@@ -138,9 +138,13 @@ func (p *Process) Start(ctx context.Context) error {
 	p.state.Store(StateStarting)
 	p.mu.Unlock()
 
-	init := make(chan struct{})
+	// started is cap-1 and sent at most once: true when callback enters
+	// StateRunning, or false on exit if startup never succeeded. This ensures
+	// startup success wins deterministically if the runner enters callback
+	// and exits before Start receives from started.
+	started := make(chan bool, 1)
 	go func() {
-		var enteredCB bool
+		var enteredCB, signaled bool
 		err := runner.Run(bgctx, func(cbctx context.Context) error {
 			enteredCB = true
 
@@ -152,7 +156,8 @@ func (p *Process) Start(ctx context.Context) error {
 				return nil
 			}
 			p.state.Store(StateRunning)
-			close(init)
+			signaled = true
+			started <- true
 			p.mu.Unlock()
 
 			select {
@@ -182,20 +187,17 @@ func (p *Process) Start(ctx context.Context) error {
 		p.cancel = nil
 		close(p.done)
 		p.mu.Unlock()
+		if !signaled {
+			started <- false
+		}
 	}()
 
 	select {
-	case <-init:
-		return nil
-	case <-p.done:
-		// Prefer startup success if the runner entered callback and then exited
-		// before select executed.
-		select {
-		case <-init:
+	case ok := <-started:
+		if ok {
 			return nil
-		default:
-			return p.Err()
 		}
+		return p.Err()
 	case <-ctx.Done():
 		p.mu.Lock()
 		p.beginStopLocked()
@@ -240,19 +242,17 @@ func (p *Process) Stop(ctx context.Context) error {
 		return p.Err()
 	}
 
-	select {
-	case <-p.done:
-		return p.Err()
-	default:
+	if err := ctx.Err(); err != nil {
+		cancel()
+		<-p.done
+		return err
 	}
 
 	select {
 	case <-p.done:
 		return p.Err()
 	case <-ctx.Done():
-		if cancel != nil {
-			cancel()
-		}
+		cancel()
 		<-p.done
 		return ctx.Err()
 	}

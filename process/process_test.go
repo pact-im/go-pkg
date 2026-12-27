@@ -371,3 +371,34 @@ func TestProcessParentCancelTransitionsToStopped(t *testing.T) {
 		}
 	})
 }
+
+func TestProcessStopWithCanceledContext(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		errForced := errors.New("forced stop")
+
+		p := New(t.Context(), RunnerFunc(func(ctx context.Context, callback Callback) error {
+			_ = callback(ctx)
+			<-ctx.Done()
+			return errForced
+		}))
+
+		if err := p.Start(t.Context()); err != nil {
+			t.Fatalf("Start() = %v", err)
+		}
+
+		canceledCtx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		// An already-canceled ctx on a running process escalates immediately.
+		if err := p.Stop(canceledCtx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Stop(canceledCtx) = %v, want context.Canceled", err)
+		}
+		if got := p.State(); got != StateStopped {
+			t.Fatalf("State() = %v, want StateStopped", got)
+		}
+		// Once stopped, Stop(canceledCtx) returns the recorded process error.
+		if err := p.Stop(canceledCtx); !errors.Is(err, errForced) {
+			t.Fatalf("Stop(canceledCtx) after stop = %v, want %v", err, errForced)
+		}
+	})
+}
