@@ -12,7 +12,8 @@ import (
 )
 
 // Minimal Quint ITF JSON decoders using encoding/json/v2 shared across model
-// replay tests. Keep in sync with clock/itf_test.go and process/itf_test.go.
+// replay tests. Keep in sync with clock/itf_test.go, process/itf_test.go, and
+// amqpprocess/itf_test.go.
 
 type itfInt int64
 
