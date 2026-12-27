@@ -6,8 +6,8 @@ require (
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/redis/rueidis v1.0.80
 	github.com/valkey-io/valkey-go v1.0.80
-	go.pact.im/x/netchan v0.0.32
-	go.pact.im/x/process v0.0.32
+	go.pact.im/x/netchan v0.0.33
+	go.pact.im/x/process v0.0.33
 )
 
 require (

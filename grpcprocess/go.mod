@@ -3,8 +3,8 @@ module go.pact.im/x/grpcprocess
 go 1.27.0
 
 require (
-	go.pact.im/x/netchan v0.0.32
-	go.pact.im/x/process v0.0.32
+	go.pact.im/x/netchan v0.0.33
+	go.pact.im/x/process v0.0.33
 	google.golang.org/grpc v1.85.0
 )
 
