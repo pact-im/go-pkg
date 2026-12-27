@@ -38,6 +38,7 @@ func Dial(
 		mu        sync.Mutex
 		done      bool
 		stopFuncs []func() bool
+		wg        sync.WaitGroup
 	)
 
 	disarm = func() {
@@ -48,8 +49,11 @@ func Dial(
 		mu.Unlock()
 
 		for _, stop := range stops {
-			stop()
+			if stop() {
+				wg.Done()
+			}
 		}
+		wg.Wait()
 	}
 
 	wrapped = func(
@@ -92,7 +96,9 @@ func Dial(
 		// HELLO/AUTH/CLUSTER SLOTS on context.Background. Close conn if
 		// initCtx is canceled before disarm so that blocked read unblocks
 		// immediately.
+		wg.Add(1)
 		stop := context.AfterFunc(initCtx, func() {
+			defer wg.Done()
 			_ = conn.Close()
 		})
 		mu.Lock()
@@ -100,7 +106,11 @@ func Dial(
 			// The constructor returned while this dial was in flight; disarm
 			// right away so the hook cannot close a live connection later.
 			mu.Unlock()
-			stop()
+			if stop() {
+				wg.Done()
+			} else {
+				wg.Wait()
+			}
 			return conn, nil
 		}
 		stopFuncs = append(stopFuncs, stop)
