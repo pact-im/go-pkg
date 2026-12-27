@@ -14,15 +14,28 @@ func TestSleep(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				c, advance := h.make()
 
-				// Sleep with non-positive duration returns immediately.
-				c.Sleep(0)
-				c.Sleep(-time.Second)
+				// Sleep with non-positive duration and open/nil done returns true immediately.
+				if !c.Sleep(0, nil) {
+					t.Fatal("Sleep(0, nil) = false, want true")
+				}
+				if !c.Sleep(-time.Second, nil) {
+					t.Fatal("Sleep(-1s, nil) = false, want true")
+				}
 
-				// Sleep completes after d.
-				slept := make(chan struct{})
+				// Already-closed done returns false immediately, even when d <= 0.
+				closed := make(chan struct{})
+				close(closed)
+				if c.Sleep(0, closed) {
+					t.Fatal("Sleep(0, closed) = true, want false")
+				}
+				if c.Sleep(time.Second, closed) {
+					t.Fatal("Sleep(1s, closed) = true, want false")
+				}
+
+				// Unconditional Sleep completes after d.
+				slept := make(chan bool, 1)
 				go func() {
-					c.Sleep(2 * time.Second)
-					close(slept)
+					slept <- c.Sleep(2*time.Second, nil)
 				}()
 				synctest.Wait()
 				advance(time.Second)
@@ -32,7 +45,21 @@ func TestSleep(t *testing.T) {
 				default:
 				}
 				advance(time.Second)
-				<-slept
+				if !<-slept {
+					t.Fatal("Sleep(2s, nil) = false, want true")
+				}
+
+				// Sleep with done channel canceled mid-wait returns false.
+				stop := make(chan struct{})
+				stopped := make(chan bool, 1)
+				go func() {
+					stopped <- c.Sleep(10*time.Second, stop)
+				}()
+				synctest.Wait()
+				close(stop)
+				if <-stopped {
+					t.Fatal("Sleep canceled mid-wait = true, want false")
+				}
 
 				// SleepContext with non-positive duration returns nil.
 				if err := c.SleepContext(t.Context(), 0); err != nil {
@@ -48,12 +75,14 @@ func TestSleep(t *testing.T) {
 				if err := c.SleepContext(canceledCtx, 0); !errors.Is(err, context.Canceled) {
 					t.Fatalf("SleepContext(canceled, 0) = %v, want context.Canceled", err)
 				}
+				if err := c.SleepContext(canceledCtx, time.Second); !errors.Is(err, context.Canceled) {
+					t.Fatalf("SleepContext(canceled, 1s) = %v, want context.Canceled", err)
+				}
 
-				// SleepContext with non-cancelable Background context completes after d.
+				// SleepContext with non-cancelable context (Done() == nil) completes after d.
 				bgDone := make(chan error, 1)
 				go func() {
-					//nolint:usetesting // Explicitly testing context.Background() whose Done() is nil.
-					bgDone <- c.SleepContext(context.Background(), time.Second)
+					bgDone <- c.SleepContext(context.WithoutCancel(t.Context()), time.Second)
 				}()
 				synctest.Wait()
 				advance(time.Second)

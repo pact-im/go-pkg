@@ -267,7 +267,9 @@ func TestNilAndZeroClock(t *testing.T) {
 
 		for _, c := range []*clock.Clock{nilClock, zeroClock, fromNilSched} {
 			start := c.Now()
-			c.Sleep(time.Second)
+			if !c.Sleep(time.Second, nil) {
+				t.Fatal("Sleep(1s, nil) = false, want true")
+			}
 			if err := c.SleepContext(t.Context(), time.Second); err != nil {
 				t.Fatalf("SleepContext = %v, want nil", err)
 			}
@@ -283,7 +285,9 @@ func TestSystemOutsideSynctest(t *testing.T) {
 	if c.Now().IsZero() {
 		t.Fatal("System().Now() returned zero time")
 	}
-	c.Sleep(0)
+	if !c.Sleep(0, nil) {
+		t.Fatal("System().Sleep(0, nil) = false, want true")
+	}
 	if err := c.SleepContext(t.Context(), 0); err != nil {
 		t.Fatalf("System().SleepContext(0) = %v, want nil", err)
 	}
