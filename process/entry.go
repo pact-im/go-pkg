@@ -152,7 +152,7 @@ func (e *Entry[T]) Start(ctx context.Context, inst T) error {
 		return ErrInvalidState
 	}
 	proc := New(e.runCtx, inst)
-	run := newActiveRun(proc, inst)
+	run := &activeRun[T]{proc: proc, inst: inst}
 	e.slot.run = run
 	e.core.setStateLocked(e.slot, EntryStarting)
 	e.core.mu.Unlock()
@@ -205,10 +205,10 @@ func (e *Entry[T]) stopTo(ctx context.Context, target EntryState, allowAbsent bo
 	case EntryRunning:
 		run := e.slot.run
 		e.core.setStateLocked(e.slot, EntryStopping)
-		run.startDrain()
+		run.rundown.Close()
 		e.core.mu.Unlock()
 
-		drainErr := run.drain(ctx)
+		drainErr := run.rundown.Wait(ctx)
 		stopErr := run.proc.Stop(ctx)
 
 		e.core.mu.Lock()

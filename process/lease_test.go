@@ -208,17 +208,18 @@ func TestLeaseConcurrentUseAndZeroAllocs(t *testing.T) {
 	})
 
 	t.Run("ActiveRunDrainClosesOnFinalRelease", func(t *testing.T) {
-		run := newActiveRun(New(t.Context(), Nop()), Nop())
-		run.acquire()
-		run.startDrain()
+		run := &activeRun[Runner]{proc: New(t.Context(), Nop()), inst: Nop()}
+		_ = run.rundown.Acquire()
+		run.rundown.Close()
+		done := run.rundown.Done()
 		select {
-		case <-run.drained:
+		case <-done:
 			t.Fatal("drained closed while lease still held")
 		default:
 		}
-		run.release()
+		run.rundown.Release()
 		select {
-		case <-run.drained:
+		case <-done:
 		default:
 			t.Fatal("drained not closed after final release")
 		}

@@ -93,7 +93,7 @@ func (t *Table[K, T]) Run(ctx context.Context, callback Callback) error {
 	for key, sl := range t.slots {
 		if sl.state == EntryRunning && sl.run != nil {
 			run := sl.run
-			run.startDrain()
+			run.rundown.Close()
 			running = append(running, run)
 		}
 		sl.run = nil
@@ -109,7 +109,7 @@ func (t *Table[K, T]) Run(ctx context.Context, callback Callback) error {
 	var stopWG sync.WaitGroup
 	for i, run := range running {
 		stopWG.Go(func() {
-			drainErr := run.drain(ctx)
+			drainErr := run.rundown.Wait(ctx)
 			stopErrs[i] = cmp.Or(run.proc.Stop(ctx), drainErr)
 		})
 	}
@@ -254,7 +254,7 @@ func (t *Table[K, T]) Acquire(key K) (T, func(), error) {
 	var released atomic.Bool
 	release := func() {
 		if released.CompareAndSwap(false, true) {
-			run.release()
+			run.rundown.Release()
 		}
 	}
 	return run.inst, release, nil
@@ -267,7 +267,7 @@ func (t *Table[K, T]) Use(key K, fn func(T) error) error {
 	if err != nil {
 		return err
 	}
-	defer run.release()
+	defer run.rundown.Release()
 	return fn(run.inst)
 }
 
@@ -278,7 +278,7 @@ func (t *Table[K, T]) UseResult[R any](key K, fn func(T) (R, error)) (R, error) 
 		var zero R
 		return zero, err
 	}
-	defer run.release()
+	defer run.rundown.Release()
 	return fn(run.inst)
 }
 
@@ -350,6 +350,9 @@ func (t *Table[K, T]) acquireRun(key K) (*activeRun[T], error) {
 	if err != nil {
 		return nil, err
 	}
-	run.acquire()
+	// Holding t.core.mu.RLock while sl.state == EntryRunning excludes
+	// run.rundown.Close (which runs under t.core.mu.Lock as the slot leaves
+	// EntryRunning), so Acquire always succeeds.
+	_ = run.rundown.Acquire()
 	return run, nil
 }

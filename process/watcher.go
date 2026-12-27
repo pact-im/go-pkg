@@ -2,6 +2,18 @@ package process
 
 import "context"
 
+// activeRun isolates lease tracking per run generation so leases that outlive a
+// timed-out stop cannot interfere with a subsequent run on the same key.
+//
+// Callers acquire rundown under tableCore.mu.RLock while the slot is
+// EntryRunning and close it under tableCore.mu.Lock as the slot leaves
+// EntryRunning, so rundown.Acquire cannot observe a closed rundown.
+type activeRun[T Runner] struct {
+	proc    *Process
+	inst    T
+	rundown Rundown
+}
+
 // tableSlot holds per-key synchronization and state.
 //
 // Lock order: slot.lock -> tableCore.mu -> Process.mu. tableCore.mu is a leaf
@@ -88,7 +100,7 @@ func (t *Table[K, T]) watchExit(key K, sl *tableSlot[T], run *activeRun[T]) {
 		t.core.mu.Unlock()
 		return
 	}
-	run.startDrain()
+	run.rundown.Close()
 	sl.run = nil
 	t.core.setStateLocked(sl, EntryStopped)
 	onExit := t.OnExit
