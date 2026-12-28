@@ -3,9 +3,11 @@ package amqpprocess
 import (
 	"context"
 	"errors"
+	"os"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
@@ -410,6 +412,85 @@ func TestConnectionEdgeCases(t *testing.T) {
 			fc.mu.Unlock()
 			if got != 0 {
 				t.Fatalf("Channel() opened %d channels on canceled ctx, want 0", got)
+			}
+		})
+	})
+}
+
+func TestConnectionCloseDeadline(t *testing.T) {
+	t.Run("GracefulWithDeadline", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			wantDL, _ := ctx.Deadline()
+
+			var (
+				core connCore[*fakeConn, *fakeChannel]
+				fc   *fakeConn
+			)
+			err := core.run(
+				ctx,
+				func(context.Context) error {
+					synctest.Wait()
+					return nil
+				},
+				connConfig[*fakeConn, *fakeChannel]{
+					connect: func(context.Context) (*fakeConn, error) {
+						fc = newFakeConn()
+						return fc, nil
+					},
+				},
+			)
+			if err != nil {
+				t.Fatalf("core.run() = %v, want nil", err)
+			}
+			fc.mu.Lock()
+			gotCalls, gotDL := fc.closeDeadlineCalls, fc.closeDeadline
+			fc.mu.Unlock()
+			if gotCalls != 1 || !gotDL.Equal(wantDL) {
+				t.Fatalf("CloseDeadline = (%d calls, %v), want (1, %v)", gotCalls, gotDL, wantDL)
+			}
+		})
+	})
+
+	t.Run("ForcedCancelUsesPastDeadlineAndSuppressesOnError", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			var (
+				core   connCore[*fakeConn, *fakeChannel]
+				fc     *fakeConn
+				gotErr error
+			)
+			err := core.run(
+				ctx,
+				func(cbCtx context.Context) error {
+					synctest.Wait()
+					cancel()
+					<-cbCtx.Done()
+					return cbCtx.Err()
+				},
+				connConfig[*fakeConn, *fakeChannel]{
+					connect: func(context.Context) (*fakeConn, error) {
+						fc = newFakeConn()
+						fc.closeErr = os.ErrDeadlineExceeded
+						return fc, nil
+					},
+					onError: func(_ context.Context, err error) {
+						gotErr = err
+					},
+				},
+			)
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("core.run() = %v, want context.Canceled", err)
+			}
+			fc.mu.Lock()
+			gotCalls, gotDL := fc.closeDeadlineCalls, fc.closeDeadline
+			fc.mu.Unlock()
+			if gotCalls != 1 || !gotDL.Equal(pastDeadline) {
+				t.Fatalf("CloseDeadline = (%d calls, %v), want (1, %v)", gotCalls, gotDL, pastDeadline)
+			}
+			if gotErr != nil {
+				t.Fatalf("OnError = %v on forced shutdown, want nil", gotErr)
 			}
 		})
 	})

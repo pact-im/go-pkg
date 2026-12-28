@@ -3,6 +3,7 @@ package amqpprocess
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -106,13 +107,15 @@ func (ch *fakeChannel) sendReturn(r amqp.Return) {
 }
 
 type fakeConn struct {
-	mu         sync.Mutex
-	closed     bool
-	closeErr   error
-	channelErr error
-	channels   []*fakeChannel
-	notify     []chan *amqp.Error
-	blocked    []chan amqp.Blocking
+	mu                 sync.Mutex
+	closed             bool
+	closeErr           error
+	closeDeadline      time.Time
+	closeDeadlineCalls int
+	channelErr         error
+	channels           []*fakeChannel
+	notify             []chan *amqp.Error
+	blocked            []chan amqp.Blocking
 }
 
 func newFakeConn() *fakeConn {
@@ -131,6 +134,14 @@ func (c *fakeConn) Channel() (*fakeChannel, error) {
 	ch := newFakeChannel()
 	c.channels = append(c.channels, ch)
 	return ch, nil
+}
+
+func (c *fakeConn) CloseDeadline(deadline time.Time) error {
+	c.mu.Lock()
+	c.closeDeadline = deadline
+	c.closeDeadlineCalls++
+	c.mu.Unlock()
+	return c.Close()
 }
 
 func (c *fakeConn) Close() error {

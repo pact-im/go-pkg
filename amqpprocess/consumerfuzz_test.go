@@ -122,7 +122,6 @@ func FuzzConsumer(f *testing.F) {
 				closedDel  bool
 				cbReleased bool
 				forced     bool
-				cancelGate chan struct{}
 			)
 			drainStarted := func() {
 				synctest.Wait()
@@ -173,28 +172,24 @@ func FuzzConsumer(f *testing.F) {
 				case fuzzConsForcedStop:
 					if !forced {
 						forced = true
-						if cancelGate == nil {
-							cancelGate = make(chan struct{})
-							ch.cancelGate = cancelGate
-						}
+						cancelRun()
 						if !cbReleased {
 							cbReleased = true
-							closedDel = true
 							close(releaseCB)
-							synctest.Wait()
 						}
-						cancelRun()
 						synctest.Wait()
 					}
 				case fuzzConsStalledForcedStop:
 					if !forced && !cbReleased && !closedDel {
 						forced = true
-						cancelGate = make(chan struct{})
-						ch.cancelGate = cancelGate
+						gate := make(chan struct{})
+						ch.cancelGate = gate
+						ch.cancelErr = amqp.ErrClosed
 						cbReleased = true
 						close(releaseCB)
 						synctest.Wait()
 						cancelRun()
+						close(gate)
 						synctest.Wait()
 					}
 				}
@@ -208,9 +203,6 @@ func FuzzConsumer(f *testing.F) {
 			close(teardown)
 			if !cbReleased {
 				close(releaseCB)
-			}
-			if cancelGate != nil {
-				close(cancelGate)
 			}
 			synctest.Wait()
 			err := <-runDone

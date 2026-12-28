@@ -23,6 +23,7 @@ const (
 
 	classConnection uint16 = 10
 	classChannel    uint16 = 20
+	classBasic      uint16 = 60
 	classConfirm    uint16 = 85
 
 	methodConnStart   uint16 = 10
@@ -39,6 +40,11 @@ const (
 	methodChanClose   uint16 = 40
 	methodChanCloseOk uint16 = 41
 
+	methodBasicConsume   uint16 = 20
+	methodBasicConsumeOk uint16 = 21
+	methodBasicCancel    uint16 = 30
+	methodBasicCancelOk  uint16 = 31
+
 	methodConfirmSelect   uint16 = 10
 	methodConfirmSelectOk uint16 = 11
 )
@@ -47,7 +53,9 @@ const (
 // real *amqp.Connection and *amqp.Channel lifecycle tests over net.Pipe with
 // zero real sockets or network I/O.
 type inMemoryAMQPServer struct {
-	wg sync.WaitGroup
+	stallCancel    bool
+	cancelReceived chan struct{}
+	wg             sync.WaitGroup
 }
 
 func (s *inMemoryAMQPServer) dial(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -57,7 +65,7 @@ func (s *inMemoryAMQPServer) dial(ctx context.Context, _, _ string) (net.Conn, e
 	client, server := net.Pipe()
 	s.wg.Go(func() {
 		defer func() { _ = server.Close() }()
-		serveAMQP(server)
+		s.serveAMQP(server)
 	})
 	return client, nil
 }
@@ -66,7 +74,7 @@ func (s *inMemoryAMQPServer) wait() {
 	s.wg.Wait()
 }
 
-func serveAMQP(conn net.Conn) {
+func (s *inMemoryAMQPServer) serveAMQP(conn net.Conn) {
 	// Read 8-byte protocol header "AMQP\x00\x00\x09\x01".
 	var protoHdr [8]byte
 	if _, err := io.ReadFull(conn, protoHdr[:]); err != nil {
@@ -85,7 +93,7 @@ func serveAMQP(conn net.Conn) {
 	}
 
 	for {
-		ch, classID, methodID, err := readAMQPMethod(conn)
+		ch, classID, methodID, args, err := readAMQPMethod(conn)
 		if err != nil {
 			return
 		}
@@ -115,6 +123,30 @@ func serveAMQP(conn net.Conn) {
 			if err := writeAMQPMethod(conn, ch, classChannel, methodChanCloseOk, nil); err != nil {
 				return
 			}
+		case classID == classBasic && methodID == methodBasicConsume:
+			// Basic.Consume args: reserved-1 (2) + queue (shortstr) + consumer-tag (shortstr).
+			qLen := int(args[2])
+			tagOff := 3 + qLen
+			tagLen := int(args[tagOff])
+			tagFrame := args[tagOff : tagOff+1+tagLen]
+			if err := writeAMQPMethod(conn, ch, classBasic, methodBasicConsumeOk, tagFrame); err != nil {
+				return
+			}
+		case classID == classBasic && methodID == methodBasicCancel:
+			if s.cancelReceived != nil {
+				select {
+				case s.cancelReceived <- struct{}{}:
+				default:
+				}
+			}
+			if s.stallCancel {
+				// Withhold Basic.CancelOk to simulate a stalled broker RPC.
+				continue
+			}
+			tagLen := int(args[0])
+			if err := writeAMQPMethod(conn, ch, classBasic, methodBasicCancelOk, args[:1+tagLen]); err != nil {
+				return
+			}
 		case classID == classConfirm && methodID == methodConfirmSelect:
 			if err := writeAMQPMethod(conn, ch, classConfirm, methodConfirmSelectOk, nil); err != nil {
 				return
@@ -137,21 +169,21 @@ func writeAMQPMethod(w io.Writer, channel, classID, methodID uint16, args []byte
 	return err
 }
 
-func readAMQPMethod(r io.Reader) (uint16, uint16, uint16, error) {
+func readAMQPMethod(r io.Reader) (uint16, uint16, uint16, []byte, error) {
 	var hdr [7]byte
 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
-		return 0, 0, 0, err
+		return 0, 0, 0, nil, err
 	}
 	ch := binary.BigEndian.Uint16(hdr[1:3])
 	size := binary.BigEndian.Uint32(hdr[3:7])
 	buf := make([]byte, size+1)
 	if _, err := io.ReadFull(r, buf); err != nil {
-		return 0, 0, 0, err
+		return 0, 0, 0, nil, err
 	}
 	if hdr[0] != amqpFrameMethod || size < 4 {
-		return ch, 0, 0, nil
+		return ch, 0, 0, nil, nil
 	}
-	return ch, binary.BigEndian.Uint16(buf[0:2]), binary.BigEndian.Uint16(buf[2:4]), nil
+	return ch, binary.BigEndian.Uint16(buf[0:2]), binary.BigEndian.Uint16(buf[2:4]), buf[4:size], nil
 }
 
 func TestEndToEndInMemoryAMQPServer(t *testing.T) {
@@ -217,6 +249,70 @@ func TestEndToEndInMemoryAMQPServer(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatalf("app.Run() = %v, want nil", err)
+		}
+	})
+}
+
+func TestEndToEndForcedShutdownUnblocksStalledCancel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := inMemoryAMQPServer{
+			stallCancel:    true,
+			cancelReceived: make(chan struct{}, 1),
+		}
+		defer srv.wait()
+
+		conn := &Connection{
+			Connector: &Dialer{
+				Address: "amqp://guest:guest@[::1]:5672/",
+				Dial:    srv.dial,
+			},
+			Executor: flaky.Once(),
+		}
+
+		consumerReady := make(chan struct{})
+		sess := &Session{
+			Connection: conn,
+			Build: func(_ context.Context, ch *amqp.Channel) (process.Runner, error) {
+				c := &Consumer{
+					Channel: ch,
+					Queue:   "events",
+					Tag:     "stalled-tag",
+					Handler: func(context.Context, amqp.Delivery) {},
+				}
+				return process.RunnerFunc(func(ctx context.Context, cb process.Callback) error {
+					return c.Run(ctx, func(cbCtx context.Context) error {
+						close(consumerReady)
+						return cb(cbCtx)
+					})
+				}), nil
+			},
+		}
+
+		runCtx, cancelRun := context.WithCancel(t.Context())
+		releaseCB := make(chan struct{})
+		runDone := make(chan error, 1)
+		go func() {
+			runDone <- process.Chain(conn, sess).Run(runCtx, func(_ context.Context) error {
+				<-releaseCB
+				return nil
+			})
+		}()
+
+		<-consumerReady
+		synctest.Wait()
+
+		// Begin graceful shutdown: Consumer.stop sends Basic.Cancel and blocks
+		// waiting for Basic.CancelOk (which the server withholds).
+		close(releaseCB)
+		<-srv.cancelReceived
+		synctest.Wait()
+
+		// Escalate to forced shutdown: Connection.CloseDeadline(pastDeadline)
+		// aborts the net.Pipe, shutting down the AMQP channel and unblocking
+		// synchronous Consumer.stop with zero leaked goroutines.
+		cancelRun()
+		if err := <-runDone; !errors.Is(err, context.Canceled) {
+			t.Fatalf("Chain.Run() = %v, want context.Canceled", err)
 		}
 	})
 }

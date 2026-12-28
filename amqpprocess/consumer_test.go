@@ -205,7 +205,7 @@ func TestConsumerForcedShutdownUnblocksStalledCancel(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ch := newFakeConsumerChannel(1)
 				ch.cancelGate = make(chan struct{})
-				defer close(ch.cancelGate)
+				ch.cancelErr = amqp.ErrClosed
 
 				c := &Consumer{
 					Channel:     ch,
@@ -226,11 +226,13 @@ func TestConsumerForcedShutdownUnblocksStalledCancel(t *testing.T) {
 				synctest.Wait()
 
 				// Start graceful shutdown so Cancel blocks on cancelGate, then
-				// cancel ctx to force abort while deliveries remains open.
+				// cancel ctx and unblock Cancel (modeling Connection.CloseDeadline
+				// tearing down the channel while deliveries remains open).
 				close(releaseCB)
 				synctest.Wait()
 
 				cancel()
+				close(ch.cancelGate)
 				if err := <-runDone; !errors.Is(err, context.Canceled) {
 					t.Fatalf("Consumer.Run() = %v, want context.Canceled", err)
 				}

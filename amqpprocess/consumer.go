@@ -32,9 +32,10 @@ var _ ConsumerChannel = (*amqp.Channel)(nil)
 // [ConsumerChannel.Cancel] and waits for all in-flight Handler calls to return
 // without canceling their context, so acknowledgements can complete while the
 // channel is still open. On forced shutdown, the handler context is canceled
-// and the delivery loop exits immediately without waiting for a stalled Cancel
-// RPC. If the delivery channel closes unexpectedly, Run returns
-// [ErrConsumerClosed].
+// and the delivery loop exits once Cancel returns (when supervised by
+// [Connection] and [Session], forced shutdown aborts the connection via
+// CloseDeadline so an in-flight Cancel unblocks promptly). If the delivery
+// channel closes unexpectedly, Run returns [ErrConsumerClosed].
 //
 // Fields must not be modified while [Consumer.Run] is active.
 type Consumer struct {
@@ -131,16 +132,9 @@ func (c *Consumer) stop(
 	}
 
 	canceled.Store(true)
-	cancelDone := make(chan error, 1)
-	go func() {
-		cancelDone <- c.Channel.Cancel(tag, false /* noWait */)
-	}()
-
-	var cancelErr error
-	select {
-	case cancelErr = <-cancelDone:
-	case <-ctx.Done():
-		return ctx.Err()
+	cancelErr := c.Channel.Cancel(tag, false /* noWait */)
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 
 	// Wait for consumeLoop and all in-flight handlers to finish before

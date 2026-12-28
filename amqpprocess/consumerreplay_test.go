@@ -40,7 +40,6 @@ type consumerReplayHarness struct {
 	workers    []chan struct{}
 	finished   bool
 	cbReleased bool
-	cancelGate chan struct{}
 }
 
 func startConsumerReplay(t *testing.T) *consumerReplayHarness {
@@ -114,9 +113,6 @@ func (h *consumerReplayHarness) drainStarted() {
 
 func (h *consumerReplayHarness) cleanup(t *testing.T) {
 	t.Helper()
-	if h.cancelGate != nil {
-		close(h.cancelGate)
-	}
 	h.releaseAllWorkers()
 	if !h.cbReleased {
 		close(h.releaseCB)
@@ -165,16 +161,11 @@ func (h *consumerReplayHarness) step(t *testing.T, i int, frame itfConsumerFrame
 		}
 		synctest.Wait()
 	case "doBeginForcedStop":
-		if h.cancelGate == nil {
-			h.cancelGate = make(chan struct{})
-			h.ch.cancelGate = h.cancelGate
-		}
+		h.cancelRun()
 		if !h.cbReleased {
 			close(h.releaseCB)
 			h.cbReleased = true
-			synctest.Wait()
 		}
-		h.cancelRun()
 		synctest.Wait()
 	case "doStopFinish":
 		h.releaseAllWorkers()

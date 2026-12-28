@@ -1,6 +1,10 @@
 package amqpprocess
 
-import amqp "github.com/rabbitmq/amqp091-go"
+import (
+	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+)
 
 // rawChannel is the minimal channel lifecycle surface used by the internal
 // state machine. [*amqp.Channel] satisfies it directly.
@@ -16,6 +20,7 @@ type rawChannel interface {
 type rawConn[Ch rawChannel] interface {
 	Channel() (Ch, error)
 	Close() error
+	CloseDeadline(time.Time) error
 	IsClosed() bool
 	NotifyClose(chan *amqp.Error) chan *amqp.Error
 	NotifyBlocked(chan amqp.Blocking) chan amqp.Blocking

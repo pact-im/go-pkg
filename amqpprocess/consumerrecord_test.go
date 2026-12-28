@@ -272,15 +272,12 @@ func recordConsumerRun(t *testing.T, rng *rand.Rand) []goConsumerFrame {
 			cbDone = true
 			forced = true
 			runCtxCanceled = true
-			fc.cancelGate = make(chan struct{})
-			defer close(fc.cancelGate)
+			runCancel()
 			select {
 			case <-releaseCB:
 			default:
 				close(releaseCB)
-				synctest.Wait()
 			}
-			runCancel()
 			synctest.Wait()
 			record("doBeginForcedStop")
 		case "doLoopExitNormal":

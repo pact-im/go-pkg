@@ -1,7 +1,7 @@
 /// Models bounded-concurrency AMQP message consumption and shutdown: graceful
 /// stop cancels delivery admission while preserving worker contexts so all
 /// buffered and in-flight messages finish acknowledging, whereas forced stop
-/// cancels `runCtx` immediately even if broker `Cancel` stalls.
+/// cancels `runCtx` immediately even while deliveries remain open.
 module consumer {
   const MAX_CONC: int
   const MAX_DELIVERIES: int
@@ -87,8 +87,9 @@ module consumer {
     s' = { ...s, cbDone: true, canceled: true, deliveriesOpen: false },
   }
 
-  // Forced shutdown cancels runCtx immediately even if broker Cancel is
-  // stalled and the deliveries channel remains open.
+  // Forced shutdown cancels runCtx immediately even if the deliveries
+  // channel remains open (e.g. runCtx canceled before Cancel or connection
+  // aborted via CloseDeadline).
   action doBeginForcedStop = all {
     not(s.forced),
     not(s.loopDone),

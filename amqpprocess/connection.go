@@ -4,12 +4,28 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"go.pact.im/x/flaky"
 	"go.pact.im/x/process"
 )
+
+// pastDeadline is a non-zero timestamp in the past passed to
+// [*amqp.Connection.CloseDeadline] on forced shutdown so net.Conn.SetDeadline
+// aborts the socket immediately (a zero time.Time clears the deadline).
+var pastDeadline = time.Unix(1, 0)
+
+func closeConn[C rawConn[Ch], Ch rawChannel](ctx context.Context, conn C) error {
+	if ctx.Err() != nil {
+		return conn.CloseDeadline(pastDeadline)
+	}
+	if d, ok := ctx.Deadline(); ok {
+		return conn.CloseDeadline(d)
+	}
+	return conn.Close()
+}
 
 type connPhase uint8
 
@@ -147,7 +163,7 @@ func (c *connCore[C, Ch]) runLoop(runCtx, loopCtx context.Context, cfg connConfi
 
 		ep := c.publishEpoch(conn)
 		if ep == nil {
-			_ = conn.Close()
+			_ = closeConn(runCtx, conn)
 			return nil
 		}
 
@@ -220,7 +236,8 @@ func (c *connCore[C, Ch]) monitorEpoch(
 			cfg.onBlocked(loopCtx, b)
 		case <-loopCtx.Done():
 			c.clearEpoch(ep)
-			if err := ep.conn.Close(); err != nil && !errors.Is(err, amqp.ErrClosed) && cfg.onError != nil {
+			if err := closeConn(runCtx, ep.conn); nonCanceledErr(runCtx, err) != nil &&
+				!errors.Is(err, amqp.ErrClosed) && cfg.onError != nil {
 				cfg.onError(runCtx, err)
 			}
 			return false
